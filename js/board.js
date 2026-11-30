@@ -276,17 +276,22 @@ window.BOARD = (function () {
     B.svg = svgEl; B.onPick = onPick;
     const wrap = svgEl.parentElement; let drag = null, moved = false;
     const pt = (e) => { const p = svgEl.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svgEl.getScreenCTM().inverse()); };
-    const apply = () => { const cam = svgEl.querySelector('#cam'); if (cam) cam.setAttribute('transform', `translate(${B.view.tx} ${B.view.ty}) scale(${B.view.k})`); };
+    // keep the board on screen: never pan past its edges
+    const clampView = () => { const v = B.view, vb = svgEl.viewBox.baseVal; if (!vb || !vb.width) return; v.tx = Math.min(vb.x * (1 - v.k), Math.max((vb.x + vb.width) * (1 - v.k), v.tx)); v.ty = Math.min(vb.y * (1 - v.k), Math.max((vb.y + vb.height) * (1 - v.k), v.ty)); };
+    const apply = () => { clampView(); const cam = svgEl.querySelector('#cam'); if (cam) cam.setAttribute('transform', `translate(${B.view.tx} ${B.view.ty}) scale(${B.view.k})`); };
+    B.apply = apply;
     B.zoom = (f, at) => { const v = B.view, k2 = Math.max(1, Math.min(5, v.k * f)); at = at || { x: 800, y: 400 }; v.tx = at.x - (at.x - v.tx) * k2 / v.k; v.ty = at.y - (at.y - v.ty) * k2 / v.k; v.k = k2; if (k2 === 1) { v.tx = 0; v.ty = 0; } apply(); };
-    B.reset = () => { B.view = { k: 1, tx: 0, ty: 0 }; apply(); };
+    const pts = new Set();   // active fingers: two or more = pinch (handled by the phone code), so no dragging
+    B.reset = () => { B.view = B.defaultView ? B.defaultView() : { k: 1, tx: 0, ty: 0 }; apply(); };
     wrap.addEventListener('wheel', (e) => { e.preventDefault(); B.zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, pt(e)); }, { passive: false });
-    wrap.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, tx: B.view.tx, ty: B.view.ty, p0: pt(e) }; moved = false; });
+    wrap.addEventListener('pointerdown', (e) => { pts.add(e.pointerId); if (pts.size > 1) { drag = null; moved = true; return; } drag = { x: e.clientX, y: e.clientY, tx: B.view.tx, ty: B.view.ty, k: B.view.k, p0: pt(e) }; moved = false; });
     window.addEventListener('pointermove', (e) => {
-      if (!drag) return; const p = pt(e);
+      if (!drag || pts.size > 1) return; const p = pt(e);
       if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 4) { moved = true; wrap.classList.add('drag'); }
-      if (moved && B.view.k > 1) { B.view.tx += p.x - drag.p0.x; B.view.ty += p.y - drag.p0.y; apply(); }
+      if (moved && B.view.k > 1) { B.view.tx = drag.tx + (p.x - drag.p0.x) * B.view.k / drag.k; B.view.ty = drag.ty + (p.y - drag.p0.y) * B.view.k / drag.k; apply(); }
     });
-    window.addEventListener('pointerup', () => { drag = null; wrap.classList.remove('drag'); });
+    const up = (e) => { pts.delete(e.pointerId); drag = null; wrap.classList.remove('drag'); };
+    window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
     svgEl.addEventListener('click', (e) => { if (moved) return; const h = e.target.closest('.hot'); if (h) onPick(h.dataset.id, h.dataset.i != null ? +h.dataset.i : null, h.classList.contains('empty') ? 'empty' : h.classList.contains('locked') ? 'locked' : 'chip'); });
   };
   B.draw = function (force) {

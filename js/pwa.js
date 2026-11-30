@@ -40,7 +40,7 @@
       var bb = el.getBBox(), vb = BOARD.svg.viewBox.baseVal;
       var k = Math.max(1.3, Math.min(3, Math.min(vb.width / (bb.width * 2.6), vb.height / (bb.height * 2.6))));
       BOARD.view = { k: k, tx: vb.x + vb.width / 2 - k * (bb.x + bb.width / 2), ty: vb.y + vb.height / 2 - k * (bb.y + bb.height / 2) };
-      BOARD.draw(true);
+      BOARD.draw(true); if (BOARD.apply) BOARD.apply();
     } catch (err) { }
   }
   // tapping a chip on the board (drawn board or real photo) opens the inspector
@@ -54,21 +54,36 @@
   function boardTop() { var bsvg = $('boardSvg'); if (bsvg) bsvg.setAttribute('preserveAspectRatio', window.matchMedia('(max-width: 900px)').matches ? 'xMidYMin meet' : 'xMidYMid meet'); }
   boardTop(); window.addEventListener('resize', boardTop);
 
-  /* ---------- pinch zoom on the motherboard */
-  var wrap = $('boardWrap'), svg = $('boardSvg'), pinch = null;
-  function svgPt(x, y) { var p = svg.createSVGPoint(); p.x = x; p.y = y; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+  /* ---------- pinch zoom on the motherboard: zoom around the fingers and follow them, one update per frame */
+  var wrap = $('boardWrap'), svg = $('boardSvg'), pinch = null, raf = 0;
+  function svgPt(x, y) { var pp = svg.createSVGPoint(); pp.x = x; pp.y = y; return pp.matrixTransform(svg.getScreenCTM().inverse()); }
   function dist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+  function mid(t) { return { x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 }; }
   if (wrap && svg) {
-    wrap.addEventListener('touchstart', function (e) { if (e.touches.length === 2) pinch = { d: dist(e.touches) }; }, { passive: true });
+    wrap.addEventListener('touchstart', function (e) { if (e.touches.length === 2) pinch = { d: dist(e.touches), m: mid(e.touches) }; }, { passive: true });
     wrap.addEventListener('touchmove', function (e) {
       if (!pinch || e.touches.length !== 2 || !window.BOARD || !BOARD.zoom) return;
       e.preventDefault();
-      var d = dist(e.touches), f = d / pinch.d; if (Math.abs(f - 1) < 0.02) return;
-      var mx = (e.touches[0].clientX + e.touches[1].clientX) / 2, my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-      BOARD.zoom(f, svgPt(mx, my)); pinch.d = d;
+      var d = dist(e.touches), m = mid(e.touches);
+      if (raf) return;
+      raf = requestAnimationFrame(function () {
+        raf = 0; if (!pinch) return;
+        var f = d / pinch.d, a = svgPt(pinch.m.x, pinch.m.y), b = svgPt(m.x, m.y);
+        BOARD.view.tx += b.x - a.x; BOARD.view.ty += b.y - a.y;   // follow the fingers
+        if (Math.abs(f - 1) > 0.01) BOARD.zoom(f, b); else if (BOARD.apply) BOARD.apply();
+        pinch.d = d; pinch.m = m;
+      });
     }, { passive: false });
     wrap.addEventListener('touchend', function (e) { if (e.touches.length < 2) pinch = null; });
+    wrap.addEventListener('touchcancel', function () { pinch = null; });
   }
+  /* ---------- phones held upright: start the board a bit bigger (zoomed 1.4x, centred, top) */
+  function phoneView() {
+    var vb = svg && svg.viewBox.baseVal, k = window.matchMedia('(max-width: 600px) and (orientation: portrait)').matches ? 1.4 : 1;
+    if (!vb || k === 1) return { k: 1, tx: 0, ty: 0 };
+    return { k: k, tx: (vb.x + vb.width / 2) * (1 - k), ty: vb.y * (1 - k) };
+  }
+  if (window.BOARD) BOARD.defaultView = phoneView;
 
   /* ---------- background: pause + autosave */
   document.addEventListener('visibilitychange', function () {
