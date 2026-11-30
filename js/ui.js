@@ -246,7 +246,7 @@ window.UI = (function () {
       <h3>Monthly profit &amp; loss</h3>
       <table class="t"><tr><th>Month</th><th class="n">Units</th><th class="n">Revenue</th><th class="n">Cost of goods</th><th class="n">Gross profit</th><th class="n">Opex + R&amp;D</th><th class="n">Net profit</th><th class="n">Cash</th></tr>
         ${S.hist.slice(-12).reverse().map(x => `<tr><td>${SE.fmtMonth(x.d - 1)}</td><td class="n">${num(x.units)}</td><td class="n">${fm(x.rev)}</td><td class="n">${fm(x.cogs)}</td><td class="n">${fm(x.rev - x.cogs)}</td><td class="n">${fm(x.exp)}</td><td class="n ${x.profit < 0 ? 'r' : 'a'}">${fm(x.profit)}</td><td class="n">${fm(x.cash)}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">The first month has not ended yet.</td></tr>'}</table>
-      <div class="formula" style="margin-top:10px">Gross profit = Revenue − Cost of goods sold<small>Cost of goods = wafers used × $${SE.MARKET.waferCost} + per chip (package &amp; test $${SE.MARKET.packTest} + ${SE.memChips()} memory/I-O chips × $3)</small></div>
+      <div class="formula" style="margin-top:10px">Gross profit = Revenue − Cost of goods sold<small>Cost of goods = wafers used × ${fm(SE.waferCost())} + per chip (package &amp; test ${fm(SE.packCost())} + ${SE.memChips()} memory/I-O chips × ${fm(SE.memCost())})</small></div>
       <div class="formula">Yield = e<sup>−D × A</sup> = e<sup>−${S.fab.defectD.toFixed(2)} × ${(SE.dieAreaMm2(S.cpu) / 100).toFixed(3)}</sup> = ${pct(SE.yieldOf(S.cpu), 1)}<small>D = defects per cm² · A = die area in cm²</small></div>`;
   }
   function spark(h) {

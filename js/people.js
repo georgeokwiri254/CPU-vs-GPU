@@ -290,6 +290,7 @@
       const b = e.salary * (S.bonusPct || 0) / 100 * e.perf; out.bonus += b;
       let target = 55 + (S.bonusPct || 0) * (e.trait === 'ambitious' ? 1.8 : 1.1) + (ceo ? (ceo - 50) * 0.2 : 0) + (S.focus === 'team' ? 8 : 0) - (busy > 0.9 ? 5 : 0) - (e.trait === 'genius' && busy < 0.5 ? 8 : 0);
       if (e.trait === 'ambitious' && !(S.bonusPct > 0)) target -= 6;
+      if (S.teamMax) { target = 100; e.skill = Math.max(e.skill, 99); }   // sandbox: team kept at maximum
       e.morale = clamp(e.morale + (target - e.morale) * (e.trait === 'steady' ? 0.15 : 0.3), 0, 100);
       e.skill = clamp(e.skill + 0.15 * S.labLvl / 2 + mentors * 0.08, 0, 99);
     });
@@ -304,7 +305,7 @@
     Object.values(S.execs).filter(Boolean).forEach(x => {
       out.exec += x.salary;
       if (S.execShare && opProfit > 0) out.exec += opProfit * S.execShare / 100 / 3;
-      const tgt = 60 + (S.execShare || 0) * 2 + (opProfit > 0 ? 10 : -10) + (x.power === 'act' ? 8 : 0);
+      const tgt = S.teamMax ? 100 : 60 + (S.execShare || 0) * 2 + (opProfit > 0 ? 10 : -10) + (x.power === 'act' ? 8 : 0);
       x.sat = clamp(x.sat + (tgt - x.sat) * 0.25, 0, 100);
     });
     for (const role of ['ceo', 'cmo', 'cto']) { const x = S.execs[role]; if (x && x.sat < 22 && R() < 0.3) { S.execs[role] = null; SE.news(x.name + ' resigned as ' + ROLE[role] + ' (unhappy). Try profit sharing or giving them more power.', 'bad'); } }
@@ -314,7 +315,7 @@
     if (SE.year() !== S.execPoolYear) refreshExecPool();
     return out;
   };
-  SE.afterMonth = function () {};
+  SE.afterMonth = function () { if (SE.subsMonth) SE.subsMonth(); };
 
   /* ------------------------------------------------------------ valuation + founder */
   SE.founderNetWorth = () => (SE.S.founderStake || 1) * SE.companyValue();

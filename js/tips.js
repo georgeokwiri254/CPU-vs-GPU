@@ -140,6 +140,14 @@
     [['PCIe'], 'pcie', 'PCIe: the fast serial link between CPU and graphics cards, SSDs and network cards.'],
     [['DDR5', 'DDR'], 'ddr', 'DDR SDRAM: the main memory of PCs. DDR transfers data twice per clock tick. DDR5 arrived in 2021.'],
     [['SSD', 'NVMe'], 'ssd', 'SSD: storage on flash chips, no moving parts. NVMe SSDs connect over PCIe and read several GB per second.'],
+    [['subsidiary', 'subsidiaries'], 'sub', 'Subsidiary: a company owned by your company. It has its own cash, CEO and profits; its value counts in your company value.'],
+    [['synergy', 'synergies'], 'syn', 'Synergy: one of your companies making another better or cheaper, e.g. your own foundry lowers your wafer cost. A cost saving, not extra sales.'],
+    [['dividend'], 'div', 'Dividend: a subsidiary sending spare cash up to its parent company.'],
+    [['capacity level'], 'caplvl', 'Capacity level (1-10): how much a subsidiary can make and sell per month. Each level costs more than the last.'],
+    [['capacity used'], 'util', 'Capacity used: sales ÷ maximum sales. Near 100% = sold out, time to expand.'],
+    [['quality', 'Quality / tech'], 'quality', 'Quality / tech: how good the products of a subsidiary are (0-100). R&D raises it; it slowly falls behind if you stop investing, because rivals improve.'],
+    [['price policy'], 'ppol', 'Price policy: low price = more customers but less per sale; premium = fewer customers, more per sale.'],
+    [['sandbox'], 'sandbox', 'Sandbox: a cheat-style helper for experimenting (like Inject money). It changes the difficulty of the game.'],
     [['AI'], 'ai', 'AI (artificial intelligence): today mostly neural networks trained on huge data sets using thousands of GPUs.']
   ];
   const map = {};
@@ -208,7 +216,7 @@
   for (const k in fixed) document.querySelectorAll(k).forEach(el => { if (!el.dataset.tip) el.dataset.tip = fixed[k]; });
   const tabs = { board: 'The motherboard: inspect and upgrade every part.', research: 'Research & development: invest money and RP in new technology.', bench: 'Benchmark lab: compare your chip\'s speed with every rival.',
     company: 'Production, prices, market share and monthly results.', exec: 'Leaders: you as founder, plus your CEO, CMO and CTO and their advice.', talent: 'Your engineers, their morale and bonuses, and the talent pool.',
-    finance: 'Income statement, balance sheet, cash flow and net profit.', market: 'Stock market: invest spare cash in other chip companies.', industry: 'Who makes chips today and how the supply chain works.', roadmap: 'Eras, development phases and photo credits.' };
+    finance: 'Income statement, balance sheet, cash flow and net profit.', group: 'Group: start subsidiaries in other parts of the chip industry and manage them.', market: 'Stock market: invest spare cash in other chip companies.', industry: 'Who makes chips today and how the supply chain works.', roadmap: 'Eras, development phases and photo credits.' };
   document.querySelectorAll('#tabs [data-tab]').forEach(b => b.dataset.tip = tabs[b.dataset.tab] || '');
 
   /* ---------------------------------------------------------------- phone: long-press shows the tip */

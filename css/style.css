@@ -290,3 +290,19 @@ table.fin tr.tot td { border-top: 1px solid #2a3646; background: rgba(255, 255, 
 [data-tip] { -webkit-touch-callout: none; }
 #tip { line-height: 1.4; }
 #tip.lp { font-size: 13px; padding: 9px 11px; border-color: var(--acid); box-shadow: var(--glow-a); }
+
+/* group / subsidiaries */
+.segs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 4px; }
+.segcard { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; background: #0a0e13; border: 1px solid #1c2633; border-radius: 9px; padding: 7px 9px; color: var(--text); }
+.segcard i { font-style: normal; font-size: 18px; } .segcard b { font-size: 11.5px; line-height: 1.2; } .segcard small { color: var(--muted); font-size: 10px; }
+.segcard:hover:not(:disabled) { border-color: var(--cyan); } .segcard.on { border-color: var(--cyan); box-shadow: var(--glow-c); background: rgba(0, 229, 255, .07); }
+.segcard.locked { opacity: .45; cursor: not-allowed; }
+.segdesc .tag { align-self: flex-start; }
+.segdesc { margin: 8px 0; padding: 8px 10px; border-left: 2px solid var(--cyan); background: #05080b; border-radius: 0 8px 8px 0; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
+.fld { margin: 6px 0; display: flex; flex-direction: column; gap: 4px; } .fld > small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.row-btns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.quick { display: flex; gap: 4px; flex-wrap: wrap; }
+.subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; }
+.subco.open { grid-column: 1 / -1; border-color: rgba(0, 229, 255, .5); }
+.subrow { display: flex; gap: 8px; align-items: center; font-size: 11.5px; margin: 3px 0; } .subrow span { width: 100px; color: var(--muted); }
+.subman { border-top: 1px solid #1c2530; margin-top: 8px; padding-top: 8px; } .subman h4 { margin: 10px 0 5px; font: 700 10px var(--f-head); letter-spacing: .12em; color: var(--muted); text-transform: uppercase; }

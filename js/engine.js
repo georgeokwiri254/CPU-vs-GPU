@@ -160,7 +160,8 @@
   /* ------------------------------------------------------------ physics / economics models */
   // die area: 4004 = 2,300 transistors in ~12 mm² at 10 µm  ->  0.0052 mm² per transistor at 10 µm, scaling with feature²
   SE.dieAreaMm2 = (c) => Math.max(2, c.transistors * 0.0052 * (c.featureUm / 10) ** 2);
-  SE.yieldOf = (c, D) => Math.exp(-(D == null ? SE.S.fab.defectD : D) * SE.dieAreaMm2(c) / 100);
+  SE.syn = (k) => SE.synMult ? SE.synMult(k) : 1;   // subsidiary synergies (subs.js): wafer, pack, mem, defect, demand, rp
+  SE.yieldOf = (c, D) => Math.exp(-(D == null ? SE.S.fab.defectD * SE.syn('defect') : D) * SE.dieAreaMm2(c) / 100);
   SE.grossDies = (c) => Math.floor(SE.MARKET.waferAreaCm2 / (SE.dieAreaMm2(c) / 100) * 0.85);
   SE.goodDies = (c) => Math.max(1, Math.floor(SE.grossDies(c) * SE.yieldOf(c)));
   // dynamic power P = k * transistors * V² * f  (k calibrated so a 4004 at 740 kHz ~ 0.5 W)  + static leakage of PMOS loads
@@ -215,7 +216,10 @@
     return u;
   };
   SE.memChips = () => SE.S.board.rom + SE.S.board.ram + SE.S.board.io;
-  SE.unitCost = () => SE.MARKET.waferCost / SE.goodDies(SE.S.cpu) + SE.MARKET.packTest + SE.memChips() * 3 + SE.S.fab.boardCost;
+  SE.waferCost = () => SE.MARKET.waferCost * SE.syn('wafer');
+  SE.packCost = () => SE.MARKET.packTest * SE.syn('pack');
+  SE.memCost = () => 3 * SE.syn('mem');
+  SE.unitCost = () => SE.waferCost() / SE.goodDies(SE.S.cpu) + SE.packCost() + SE.memChips() * SE.memCost() + SE.S.fab.boardCost;
   SE.capacity = () => SE.S.wafers * SE.goodDies(SE.S.cpu);
   SE.featureFactor = () => 0.7 + 0.3 * Math.min(1, SE.S.board.rom * 256 / 1024) + 0.04 * SE.S.board.io + 0.05 * Math.min(1, SE.S.board.ram / 2);
   SE.bitsFit = (bits) => bits >= 8 ? 1 : clamp(1 - (SE.yearFrac() - 1975) * 0.15, 0.25, 1);
@@ -227,7 +231,7 @@
   SE.marketShares = function () {
     const out = [];
     const myScore = SE.myScore(), rel = SE.reliability();
-    const mine = SE.S.production && myScore >= 25 ? SE.appealOf(myScore, SE.S.price, rel * rel * (1 + 0.15 * SE.S.fab.software) * SE.featureFactor() * (1 + SE.S.fab.demand) * SE.bitsFit(SE.S.cpu.bits) * 1.5 * (SE.marketingMult ? SE.marketingMult() : 1)) : 0;
+    const mine = SE.S.production && myScore >= 25 ? SE.appealOf(myScore, SE.S.price, rel * rel * (1 + 0.15 * SE.S.fab.software) * SE.featureFactor() * (1 + SE.S.fab.demand) * SE.bitsFit(SE.S.cpu.bits) * 1.5 * (SE.marketingMult ? SE.marketingMult() : 1) * SE.syn('demand')) : 0;
     out.push({ id: 'me', name: SE.S.cpu.name + ' rev ' + SE.S.cpu.rev, maker: SE.S.company, a: mine, score: myScore, price: SE.S.price, me: true });
     SE.rivalsNow().forEach(r => { const s = SE.scoreOf(r); out.push({ id: r.id, name: r.name, maker: r.maker, a: SE.appealOf(s, r.price, r.appeal * SE.bitsFit(r.bits)), score: s, price: r.price }); });
     const tot = out.reduce((a, x) => a + x.a, 0) || 1;
@@ -241,7 +245,7 @@
     const units = Math.floor(Math.min(demand * me.share, SE.capacity()));
     const rev = units * S.price;
     const waferUsed = Math.ceil(units / SE.goodDies(S.cpu));
-    const cogs = waferUsed * M.waferCost + units * (M.packTest + SE.memChips() * 3 + S.fab.boardCost);
+    const cogs = waferUsed * SE.waferCost() + units * (SE.packCost() + SE.memChips() * SE.memCost() + S.fab.boardCost);
     const m = S.month;
     // people costs (engineer salaries + bonuses, executive pay, marketing) come from people.js; fallback = flat salary
     const pc = SE.peopleMonth ? SE.peopleMonth(rev - cogs) : { sal: S.engineers * M.salary, bonus: 0, exec: 0, mkt: 0 };
@@ -272,7 +276,7 @@
   SE.companyValue = function () {
     const S = SE.S, last = S.hist.slice(-6);
     const prof = last.length ? last.reduce((a, h) => a + h.profit, 0) / last.length * 12 : 0;
-    return Math.max(0, S.cash + SE.portfolioValue() + Math.max(0, prof) * 6 + S.totalResearch * 0.6 + S.wafers * 1500);
+    return Math.max(0, S.cash + SE.portfolioValue() + Math.max(0, prof) * 6 + S.totalResearch * 0.6 + S.wafers * 1500 + (SE.subsValue ? SE.subsValue() : 0));
   };
 
   /* ------------------------------------------------------------ board upgrades */
@@ -383,7 +387,7 @@
   SE.currentObjective = () => SE.OBJECTIVES.find(o => !(SE.S.objDone || {})[o.id]);
 
   /* ------------------------------------------------------------ one day */
-  SE.rpPerDay = () => (SE.staffRP ? SE.staffRP() : SE.S.engineers) * SE.labLevel().rpMult;
+  SE.rpPerDay = () => (SE.staffRP ? SE.staffRP() : SE.S.engineers) * SE.labLevel().rpMult * SE.syn('rp');
   SE.tick = function () {
     const S = SE.S; if (S.over) return;
     const m0 = SE.today().getUTCMonth();
