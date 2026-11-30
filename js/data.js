@@ -356,7 +356,7 @@ SE.MODERN_PARTS = [
 /* ---------------------------------------------------------------- market demand (EST / SYN) */
 SE.MARKET = {
   baseUnits: 450,            // chipsets / month in Jan 1971 (SYN)
-  grow: [[1971, 0.75], [1975, 0.55], [1980, 0.30]], // yearly growth by period (EST shape)
+  grow: [[1971, 0.75], [1975, 0.55], [1980, 0.30], [1990, 0.2], [2000, 0.09], [2011, 0]], // yearly growth by period (EST shape)
   waferCost: 40,             // 2-inch wafer processed (EST)
   waferAreaCm2: 19.6,        // 50 mm wafer
   packTest: 9,               // package + test per chip (EST)
@@ -364,6 +364,7 @@ SE.MARKET = {
   fabUpkeep: 2000,           // pilot line monthly cost (EST)
   salary: 1250               // per engineer per month (EST)
 };
+SE.OVERHEAD = 0.15;          // sales, admin, support and fab depreciation as a share of revenue (real chip makers: 15-25%)
 
 SE.NEWS_1971 = [
   ['1971-01-01', 'A new year: calculator makers are hunting for cheaper ways to build electronic calculators.'],

@@ -52,7 +52,7 @@
     gain: 'About 40% faster: most memory waits disappear.', diff: 'Very high', apps: 'All programs', lab: 'SRAM design team', eff: { cpiMult: 0.6, transistors: 600000 } });
   R({ id: 'pipeline', name: 'Pipelining', cat: 'Architecture', cost: 1500000, rp: 8000, days: 180, eng: 7, p: 0.6, year: 1989, req: ['cache'],
     principle: 'Like an assembly line: while one instruction executes, the next is decoded and the one after is fetched. The 486 finished most instructions in one clock.',
-    gain: 'Close to one instruction per clock, clock rating ×2.', diff: 'Extreme', apps: 'All programs', lab: 'Timing analysis tools', eff: { clocksPerCycle: -3, maxKHzMult: 2 } });
+    gain: 'About 2× more instructions per clock (4 → 2 clocks each), clock rating ×2.', diff: 'Extreme', apps: 'All programs', lab: 'Timing analysis tools', eff: { clocksPerCycle: -2, maxKHzMult: 2 } });
   R({ id: 'fpu', name: 'On-chip floating-point unit', cat: 'Logic', cost: 900000, rp: 5000, days: 140, eng: 5, p: 0.7, year: 1989, req: ['cache'],
     principle: 'Decimal-point maths (floating point) used to need a separate co-processor chip (8087). The 486DX put it on the CPU.',
     gain: 'Arithmetic +100%: engineering, 3D and spreadsheets fly.', diff: 'High', apps: 'CAD, science, games', lab: 'Numerics team', eff: { arith: 1, transistors: 300000 } });
@@ -80,7 +80,7 @@
     gain: 'Features 0.35 µm, 3.3 V, clock ×2.5, defects −40%. Unlocks the 💻 Laptop processor product line.', diff: 'Extreme', apps: 'All chips, laptops', lab: 'DUV lithography', eff: { featureUm: 0.35, voltage: 3.3, maxKHzMult: 2.5, defectMult: 0.6, unlock: 'laptop' } });
   R({ id: 'ooo', name: 'Out-of-order execution', cat: 'Architecture', cost: 15000000, rp: 40000, days: 240, eng: 12, p: 0.55, year: 1995, req: ['superscalar'],
     principle: 'The CPU looks ahead and runs instructions whose data is ready instead of waiting in line. Pentium Pro (1995, 5.5 M transistors).',
-    gain: 'About 1.4× faster per clock.', diff: 'Extreme', apps: 'All programs, servers', lab: 'Huge simulation farm', eff: { cpiMult: 0.7, transistors: 2400000, maxKHzMult: 1.2 } });
+    gain: 'About 1.25× faster per clock.', diff: 'Extreme', apps: 'All programs, servers', lab: 'Huge simulation farm', eff: { cpiMult: 0.8, transistors: 2400000, maxKHzMult: 1.2 } });
   R({ id: 'gpu3d', name: '3D graphics accelerator', cat: 'Architecture', cost: 10000000, rp: 25000, days: 200, eng: 10, p: 0.6, year: 1996, req: ['superscalar'],
     principle: 'Dedicated hardware draws textured 3D triangles far faster than a CPU. 3dfx Voodoo (1996) and NVIDIA GeForce 256 (1999, the first chip sold as a "GPU").',
     gain: 'Unlocks the 🎮 Graphics chip (GPU) product line.', diff: 'Extreme', apps: 'Games, CAD', lab: 'Graphics team', eff: { unlock: 'gpu' } });

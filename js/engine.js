@@ -246,7 +246,8 @@
   SE.capacity = () => SE.S.wafers * SE.goodDies(SE.S.cpu);
   SE.featureFactor = () => 0.7 + 0.3 * Math.min(1, SE.S.board.rom * 256 / 1024) + 0.04 * SE.S.board.io + 0.05 * Math.min(1, SE.S.board.ram / 2);
   SE.bitsFit = (bits) => bits >= 8 ? 1 : clamp(1 - (SE.yearFrac() - 1975) * 0.15, 0.25, 1);
-  SE.refPrice = () => { const rs = SE.rivalsNow(); return rs.length ? rs.reduce((a, r) => a + r.price, 0) / rs.length : 60; };
+  SE.rivalPrice = (r) => { const y0 = r.date ? +r.date.slice(0, 4) + (+r.date.slice(5, 7) - 1) / 12 : r.from; return Math.max(1, Math.round(r.price * Math.max(0.35, Math.pow(0.8, Math.max(0, SE.yearFrac() - y0))) * 100) / 100); };
+  SE.refPrice = () => { const rs = SE.rivalsNow(); return rs.length ? rs.reduce((a, r) => a + SE.rivalPrice(r), 0) / rs.length : 60; };
   SE.appealOf = function (score, price, extra) {
     const pf = clamp(Math.pow(SE.refPrice() / Math.max(1, price), 2), 0.01, 3);   // price elasticity: customers walk away from expensive chips
     return Math.pow(Math.max(1, score) / 100, 1.6) * pf * (extra || 1);
@@ -256,7 +257,7 @@
     const myScore = SE.myScore(), rel = SE.reliability();
     const mine = SE.S.production && myScore >= 25 ? SE.appealOf(myScore, SE.S.price, rel * rel * (1 + 0.15 * SE.S.fab.software) * SE.featureFactor() * (1 + SE.S.fab.demand) * SE.bitsFit(SE.S.cpu.bits) * 1.5 * (SE.marketingMult ? SE.marketingMult() : 1) * SE.syn('demand')) : 0;
     out.push({ id: 'me', name: SE.S.cpu.name + ' rev ' + SE.S.cpu.rev, maker: SE.S.company, a: mine, score: myScore, price: SE.S.price, me: true });
-    SE.rivalsNow().forEach(r => { const s = SE.rivalScore(r); out.push({ id: r.id, name: r.name, maker: r.maker, a: SE.appealOf(s, r.price, r.appeal * SE.bitsFit(r.bits)), score: s, price: r.price }); });
+    SE.rivalsNow().forEach(r => { const s = SE.rivalScore(r); out.push({ id: r.id, name: r.name, maker: r.maker, a: SE.appealOf(s, SE.rivalPrice(r), r.appeal * SE.bitsFit(r.bits)), score: s, price: SE.rivalPrice(r) }); });
     const tot = out.reduce((a, x) => a + x.a, 0) || 1;
     out.forEach(x => x.share = x.a / tot);
     return out;
@@ -273,8 +274,9 @@
     // people costs (engineer salaries + bonuses, executive pay, marketing) come from people.js; fallback = flat salary
     const pc = SE.peopleMonth ? SE.peopleMonth(rev - cogs) : { sal: S.engineers * M.salary, bonus: 0, exec: 0, mkt: 0 };
     const rent = SE.labLevel().rent, upkeep = M.fabUpkeep + (S.wafers - 20) * 30;
-    const exp = pc.sal + pc.bonus + pc.exec + pc.mkt + rent + upkeep;
     const PR = SE.productsMonth ? SE.productsMonth() : { rev: 0, cogs: 0 };   // product lines (products.js)
+    const ovh = (rev + PR.rev) * (SE.OVERHEAD || 0); m.ovh = (m.ovh || 0) + ovh;   // sales, admin, support, fab depreciation
+    const exp = pc.sal + pc.bonus + pc.exec + pc.mkt + rent + upkeep + ovh;
     m.prodRev = (m.prodRev || 0) + PR.rev;
     m.sal = (m.sal || 0) + pc.sal; m.bonus = (m.bonus || 0) + pc.bonus; m.execPay = (m.execPay || 0) + pc.exec; m.mkt = (m.mkt || 0) + pc.mkt; m.rent = (m.rent || 0) + rent; m.upkeep = (m.upkeep || 0) + upkeep;
     S.cash += rev + PR.rev - cogs - PR.cogs - exp;
@@ -284,7 +286,7 @@
     if (pre > 0) { const taxable = Math.max(0, pre - (S.lossCF || 0)); S.lossCF = Math.max(0, (S.lossCF || 0) - pre); tax = taxable * (SE.taxRate ? SE.taxRate() : 0); }
     else S.lossCF = (S.lossCF || 0) - pre;
     S.cash -= tax;
-    S.hist.push({ d: S.day, rev: m.rev, cogs: m.cogs, exp: m.exp, rnd: m.rnd || 0, sal: m.sal || 0, bonus: m.bonus || 0, execPay: m.execPay || 0, mkt: m.mkt || 0, rent: m.rent || 0, upkeep: m.upkeep || 0, capex: m.capex || 0, other: m.other || 0,
+    S.hist.push({ d: S.day, rev: m.rev, cogs: m.cogs, exp: m.exp, rnd: m.rnd || 0, sal: m.sal || 0, bonus: m.bonus || 0, execPay: m.execPay || 0, mkt: m.mkt || 0, rent: m.rent || 0, upkeep: m.upkeep || 0, capex: m.capex || 0, ovh: m.ovh || 0, other: m.other || 0,
       pre, tax, profit: pre - tax, inject: m.inject || 0, stockNet: m.stockNet || 0, cash: S.cash, units, share: me.share, demand, score: me.score, value: SE.companyValue() });
     if (S.hist.length > 240) S.hist.shift();
     if (units > 0 && !S.flags.firstSale) { S.flags.firstSale = 1; SE.news('First customer shipments: ' + units + ' ' + S.cpu.name + ' chipsets sold to calculator makers.', 'good'); }
