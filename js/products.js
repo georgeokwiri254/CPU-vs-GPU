@@ -96,7 +96,42 @@
     SE.logUp('prod:' + p.type, p.name + ': +' + add + ' wafers/month (' + p.wafers + ')', 'up'); return '';
   };
   SE.prodPrice = (id, v) => { const p = SE.prods().find(x => x.id === id); if (p) p.price = Math.max(0.5, +v || p.price); };
-  SE.prodRetire = function (id) { const S = SE.S, i = SE.prods().findIndex(x => x.id === id); if (i < 0) return 'Not found.'; const p = S.products.splice(i, 1)[0]; SE.news('Retired the ' + p.name + ' product line.', 'bad'); return ''; };
+  // where a retired line's wafer starts go: the sold-out line that earns the most per wafer, else the original chipset
+  SE.prodRetireTarget = function (p) {
+    const S = SE.S, gpw = (x) => { const l = x.hist[x.hist.length - 1]; return l ? l.gross / Math.max(1, x.wafers) : 0; };
+    const sold = SE.prods().filter(x => x !== p && x.hist.length && x.hist[x.hist.length - 1].units >= SE.prodCapacity(x) * 0.97 && gpw(x) > 0).sort((a, b) => gpw(b) - gpw(a));
+    return sold[0] || (S.production ? 'main' : null);
+  };
+  SE.prodRetire = function (id) {
+    const S = SE.S, i = SE.prods().findIndex(x => x.id === id); if (i < 0) return 'Not found.';
+    if (S.flagship === id) return 'This is your flagship: make another product the flagship first (Industry tab).';
+    const p = S.products[i], to = SE.prodRetireTarget(p); S.products.splice(i, 1);
+    let moved = '';
+    if (to === 'main') { S.wafers = (S.wafers || 0) + p.wafers; moved = ' Its ' + p.wafers + ' wafer starts a month move to the ' + S.cpu.name + ' chipset.'; }
+    else if (to) { to.wafers += p.wafers; moved = ' Its ' + p.wafers + ' wafer starts a month move to ' + to.name + ', which is sold out.'; }
+    else moved = ' Its wafer capacity is idle.';
+    SE.logUp('prod:' + p.type, 'Retired ' + p.name + '.' + moved, 'down');
+    SE.news('Retired the ' + p.name + ' product line.' + moved, 'bad'); return '';
+  };
+  // the CEO's keep-or-retire judgement for one line (shown on the product card, acted on with power)
+  SE.prodRetireCheck = function (p) {
+    const S = SE.S, t = SE.ptype(p.type), h = p.hist, age = (S.day - Math.max(p.launched || 0, p.refreshed || 0)) / 365;
+    if (S.flagship === p.id) return { retire: false, why: 'Keep: it is the flagship that carries the company.' };
+    if (age < 1 || h.length < 6) return { retire: false, why: 'Keep for now: a line needs a year on the market before it can be judged.' };
+    const l3 = h.slice(-3), l6 = h.slice(-6), best = SE.prodBestPrice(p), top = SE.rivalTop(), rel = p.d.score / top;
+    const nd = design(t), relNew = nd.score / top, canGen = nd.score >= p.d.score * 1.25 && relNew >= 0.6;
+    const loss = l3.reduce((a, x) => a + x.gross, 0);
+    if (l3.every(x => x.gross < 0) && best.g <= 0 && !canGen)
+      return { retire: true, why: 'It lost ' + fmt$(-loss) + ' in the last 3 months, and even the best price (' + fmt$(best.p) + ') cannot cover the unit cost of ' + fmt$(SE.prodUnitCost(p)) + '. A new generation would not fix it (our tech reaches only ' + rp0(relNew) + '% of the best rival).' };
+    if (l6.every(x => (x.share || 0) < 0.01) && !canGen)
+      return { retire: true, why: 'Under 1% market share for 6 months. It scores ' + rp0(rel) + '% of the best rival, and a new generation would reach only ' + rp0(relNew) + '%. The wafers earn more elsewhere.' };
+    const g = (h[h.length - 1] || {}).gross || 0;
+    if (g < 0 && canGen) return { retire: false, why: 'Keep, but it is losing money: a new generation would lift it to ' + rp0(relNew) + '% of the best rival.' };
+    if (g < 0) return { retire: false, why: 'Watching: it lost money last month. If it keeps losing at the best price for 3 months, retire it.' };
+    return { retire: false, why: 'Keep: ' + fmt$(g) + ' gross a month at ' + pct0(p.share || 0) + ' share.' };
+  };
+  const rp0 = (v) => v < 0.01 ? '<1' : String(Math.round(v * 100));
+  const pct0 = (v) => (v * 100).toFixed(1) + '%';
 
   /* ------------------------------------------------------------ monthly sales (called from engine monthEnd) */
   SE.productsMonth = function () {
@@ -125,6 +160,8 @@
       const bp = SE.prodBestPrice(p), now = SE.prodSales(p);
       if (bp.units >= SE.prodCapacity(p) * 0.97) { const j = p.wafers; p.wafers += SE.prodExpandAdd(p); const g2 = SE.prodBestPrice(p).g; p.wafers = j; const d = g2 - bp.g, c = SE.prodExpandCost(p);
         if (d > 0) out.push({ role: 'ceo', pri: 76, title: 'Expand ' + p.name + ' capacity (+' + SE.prodExpandAdd(p) + ' wafers)', reason: 'Sold out. More wafers add about ' + fmt$(d) + ' a month: payback ' + Math.max(1, Math.round(c / d)) + ' months.', cost: c, act: { t: 'pexpand', id: p.id } }); }
+      const rc = SE.prodRetireCheck(p);
+      if (rc.retire) { const to = SE.prodRetireTarget(p); out.push({ role: 'ceo', pri: 80, title: 'Retire the ' + p.name + ' product line', reason: rc.why + (to === 'main' ? ' Its wafers go to the ' + S.cpu.name + ' chipset.' : to ? ' Its wafers go to ' + to.name + ' (sold out).' : ''), cost: 0, act: { t: 'pretire', id: p.id } }); }
       if (bp.g > now.gross * 1.04 + 500 && Math.abs(bp.p - p.price) / p.price > 0.03) out.push({ role: 'cmo', pri: 74, title: 'Price ' + p.name + ' at ' + fmt$(bp.p) + ' (now ' + fmt$(p.price) + ')', reason: 'About ' + Math.round(bp.units).toLocaleString() + ' units a month for ' + fmt$(bp.g) + ' gross margin, versus ' + fmt$(now.gross) + ' now.', cost: 0, act: { t: 'pprice', id: p.id, v: bp.p } });
     });
     // overheating or overloaded power supply: cooling / power research comes first
@@ -157,6 +194,7 @@
     if (t.t === 'plaunch') { SE.advV++; return SE.prodLaunch(t.type); }
     if (t.t === 'prefresh') { SE.advV++; return SE.prodRefresh(t.id); }
     if (t.t === 'pexpand') { SE.advV++; return SE.prodExpand(t.id); }
+    if (t.t === 'pretire') { SE.advV++; const p = SE.prods().find(x => x.id === t.id); if (!p || !SE.prodRetireCheck(p).retire) return 'No longer needed.'; return SE.prodRetire(t.id); }
     if (t.t === 'pprice') { SE.advV++; SE.prodPrice(t.id, t.v); return ''; }
     if (t.t === 'fireN') { SE.advV++; let n = t.n; while (n-- > 0 && SE.freeEngineers() > 0 && SE.S.staff.length > 1) { if (SE.fireWeakest()) break; } return ''; }
     return baseDo(a);

@@ -8,7 +8,7 @@
 (function () {
   const U = window.UI, H = U.h, { esc } = H;
   const ROLE = { founder: 'Founder', ceo: 'CEO', cmo: 'CMO', cto: 'CTO' }, ICON = { founder: '⭐', ceo: '🧭', cmo: '📣', cto: '🛠️' };
-  const KIND = { up: ['🔧', 'Upgrade'], rstart: ['🔬', 'Research started'], rdone: ['✅', 'Research succeeded'], rfail: ['❌', 'Research failed'], push: ['⚡', 'Founder push'] };
+  const KIND = { up: ['🔧', 'Upgrade'], rstart: ['🔬', 'Research started'], rdone: ['✅', 'Research succeeded'], rfail: ['❌', 'Research failed'], push: ['⚡', 'Founder push'], down: ['🛑', 'Retired'] };
   const isUpgrade = (e) => e.k === 'up' || e.k === 'rdone';
   const log = (part) => ((SE.S && SE.S.upLog) || []).filter(e => !part || e.part === part);
   const whoTxt = (e) => e.role === 'founder' ? `<b class="a">${ICON.founder} You</b>${e.via ? ` <small class="muted">on ${ROLE[e.via]}'s advice</small>` : ''}` : `<b class="g">${ICON[e.role] || '👔'} ${ROLE[e.role]} ${esc(e.who)}</b> <small class="muted">acted on own</small>`;
