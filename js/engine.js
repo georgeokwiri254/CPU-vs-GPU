@@ -157,8 +157,15 @@
       else if (k === 'maxKHzMult') { n.maxKHz = Math.round(n.maxKHz * v); n.kmult = (n.kmult || 1) * v; }
       else if (k === 'regs' || k === 'bits' || k === 'stack') n[k] = Math.max(n[k], v);
       else if (k === 'featureUm' || k === 'voltage') n[k] = Math.min(n[k], v);
-      else if (k === 'avgCycles') n.avgCycles = Math.max(0.9, n.avgCycles + v);
-      else if (k === 'clocksPerCycle') n.clocksPerCycle = Math.max(2, n.clocksPerCycle + v);
+      else if (k === 'avgCycles') n.avgCycles = Math.max(0.15, n.avgCycles + v);
+      else if (k === 'clocksPerCycle') n.clocksPerCycle = Math.max(1, n.clocksPerCycle + v);
+      else if (k === 'cpiMult') n.avgCycles = Math.max(0.15, n.avgCycles * v);
+      else if (k === 'transistorsMult') n.transistors = Math.round(n.transistors * v);
+      else if (k === 'unlock') { SE.S.unlocked = SE.S.unlocked || {}; SE.S.unlocked[v] = SE.S.day; }
+      else if (k === 'waferCm2') f.waferCm2 = Math.max(f.waferCm2 || SE.MARKET.waferAreaCm2, v);
+      else if (k === 'waferCostMult') f.waferCostMult = (f.waferCostMult || 1) * v;
+      else if (k === 'theta') b.theta = Math.min(b.theta || 90, v);
+      else if (k === 'psuW') b.psuW = Math.max(b.psuW || 0, v);
       else if (k === 'transistors') n.transistors += v;
       else if (k === 'arith') n.arith += v;
       else if (k === 'reliability') f.reliability = Math.min(0.99, f.reliability + v);
@@ -176,15 +183,15 @@
   SE.dieAreaMm2 = (c) => Math.max(2, c.transistors * 0.0052 * (c.featureUm / 10) ** 2);
   SE.syn = (k) => SE.synMult ? SE.synMult(k) : 1;   // subsidiary synergies (subs.js): wafer, pack, mem, defect, demand, rp
   SE.yieldOf = (c, D) => Math.exp(-(D == null ? SE.S.fab.defectD * SE.syn('defect') : D) * SE.dieAreaMm2(c) / 100);
-  SE.grossDies = (c) => Math.floor(SE.MARKET.waferAreaCm2 / (SE.dieAreaMm2(c) / 100) * 0.85);
+  SE.grossDies = (c) => Math.floor((SE.S.fab.waferCm2 || SE.MARKET.waferAreaCm2) / (SE.dieAreaMm2(c) / 100) * 0.85);
   SE.goodDies = (c) => Math.max(1, Math.floor(SE.grossDies(c) * SE.yieldOf(c)));
   // dynamic power P = k * transistors * V² * f  (k calibrated so a 4004 at 740 kHz ~ 0.5 W)  + static leakage of PMOS loads
-  // smaller features = smaller gate capacitance C, so power scales with featureUm too
-  SE.cpuPower = (c, kHz) => 1.045e-12 * (c.featureUm / 10) * c.transistors * c.voltage ** 2 * (kHz * 1000) + c.transistors * 4e-5 * (c.featureUm / 10);
+  // smaller features = smaller gate capacitance C (scales with feature size squared); in big chips only a fraction of transistors switch each clock (activity falls as chips grow)
+  SE.cpuPower = (c, kHz) => 1.045e-12 * Math.pow(c.featureUm / 10, 2) * Math.min(1, Math.pow(2300 / Math.max(1, c.transistors), 0.25)) * c.transistors * c.voltage ** 2 * (kHz * 1000) + c.transistors * 4e-5 * (c.featureUm / 10);
   SE.clockKHz = () => Math.min(SE.S.board.crystalKHz, SE.S.cpu.maxKHz);
   SE.boardPower = () => { const b = SE.S.board; return SE.cpuPower(SE.S.cpu, SE.clockKHz()) + b.rom * 0.3 + b.ram * 0.25 + b.io * 0.15 + 0.5; };
-  SE.psuWatts = () => SE.S.board.psu === 'regulated' ? 8 : 3;
-  SE.cpuTemp = () => 25 + SE.cpuPower(SE.S.cpu, SE.clockKHz()) * 90;   // ceramic DIP ~90 °C/W junction-to-air (EST)
+  SE.psuWatts = () => Math.max(SE.S.board.psuW || 0, SE.S.board.psu === 'regulated' ? 8 : 3);
+  SE.cpuTemp = () => 25 + SE.cpuPower(SE.S.cpu, SE.clockKHz()) * (SE.S.board.theta || 90);   // ceramic DIP ~90 °C/W junction-to-air (EST)
   SE.overPower = () => SE.boardPower() > SE.psuWatts();
   SE.reliability = () => clamp(SE.S.fab.reliability + (SE.S.board.psu === 'regulated' ? 0.04 : 0) - (SE.overPower() ? 0.15 : 0) - (SE.cpuTemp() > 85 ? 0.1 : 0), 0.3, 0.995);
 
@@ -212,6 +219,8 @@
     return 100 * Math.pow((b.ips / r.ips) * (r.add / b.add) * (r.mul / b.mul) * (r.mem / b.mem), 0.25);
   };
   SE.scoreOf = (c, board, kHz) => SE.scoreFrom(SE.benchOf(c, board, kHz));
+  const rivalMemo = {};   // rival specs never change: compute each rival's score once
+  SE.rivalScore = (r) => rivalMemo[r.id] != null ? rivalMemo[r.id] : (rivalMemo[r.id] = SE.scoreOf(r));
   SE.myBench = () => SE.benchOf(SE.S.cpu, SE.S.board, SE.clockKHz() * (SE.cpuTemp() > 85 ? 0.8 : 1));
   SE.myScore = () => SE.scoreFrom(SE.myBench());
   SE.rivalsNow = () => SE.RIVAL_CPUS.filter(r => (r.date ? SE.dayOf(r.date) <= SE.S.day : SE.year() >= r.from) && (!r.to || SE.year() <= r.to));
@@ -230,7 +239,7 @@
     return u;
   };
   SE.memChips = () => SE.S.board.rom + SE.S.board.ram + SE.S.board.io;
-  SE.waferCost = () => SE.MARKET.waferCost * SE.syn('wafer');
+  SE.waferCost = () => SE.MARKET.waferCost * (SE.S.fab.waferCostMult || 1) * SE.syn('wafer');
   SE.packCost = () => SE.MARKET.packTest * SE.syn('pack');
   SE.memCost = () => 3 * SE.syn('mem');
   SE.unitCost = () => SE.waferCost() / SE.goodDies(SE.S.cpu) + SE.packCost() + SE.memChips() * SE.memCost() + SE.S.fab.boardCost;
@@ -247,7 +256,7 @@
     const myScore = SE.myScore(), rel = SE.reliability();
     const mine = SE.S.production && myScore >= 25 ? SE.appealOf(myScore, SE.S.price, rel * rel * (1 + 0.15 * SE.S.fab.software) * SE.featureFactor() * (1 + SE.S.fab.demand) * SE.bitsFit(SE.S.cpu.bits) * 1.5 * (SE.marketingMult ? SE.marketingMult() : 1) * SE.syn('demand')) : 0;
     out.push({ id: 'me', name: SE.S.cpu.name + ' rev ' + SE.S.cpu.rev, maker: SE.S.company, a: mine, score: myScore, price: SE.S.price, me: true });
-    SE.rivalsNow().forEach(r => { const s = SE.scoreOf(r); out.push({ id: r.id, name: r.name, maker: r.maker, a: SE.appealOf(s, r.price, r.appeal * SE.bitsFit(r.bits)), score: s, price: r.price }); });
+    SE.rivalsNow().forEach(r => { const s = SE.rivalScore(r); out.push({ id: r.id, name: r.name, maker: r.maker, a: SE.appealOf(s, r.price, r.appeal * SE.bitsFit(r.bits)), score: s, price: r.price }); });
     const tot = out.reduce((a, x) => a + x.a, 0) || 1;
     out.forEach(x => x.share = x.a / tot);
     return out;
@@ -265,9 +274,11 @@
     const pc = SE.peopleMonth ? SE.peopleMonth(rev - cogs) : { sal: S.engineers * M.salary, bonus: 0, exec: 0, mkt: 0 };
     const rent = SE.labLevel().rent, upkeep = M.fabUpkeep + (S.wafers - 20) * 30;
     const exp = pc.sal + pc.bonus + pc.exec + pc.mkt + rent + upkeep;
+    const PR = SE.productsMonth ? SE.productsMonth() : { rev: 0, cogs: 0 };   // product lines (products.js)
+    m.prodRev = (m.prodRev || 0) + PR.rev;
     m.sal = (m.sal || 0) + pc.sal; m.bonus = (m.bonus || 0) + pc.bonus; m.execPay = (m.execPay || 0) + pc.exec; m.mkt = (m.mkt || 0) + pc.mkt; m.rent = (m.rent || 0) + rent; m.upkeep = (m.upkeep || 0) + upkeep;
-    S.cash += rev - cogs - exp;
-    m.rev += rev; m.cogs += cogs; m.exp += exp; m.units = units; m.share = me.share; m.demand = demand;
+    S.cash += rev + PR.rev - cogs - PR.cogs - exp;
+    m.rev += rev + PR.rev; m.cogs += cogs + PR.cogs; m.exp += exp; m.units = units; m.share = me.share; m.demand = demand;
     // corporate income tax on profit before tax, with losses carried forward (US federal rate of the year)
     const pre = m.rev - m.cogs - m.exp; let tax = 0;
     if (pre > 0) { const taxable = Math.max(0, pre - (S.lossCF || 0)); S.lossCF = Math.max(0, (S.lossCF || 0) - pre); tax = taxable * (SE.taxRate ? SE.taxRate() : 0); }
@@ -320,11 +331,12 @@
     else if (what === 'psu') b.psu = 'regulated';
     else if (what === 'crystal') b.crystalKHz = S.cpu.maxKHz;
     else if (what === 'hire') S.engineers++;
-    else if (what === 'fab') S.wafers += 40;
+    else if (what === 'fab') S.wafers += SE.fabAdd();
     else if (what === 'lab') { S.labLvl++; SE.news('Laboratory upgraded: ' + SE.labLevel().name + ' (' + SE.labLevel().slots + ' research slots).', 'good'); }
     else if (what === 'tapeout') {
       const prev = S.cpu; S.cpu = JSON.parse(JSON.stringify(S.next)); S.cpu.rev = String.fromCharCode(prev.rev.charCodeAt(0) + 1);
-      if (S.cpu.bits >= 8 && prev.bits < 8) { S.cpu.name = S.cpu.name.replace(/-4\b/, '-8'); S.next.name = S.cpu.name; S.obj.bit8 = 1; }
+      if (S.cpu.bits >= 8 && prev.bits < 8) S.obj.bit8 = 1;
+      if (S.cpu.bits !== prev.bits) { const parts = S.cpu.name.split('-'); if (parts.length > 1 && /^[0-9]+$/.test(parts[parts.length - 1])) { parts[parts.length - 1] = String(S.cpu.bits); S.cpu.name = parts.join('-'); } S.next.name = S.cpu.name; }
       S.next.rev = S.cpu.rev;
       S.news && SE.news('TAPE-OUT: ' + S.cpu.name + ' rev ' + S.cpu.rev + ' is in production (' + S.pending.map(id => SE.RESEARCH.find(r => r.id === id).name).join(', ') + ').', 'good');
       S.pending = []; S.obj.tapeout = 1;
@@ -336,6 +348,10 @@
     if (L) SE.logUp(L[0], L[1], 'up');
     return '';
   };
+  // fab expansion grows with the fab: +50% of current wafers (min 40); cost per wafer-month of capacity rises with wafer size
+  SE.fabAdd = () => Math.max(40, Math.round(SE.S.wafers * 0.5));
+  SE.fabCost = () => Math.round(SE.fabAdd() * 1000 * Math.pow((SE.S.fab.waferCm2 || SE.MARKET.waferAreaCm2) / SE.MARKET.waferAreaCm2, 1.1) * (SE.infl ? SE.infl() : 1) / 1000) * 1000;
+  Object.defineProperty(SE.UPGRADES.fab, 'cost', { get: () => SE.S ? SE.fabCost() : 40000, configurable: true });
   SE.addCash = function (amt) { // founder injection from the menu (sandbox)
     SE.S.cash += amt; SE.S.injected = (SE.S.injected || 0) + amt; SE.S.paidIn = (SE.S.paidIn || 0) + amt; SE.S.month.inject = (SE.S.month.inject || 0) + amt; SE.S.negMonths = 0;
     SE.news('Founder invested $' + Math.round(amt).toLocaleString() + ' of new money into ' + SE.S.company.replace(/\.$/, '') + '.', 'good');

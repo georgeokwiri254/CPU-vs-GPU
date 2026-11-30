@@ -338,9 +338,9 @@
   };
   SE.bestPrice = function () {
     const uc = SE.unitCost(); let best = { p: SE.S.price, g: -1e18, units: 0 };
-    const tryP = (p) => { if (p < 5 || p > 400) return; const r = SE.grossAt(p); if (r.g > best.g) best = { p, g: r.g, units: r.units }; };
-    for (let p = Math.max(5, Math.ceil(uc * 1.02)); p <= 400; p += p < 100 ? 3 : 8) tryP(p);       // coarse scan, then refine
-    const c = best.p; for (let p = c - 7; p <= c + 7; p++) tryP(p);
+    const tryP = (p) => { if (p < 5 || p > 2500) return; const r = SE.grossAt(p); if (r.g > best.g) best = { p, g: r.g, units: r.units }; };
+    for (let p = Math.max(5, Math.ceil(uc * 1.02)); p <= 2500; p = Math.ceil(p * 1.12)) tryP(p);       // coarse geometric scan, then refine
+    const c = best.p, st = Math.max(1, Math.round(c * 0.02)); for (let k = -5; k <= 5; k++) tryP(c + k * st);
     return best;
   };
   function fixedMonthly() { const S = SE.S, M = SE.MARKET; return S.staff.reduce((a, e) => a + e.salary * (1 + (S.bonusPct || 0) / 100), 0) + Object.values(S.execs).filter(Boolean).reduce((a, x) => a + x.salary, 0) + SE.labLevel().rent + M.fabUpkeep + (S.wafers - 20) * 30 + (S.mktSpend || 0); }
@@ -364,8 +364,8 @@
     const spendable = Math.max(0, S.cash - reserve);
     // ---- CTO: research, tape-out, hiring
     const open = SE.RESEARCH.filter(r => ['open', 'failed'].includes(S.research[r.id].state));
-    const ranked = open.map(r => { const v = SE.researchValue(r), c = q(r.id); const worth = (Math.max(0, v.dg) * 24 + Math.max(0, v.ds) * 120 * SE.infl() + v.unlocks * c.cost * 0.6) / c.cost * c.p; return { r, v, c, worth }; }).sort((a, b) => b.worth - a.worth);
-    const top = ranked[0];
+    const ranked = open.map(r => { const v = SE.researchValue(r), c = q(r.id); const worth = (Math.max(0, v.dg) * 24 + Math.max(0, v.ds) * 120 * SE.infl() + v.unlocks * c.cost * 0.6 + (r.eff.unlock ? c.cost * 2 : 0)) / c.cost * c.p; return { r, v, c, worth }; }).sort((a, b) => b.worth - a.worth);
+    const top = ranked.find(x => !SE.canStart(x.r.id, 1)) || ranked[0];
     if (S.pending.length) {
       const j = snapshot(), seed = S.seed, s0 = SE.myScore(), g0 = SE.bestPrice().g; S.cpu = JSON.parse(JSON.stringify(S.next)); const s1 = SE.myScore(), g1 = SE.bestPrice().g; restore(j); S.seed = seed;
       out.push({ role: 'cto', pri: 95, title: 'Tape-out ' + S.cpu.name + ' rev ' + String.fromCharCode(S.cpu.rev.charCodeAt(0) + 1), reason: S.pending.length + ' finished upgrade(s) are sitting unused. Putting them in silicon lifts the modeled score ' + Math.round(s0) + ' → ' + Math.round(s1) + ' and monthly gross margin by about ' + fmt$(g1 - g0) + '.', cost: SE.UPGRADES.tapeout.cost, act: { t: 'upgrade', what: 'tapeout' } });
@@ -374,7 +374,7 @@
     if (SE.overPower() && !SE.upgradeCheck('psu')) out.push({ role: 'cto', pri: 88, title: 'Install the regulated power supply', reason: 'The board draws more than the 3 W supply can give: reliability is falling and customers notice.', cost: SE.UPGRADES.psu.cost, act: { t: 'upgrade', what: 'psu' } });
     if (top) {
       const why = SE.canStart(top.r.id, 1), v = top.v;
-      const gain = v.ds > 0.5 ? 'raises the next chip\'s modeled score ' + Math.round(v.s0) + ' → ' + Math.round(v.s1) : v.dg > 1 ? 'adds about ' + fmt$(v.dg) + ' a month of gross margin' : v.unlocks ? 'unlocks ' + v.unlocks + ' further project' + (v.unlocks > 1 ? 's' : '') : 'improves the product';
+      const gain = top.r.eff.unlock ? 'unlocks a new product line (' + top.r.gain.replace('Unlocks the ', '').split(' product')[0] + ')' : v.ds > 0.5 ? 'raises the next chip\'s modeled score ' + Math.round(v.s0) + ' → ' + Math.round(v.s1) : v.dg > 1 ? 'adds about ' + fmt$(v.dg) + ' a month of gross margin' : v.unlocks ? 'unlocks ' + v.unlocks + ' further project' + (v.unlocks > 1 ? 's' : '') : 'improves the product';
       const pay = v.dg > 1 ? ' Pays back in about ' + Math.max(1, Math.round(top.c.cost / v.dg)) + ' months.' : '';
       out.push({ role: 'cto', pri: why ? 60 : 80, title: 'Research: ' + top.r.name, reason: 'Best value of ' + open.length + ' open projects: it ' + gain + ' for ' + fmt$(top.c.cost) + ' (' + Math.round(top.c.p * 100) + '% success).' + pay + (why ? ' Blocked: ' + why + '.' : ''), cost: top.c.cost, act: why ? null : { t: 'research', id: top.r.id } });
       // hiring: RP or people are the bottleneck
@@ -389,8 +389,8 @@
     { const opts = [0, 1000, 2500, 5000, 10000, 20000].map(x => Math.round(x * SE.infl())); const keep = S.mktSpend; let best = { s: keep, g: SE.bestPrice().g };
       opts.forEach(s => { S.mktSpend = s; const g = SE.bestPrice().g; if (g > best.g + 150) best = { s, g }; }); S.mktSpend = keep; const g0 = SE.bestPrice().g;
       if (best.s !== keep) out.push({ role: 'cmo', pri: 62, title: 'Marketing budget ' + fmt$(best.s) + '/mo (now ' + fmt$(keep || 0) + ')', reason: 'Trade-press ads and sales visits: modeled gross margin after the ad cost rises by about ' + fmt$(best.g - g0) + ' a month.', cost: best.s, act: { t: 'mkt', v: best.s } }); }
-    if (bp.units >= SE.capacity() * 0.97 && !SE.upgradeCheck('fab')) { const j = snapshot(); S.wafers += 40; const g2 = SE.bestPrice().g; restore(j); const d = g2 - bp.g;
-      if (d > 0) out.push({ role: 'ceo', pri: 74, title: 'Add pilot-line capacity (+40 wafers)', reason: 'We are sold out at the best price. More wafers add about ' + fmt$(d) + ' a month: payback in ' + Math.max(1, Math.round(SE.UPGRADES.fab.cost / d)) + ' months.', cost: SE.UPGRADES.fab.cost, act: { t: 'upgrade', what: 'fab' } }); }
+    if (bp.units >= SE.capacity() * 0.97 && !SE.upgradeCheck('fab')) { const j = snapshot(); S.wafers += SE.fabAdd(); const g2 = SE.bestPrice().g; restore(j); const d = g2 - bp.g;
+      if (d > 0) out.push({ role: 'ceo', pri: 74, title: 'Add pilot-line capacity (+' + SE.fabAdd() + ' wafers)', reason: 'We are sold out at the best price. More wafers add about ' + fmt$(d) + ' a month: payback in ' + Math.max(1, Math.round(SE.UPGRADES.fab.cost / d)) + ' months.', cost: SE.UPGRADES.fab.cost, act: { t: 'upgrade', what: 'fab' } }); }
     // ---- CEO: survival, lab, people
     if (runway < 6) out.push({ role: 'ceo', pri: 99, title: 'Cash runway: ' + runway.toFixed(1) + ' months', reason: 'We spend ' + fmt$(fixedMonthly()) + ' a month in fixed costs. Raise the price, cut marketing, delay hiring, or have the founder invest more (Menu → Inject money).', cost: 0, act: null });
     const L2 = SE.LAB_LEVELS[S.labLvl]; if (L2 && S.active.length >= SE.labLevel().slots && open.length >= 2 && S.cash > L2.cost * 2.5) out.push({ role: 'ceo', pri: 66, title: 'Upgrade to ' + L2.name, reason: 'All ' + SE.labLevel().slots + ' research slot(s) are full while ' + open.length + ' projects wait. More slots and +' + Math.round((L2.rpMult / SE.labLevel().rpMult - 1) * 100) + '% RP per engineer.', cost: L2.cost, act: { t: 'upgrade', what: 'lab' } });
@@ -402,7 +402,7 @@
   };
   // advice is costly (it simulates every project): cache it per game day; UI actions bump SE.advV
   SE.advV = 0; let advCache = null;
-  SE.adviceC = function () { const k = SE.S.day + '|' + SE.advV; if (!advCache || advCache.k !== k) advCache = { k, list: SE.advice() }; return advCache.list; };
+  SE.adviceC = function () { const k = Math.floor(SE.S.day / 7) + '|' + SE.advV;   /* recomputed weekly or after any action */ if (!advCache || advCache.k !== k) advCache = { k, list: SE.advice() }; return advCache.list; };
   SE.doAdvice = function (a) {
     SE.advV++;
     if (!a || !a.act) return 'Nothing to do.';
@@ -419,10 +419,10 @@
   // executives with power act on their own top advice once a week, inside their budget and the 3-month cash reserve
   SE.dailyPeople = function () {
     const S = SE.S; if (!S.execs || S.day % 7) return;
-    const roles = ['ceo', 'cto', 'cmo'].filter(r => S.execs[r] && S.execs[r].power === 'act'); if (!roles.length) return;
+    const roles = ['cto', 'cmo', 'ceo', 'ceo'].filter(r => S.execs[r] && S.execs[r].power === 'act'); if (!roles.length) return;
     const adv = SE.advice();
     roles.forEach(role => {
-      const x = S.execs[role], mine = adv.filter(a => a.act && (a.role === role || (role === 'ceo' && a.role !== 'founder' && !S.execs[a.role])) && a.within && (!a.cost || a.cost <= S.cash * x.budget));
+      const x = S.execs[role], mine = adv.filter(a => a.act && (a.role === role || (role === 'ceo' && a.role !== 'founder' && !(S.execs[a.role] && S.execs[a.role].power === 'act'))) && a.within && (!a.cost || a.cost <= S.cash * x.budget));
       const a = mine[0]; if (!a) return;
       SE.actor = { who: x.name, role }; const why = SE.doAdvice(a); SE.actor = null; if (why) return;
       x.acts++; adv.splice(adv.indexOf(a), 1);

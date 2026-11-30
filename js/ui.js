@@ -112,7 +112,7 @@ window.UI = (function () {
   function side() {
     const el = $('side'); if (!el || !SE.S) return;
     const keep = el.scrollTop;
-    el.innerHTML = U.sel ? (U.sel.id.startsWith('m_') ? modernCard(U.sel.id) : inspector(U.sel)) : overview();
+    el.innerHTML = U.sel ? (U.sel.id.startsWith('b_') && U.blockCard ? U.blockCard(U.sel.id) : U.sel.id.startsWith('m_') ? modernCard(U.sel.id) : inspector(U.sel)) : overview();
     if (U.annotate) U.annotate(el);
     el.scrollTop = keep;
     U.lastSide = performance.now();
@@ -236,11 +236,11 @@ window.UI = (function () {
     return `<h2>${esc(S.company)} · <em>company &amp; production</em></h2><p class="lead">Founder: ${esc(S.founder)}${S.execs && S.execs.ceo ? ' · CEO: ' + esc(S.execs.ceo.name) : ' (also acting CEO)'}. You sell processor chipsets (CPU + memory + I/O chips) to calculator and terminal makers. Sales depend on your benchmark score, price, reliability, software support and product features, compared with every rival on the market.</p>
       <div class="grid3">
         <div class="panel"><div class="tiles"><div class="tile"><small>Cash</small><b class="g">${fm(S.cash)}</b></div><div class="tile"><small>Revenue (last mo)</small><b class="g">${fm(last.rev || 0)}</b></div><div class="tile"><small>Profit (last mo)</small><b class="${(last.profit || 0) < 0 ? 'r' : 'a'}">${fm(last.profit || 0)}</b></div><div class="tile"><small>Units sold</small><b>${num(last.units || 0)}</b></div><div class="tile"><small>Market share</small><b class="c">${pct(last.share || 0)}</b></div><div class="tile"><small>Company value</small><b class="a">${fm(SE.companyValue())}</b></div></div></div>
-        <div class="panel"><h4 style="margin:0 0 6px" class="muted">PRICE PER CHIPSET</h4><input type="range" min="5" max="400" step="1" value="${S.price}" data-act="price" id="priceIn"><div style="display:flex;justify-content:space-between"><b class="g mono" id="priceOut">${fm(S.price)}</b><span class="muted">unit cost <b class="mono">${fm(uc)}</b> · margin <b class="mono ${S.price > uc ? 'a' : 'r'}" id="marginOut">${pct(1 - uc / S.price)}</b></span></div>
+        <div class="panel"><h4 style="margin:0 0 6px" class="muted">PRICE PER CHIPSET</h4><input type="range" min="5" max="2500" step="1" value="${S.price}" data-act="price" id="priceIn"><div style="display:flex;justify-content:space-between"><b class="g mono" id="priceOut">${fm(S.price)}</b><span class="muted">unit cost <b class="mono">${fm(uc)}</b> · margin <b class="mono ${S.price > uc ? 'a' : 'r'}" id="marginOut">${pct(1 - uc / S.price)}</b></span></div>
           <div class="why" id="shareOut">Projected share now: ${pct(shares[0].share, 1)} of ${num(SE.demandUnits())} chips/month</div>
           <div style="margin-top:8px"><button class="btn sm ${S.production ? 'acid' : 'red'}" data-act="production">${S.production ? '● Production ON' : '○ Production OFF'}</button></div></div>
-        <div class="panel"><h4 style="margin:0 0 6px" class="muted">PILOT FAB LINE</h4><table class="kv"><tr><td>Wafers / month</td><td>${S.wafers}</td></tr><tr><td data-tip="wafer">Wafer size</td><td>2 inch (50 mm)</td></tr><tr><td data-tip="yield">Yield</td><td>${pct(SE.yieldOf(S.cpu))}</td></tr><tr><td>Good dies / wafer</td><td>${SE.goodDies(S.cpu)}</td></tr><tr><td>Capacity</td><td>${num(SE.capacity())} chips/mo</td></tr><tr><td data-tip="Defects per cm² on the wafer">Defect density D</td><td>${S.fab.defectD.toFixed(2)} /cm²</td></tr></table>
-          <button class="btn sm acid" style="margin-top:6px" data-act="upgrade" data-what="fab" ${SE.upgradeCheck('fab') ? 'disabled' : ''}>Add capacity +40 wafers (${fm(40000)})</button></div>
+        <div class="panel"><h4 style="margin:0 0 6px" class="muted">PILOT FAB LINE</h4><table class="kv"><tr><td>Wafers / month</td><td>${S.wafers}</td></tr><tr><td data-tip="wafer">Wafer area</td><td>${num(S.fab.waferCm2 || 19.6, 0)} cm² (${Math.round(Math.sqrt((S.fab.waferCm2 || 19.6) / Math.PI) * 20)} mm)</td></tr><tr><td data-tip="yield">Yield</td><td>${pct(SE.yieldOf(S.cpu))}</td></tr><tr><td>Good dies / wafer</td><td>${SE.goodDies(S.cpu)}</td></tr><tr><td>Capacity</td><td>${num(SE.capacity())} chips/mo</td></tr><tr><td data-tip="Defects per cm² on the wafer">Defect density D</td><td>${S.fab.defectD.toFixed(2)} /cm²</td></tr></table>
+          <button class="btn sm acid" style="margin-top:6px" data-act="upgrade" data-what="fab" ${SE.upgradeCheck('fab') ? 'disabled' : ''}>Add capacity +${SE.fabAdd()} wafers (${fm(SE.fabCost())})</button></div>
       </div>
       <div class="grid2" style="margin-top:12px"><div class="panel"><h4 style="margin:0 0 6px" class="muted">REVENUE · PROFIT · CASH (24 months)</h4>${chart([{ v: h.map(x => x.rev), c: '#FFC940', l: 'Revenue' }, { v: h.map(x => x.profit), c: '#B6FF00', l: 'Profit' }, { v: h.map(x => x.cash), c: '#00E5FF', l: 'Cash' }], 560, 200)}</div>
         <div class="panel"><h4 style="margin:0 0 6px" class="muted">MARKET SHARE NOW</h4>${shares.sort((a, b) => b.share - a.share).map(s => `<div class="hbar ${s.me ? 'me' : ''}"><span>${esc(s.name)} <small class="muted">${esc(s.maker)}</small></span><div class="b"><i style="width:${s.share * 100}%"></i></div><em>${pct(s.share, 1)}</em></div>`).join('')}
@@ -387,7 +387,7 @@ window.UI = (function () {
     const t = e.target.closest('[data-act]'); if (t && !t.disabled && ACT[t.dataset.act]) { if (t.tagName !== 'INPUT') ACT[t.dataset.act](t); return; }
     const tb = e.target.closest('[data-tab]'); if (tb) return setTab(tb.dataset.tab);
     const sp = e.target.closest('[data-speed]'); if (sp) return setSpeed(+sp.dataset.speed);
-    const bm = e.target.closest('[data-bm]'); if (bm) return setBoardMode(bm.dataset.bm);
+    const bm = e.target.closest('[data-bm]'); if (bm) { U.design = 'main'; if (U.fillDesigns) U.fillDesigns(); return setBoardMode(bm.dataset.bm); }
     const ph = e.target.closest('[data-pick]'); if (ph) { document.querySelectorAll('#photoHot div').forEach(d => d.classList.remove('sel')); ph.classList.add('sel'); return pick(ph.dataset.pick, null, 'chip'); }
     if (e.target.id === 'modal') closeModal();
   });
@@ -428,7 +428,7 @@ window.UI = (function () {
   }
   requestAnimationFrame(loop);
   U.refresh = refresh;
-  U.ACT = ACT; U.side = side; U.page = page; U.hud = hud;
+  U.ACT = ACT; U.side = side; U.page = page; U.hud = hud; U.setBoardMode = setBoardMode;
   U.h = { esc, fm, num, pct, tag, modal, closeModal, toast, chart, setTab };
   return U;
 })();

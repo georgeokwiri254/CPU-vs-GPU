@@ -320,3 +320,9 @@ table.fin tr.tot td { border-top: 1px solid #2a3646; background: rgba(255, 255, 
 .upbadge { cursor: help; filter: drop-shadow(0 0 4px rgba(0,0,0,.8)); }
 
 .segcard.all { border-color: rgba(182, 255, 0, .5); background: rgba(182, 255, 0, .05); } .segcard.all.on { border-color: var(--acid); box-shadow: var(--glow-a); }
+
+/* products & design switch */
+.design-pick { display: inline-flex; align-items: center; gap: 6px; background: rgba(5, 7, 10, .85); border: 1px solid rgba(182, 255, 0, .5); border-radius: 7px; padding: 2px 4px 2px 9px; }
+.design-pick span { font: 700 10px var(--f-head); letter-spacing: .1em; color: var(--acid); }
+.design-pick select { border: 0; background: #07090c; padding: 5px 6px; max-width: 260px; }
+.prod .row-btns { margin: 4px 0; }
