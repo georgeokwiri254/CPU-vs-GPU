@@ -48,6 +48,19 @@
         <div class="nums"><div><small>Fit</small><b class="${RC[role]}">${c.fit}</b></div><div><small>Salary</small><b class="g">${fm(sal)}</b></div><div><small>Signing</small><b>${fm(sal * 2)}</b></div><div><small>Equity</small><b class="m">${eq}%</b></div></div>
         <div class="act"><button class="btn ${why ? '' : 'cyan'}" data-act="hireExec" data-role="${role}" data-cid="${esc(c.cid)}" ${why || S.execs[role] ? 'disabled' : ''}>Hire as ${ROLE[role]}</button></div>${why ? `<div class="why">${esc(why)}</div>` : ''}</div>`; }).join('')}</div>`;
   }
+  function invBox() {
+    const S = SE.S, I = SE.ceoInv(), ceo = S.execs.ceo, plan = SE.ceoInvPlan(), pv = plan.pv, cost = Object.values(S.stocks).reduce((a, s) => a + s.cost, 0);
+    return `<div class="panel inv" style="margin-top:10px"><div class="seat-h"><span class="role g">📈 CEO STOCK-MARKET INVESTING</span>${ceo ? '<span class="tag real">' + esc(ceo.name) + ' · finance ' + Math.round(ceo.sk.fin) + '</span>' : '<span class="tag lock">NO CEO</span>'}</div>
+      ${ceo ? `<div class="row-btns" style="margin:8px 0"><div class="seg"><button data-act="invSet" data-k="on" data-v="0" class="${I.on ? '' : 'on'}">Off</button><button data-act="invSet" data-k="on" data-v="1" class="${I.on ? 'on' : ''}">CEO may invest</button></div>
+        <label class="muted" style="font-size:12px">Invest <input type="number" id="invPct" min="0" max="90" step="1" value="${I.pct}" style="width:64px"> % of cash</label>
+        <label class="muted" style="font-size:12px">max <input type="number" id="invMax" min="10" max="100" step="5" value="${I.maxPer}" style="width:60px"> % in one stock</label>
+        <label class="muted" style="font-size:12px">spread over <input type="number" id="invPicks" min="1" max="8" step="1" value="${I.picks}" style="width:50px"> stocks</label>
+        <button class="btn sm gold" data-act="invNow">Rebalance now</button></div>
+        <input type="range" id="invPctR" min="0" max="90" step="1" value="${I.pct}" style="max-width:420px">
+        <div class="tiles" style="margin:8px 0"><div class="tile"><small>Cash + shares</small><b class="g">${fm(plan.total)}</b></div><div class="tile"><small>Target invested</small><b class="c">${fm(plan.target)}</b></div><div class="tile"><small>Invested now</small><b>${fm(pv)}</b></div><div class="tile"><small>Gain on shares</small><b class="${pv - cost < 0 ? 'r' : 'a'}">${fm(pv - cost)}</b></div><div class="tile"><small>Cash reserve kept</small><b>${fm(plan.reserve)}</b></div><div class="tile"><small>Next rebalance</small><b>${I.on ? 'month end' : 'off'}</b></div></div>
+        <div class="muted" style="font-size:12px">The CEO's picks now: ${plan.want.length ? plan.want.map(w => '<b style="color:#fff">' + esc(w.name) + '</b> ' + Math.round(w.w * 100) + '% (expects ' + (w.x.exp * 100).toFixed(1) + '%/yr, risk ' + Math.round(w.x.risk * 100) + '%)').join(' · ') : 'nothing looks worth buying'}. Target = ${I.pct}% of cash + shares, but never touching the 3-month cash reserve. A higher finance skill means fewer misjudged stocks. 1% brokerage per trade.</div>
+        ${I.log.length ? '<div class="newslog" style="margin-top:6px">' + I.log.slice(0, 5).map(l => '<div class="n"><small>' + SE.fmtDate(l.d) + '</small>' + esc(l.t) + '</div>').join('') + '</div>' : ''}` : '<div class="muted" style="font-size:12px;margin-top:6px">Hire a CEO, then give them permission to invest spare cash in other chip companies on the stock market. You choose how much.</div>'}</div>`;
+  }
   function pExec() {
     const S = SE.S, adv = (U.lastAdv = SE.adviceC()), nw = SE.founderNetWorth(), role = U.leadRole;
     const active = S.active.map(a => { const r = SE.RESEARCH.find(x => x.id === a.id), ft = (S.fastTrack || {})[a.id] || 0, c = SE.fastTrackCost(a);
@@ -69,6 +82,7 @@
       </div>
       <h3>Executive team</h3><div class="grid3">${['ceo', 'cmo', 'cto'].map(execSeat).join('')}</div>
       <div class="panel" style="margin-top:10px"><h4 style="margin:0 0 6px" class="muted">EXECUTIVE PROFIT SHARING</h4><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input type="range" min="0" max="15" step="1" value="${S.execShare || 0}" id="execShareIn" style="max-width:260px"><b class="mono g" id="execShareOut">${S.execShare || 0}%</b><span class="muted" style="font-size:12px">of monthly operating profit shared between executives. Keeps them happy (low satisfaction = they resign).</span></div></div>
+      ${invBox()}
       <h3>Hire: candidates for <div class="seg" style="vertical-align:middle">${['ceo', 'cmo', 'cto'].map(r => `<button data-act="leadRole" data-role="${r}" class="${role === r ? 'on' : ''}">${ICON[r]} ${ROLE[r]}</button>`).join('')}</div></h3>
       <p class="muted" style="font-size:11.5px">Real people appear in the years their careers make it possible. Hiring them is alternative history; their skill ratings are invented for the game <span class="tag syn">SIM</span>. Famous leaders only join once your company is valuable enough.</p>
       ${candidateList(role)}
@@ -146,11 +160,16 @@
     hireEng: (el) => done(SE.hire(el.dataset.id)),
     reward: (el) => done(SE.reward(el.dataset.id)),
     raise: (el) => done(SE.raise(el.dataset.id), 'Salary raised 10%.'),
-    letGo: (el) => done(SE.letGo(el.dataset.id))
+    letGo: (el) => done(SE.letGo(el.dataset.id)),
+    invSet: (el) => { SE.ceoInvSet(el.dataset.k, +el.dataset.v); done('', el.dataset.k === 'on' && +el.dataset.v ? 'The CEO may now invest ' + SE.ceoInv().pct + '% of cash in shares (rebalanced every month).' : ''); },
+    invNow: () => done(SE.ceoRebalance(true), 'CEO rebalanced the portfolio.')
   });
   document.addEventListener('input', (e) => {
     if (e.target.id === 'bonusIn') { SE.S.bonusPct = +e.target.value; document.getElementById('bonusOut').textContent = e.target.value + '%'; }
     if (e.target.id === 'execShareIn') { SE.S.execShare = +e.target.value; document.getElementById('execShareOut').textContent = e.target.value + '%'; }
   });
-  document.addEventListener('change', (e) => { if (e.target.id === 'bonusIn' || e.target.id === 'execShareIn') U.refresh(true); });
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'bonusIn' || e.target.id === 'execShareIn') U.refresh(true);
+    const inv = { invPct: 'pct', invPctR: 'pct', invMax: 'maxPer', invPicks: 'picks' }[e.target.id]; if (inv) { SE.ceoInvSet(inv, e.target.value); U.refresh(true); }
+  });
 })();
