@@ -77,9 +77,10 @@
   </defs>`;
 
   /* ---------------------------------------------------------------- drawing kit */
+  let BOX = { x: 0, y: 0, w: 1600, h: 880 }, SHAPE = '<rect width="1600" height="880"/>';
   const D = {
-    board(x, y, w, h, fill) { return `<g filter="url(#qShadow)">${R(x, y, w, h, `rx="14" fill="url(#${fill || 'qPcb'})" stroke="#2c5a44" stroke-width="2"`)}</g>${R(x, y, w, h, 'rx="14" fill="url(#qWeave)"')}` + [[x + 18, y + 18], [x + w - 18, y + 18], [x + 18, y + h - 18], [x + w - 18, y + h - 18]].map(c => `<circle cx="${c[0]}" cy="${c[1]}" r="8" fill="#050607" stroke="#c9a24a" stroke-width="3"/>`).join(''); },
-    chip(r, label, sub) { return `<g filter="url(#qShadow)">${R(r.x, r.y, r.w, r.h, 'rx="3" fill="url(#qEpoxy)" stroke="#3b424a"')}</g><circle cx="${r.x + 7}" cy="${r.y + 7}" r="2.4" fill="#59616a"/>${label ? T(r.x + r.w / 2, r.y + r.h / 2 + (sub ? -2 : 4), label, Math.min(12, r.w / 6), '#d8dde2', 'text-anchor="middle"') : ''}${sub ? T(r.x + r.w / 2, r.y + r.h / 2 + 12, sub, 8.5, '#8a939c', 'text-anchor="middle"') : ''}`; },
+    board(x, y, w, h, fill) { BOX = { x, y, w, h }; SHAPE = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14"/>`; return `<g filter="url(#qShadow)">${R(x, y, w, h, `rx="14" fill="url(#${fill || 'qPcb'})" stroke="#2c5a44" stroke-width="2"`)}</g>${R(x, y, w, h, 'rx="14" fill="url(#qWeave)"')}` + [[x + 18, y + 18], [x + w - 18, y + 18], [x + 18, y + h - 18], [x + w - 18, y + h - 18]].map(c => `<circle cx="${c[0]}" cy="${c[1]}" r="8" fill="#050607" stroke="#c9a24a" stroke-width="3"/>`).join(''); },
+    chip(r, label, sub) { return BFX.chip3d(r, label, sub, r.w > 60) + '' || `<g filter="url(#qShadow)">${R(r.x, r.y, r.w, r.h, 'rx="3" fill="url(#qEpoxy)" stroke="#3b424a"')}</g><circle cx="${r.x + 7}" cy="${r.y + 7}" r="2.4" fill="#59616a"/>${label ? T(r.x + r.w / 2, r.y + r.h / 2 + (sub ? -2 : 4), label, Math.min(12, r.w / 6), '#d8dde2', 'text-anchor="middle"') : ''}${sub ? T(r.x + r.w / 2, r.y + r.h / 2 + 12, sub, 8.5, '#8a939c', 'text-anchor="middle"') : ''}`; },
     die(x, y, w, h) { let s = R(x, y, w, h, 'rx="2" fill="url(#qDie)"'); for (let i = 1; i < 4; i++) s += R(x + i * w / 4, y + 3, 1, h - 6, 'fill="#8a7a50" opacity=".35"') + R(x + 3, y + i * h / 4, w - 6, 1, 'fill="#6d6390" opacity=".35"'); return s + R(x, y, w, h, 'fill="url(#qSheen)"'); },
     cpuPkg(r, p, style) {
       const { x, y, w, h } = r; let s = '';
@@ -145,6 +146,7 @@
       if (parts.some(x => x.id === 'nvme0')) bus.push(['cpu', 'nvme0', 'a', 'NVMe']);
       if (dual) bus.push(['cpu', 'cpu2', 'c', 'socket link'], ['cpu2', 'dimm1_5', 'm', 'memory'], ['bmc', 'nic', 'a', 'mgmt']);
     } else if (t === 'laptop') {
+      BOX = { x: 200, y: 140, w: 1200, h: 620 }; SHAPE = '<path d="M200 140 H1400 V700 H1060 V760 H560 V700 H200 Z"/>';
       art.push(`<g filter="url(#qShadow)"><path d="M200 140 H1400 V700 H1060 V760 H560 V700 H200 Z" fill="url(#qPcb)" stroke="#2c5a44" stroke-width="2"/></g><path d="M200 140 H1400 V700 H1060 V760 H560 V700 H200 Z" fill="url(#qWeave)"/>`);
       add('cpu', 'cpu', 560, 300, 180, 180, (r) => D.cpuPkg(r, p, 'bga'));
       add('fan', 'fan', 250, 280, 220, 220, (r) => `<path d="M${r.x + 200} ${r.y + 110} H560" stroke="#c87a3a" stroke-width="18" stroke-linecap="round" opacity=".85"/>` + D.fan(r.x + 110, r.y + 110, 80 + c.cool * 3, 1.4 - c.cool * 0.25));
@@ -178,6 +180,7 @@
       add('fan', 'fan', 1170, 470, 220, 220, (r) => c.cool >= 2 ? `<path d="M${r.x + 20} ${r.y + 110} H${r.x + 200}" stroke="#2a8cff" stroke-width="16" stroke-linecap="round"/><path d="M${r.x + 20} ${r.y + 150} H${r.x + 200}" stroke="#ff4a3a" stroke-width="16" stroke-linecap="round"/>` + T(r.x + 110, r.y + 70, 'LIQUID LOOP', 12, '#cfd8e3', 'text-anchor="middle"') : D.fan(r.x + 110, r.y + 110, 80, 1.1));
       bus.push(['cpu', 'hbm0', 'm', 'HBM'], ['cpu', 'ici', 'c', 'chip-to-chip'], ['cpu', 'edge', 'a', 'host PCIe'], ['vrm', 'cpu', 'g', 'power'], ['atx', 'vrm', 'g', '54 V']);
     } else if (t === 'phone') {
+      BOX = { x: 560, y: 40, w: 480, h: 790 }; SHAPE = '<path d="M560 40 H1040 V500 H960 V830 H640 V500 H560 Z"/>';
       art.push(`<g filter="url(#qShadow)"><path d="M560 40 H1040 V500 H960 V830 H640 V500 H560 Z" fill="url(#qPcb)" stroke="#2c5a44" stroke-width="2"/></g><path d="M560 40 H1040 V500 H960 V830 H640 V500 H560 Z" fill="url(#qWeave)"/>`);
       add('cpu', 'cpu', 700, 180, 180, 180, (r) => D.cpuPkg(r, p, 'bga'));
       add('mem', 'sodimm', 700, 375, 180, 60, (r) => D.chip(r, 'LPDDR', SE.cfgLabel(p, 'mem', c.mem)));
@@ -209,12 +212,15 @@
 
   /* ---------------------------------------------------------------- render */
   const center = (q) => ({ x: q.x + q.w / 2, y: q.y + q.h / 2 });
-  function busPath(a, b) { const A = center(a), B = center(b); return `M${A.x.toFixed(0)} ${A.y.toFixed(0)} L${B.x.toFixed(0)} ${A.y.toFixed(0)} L${B.x.toFixed(0)} ${B.y.toFixed(0)}`; }
+  function busPath(a, b) { const A = center(a), B = center(b); return BFX.chamfer(A.x, A.y, B.x, B.y); }
   function render(p) {
     const t = SE.ptype(p.type), L = layout(p), sel = BOARD.sel, sales = p.hist[p.hist.length - 1] || {}, live = (sales.units || 0) > 0;
     let g = `<rect x="-400" y="-300" width="2400" height="1500" fill="#030506"/>` + L.art.join('');
+    const seed = BFX.hash(p.type + p.id);
+    g += BFX.surface('pb', SHAPE) + '<g clip-path="url(#clip_pb)">' + BFX.routing(L.parts, BOX, seed) + BFX.passives(L.parts, BOX, seed, p.type === 'phone' ? 140 : 230) + '</g>' + BFX.silk(L.parts);
+    g += BFX.label(BOX.x + 34, BOX.y + BOX.h - 28, (p.name + ' · REV ' + String.fromCharCode(64 + Math.min(26, p.gen)) + ' · ' + SE.S.company).toUpperCase(), 13);
     // copper traces under the parts
-    L.bus.forEach(b => { const A = L.parts.find(q => q.id === b[0]), B = L.parts.find(q => q.id === b[1]); if (!A || !B) return; const d = busPath(A, B); g += `<path d="${d}" fill="none" stroke="#b87333" stroke-width="7" stroke-opacity=".22"/><path d="${d}" fill="none" stroke="${COL[b[2]]}" stroke-width="1.4" stroke-opacity=".55"/>`; });
+    L.bus.forEach(b => { const A = L.parts.find(q => q.id === b[0]), B = L.parts.find(q => q.id === b[1]); if (!A || !B) return; const A2 = center(A), B2 = center(B); g += BFX.bundle(A2.x, A2.y, B2.x, B2.y, 7, '#c08040', 0.35) + BFX.bundle(A2.x, A2.y, B2.x, B2.y, 1, COL[b[2]], 0.7); });
     // parts
     L.parts.forEach(q => {
       const info = P[q.kind] || P.cpu, hid = 'q_' + q.id + ':' + p.id, on = sel === hid, col = COL[info[1]];
@@ -231,7 +237,8 @@
     }
     g += T(40, 22, t.icon + ' ' + p.name + ' · ' + t.name + ' board', 22, '#B6FF00', 'font-family="Orbitron" filter="url(#qGlow)"');
     g += T(800, 862, 'Gen ' + p.gen + ' · score ' + num(p.d.score) + ' · ' + num(sales.units || 0) + ' sold last month · ' + pct(p.share || 0, 1) + ' share · click any part to see it, its signals and upgrades', 14, '#8a98a8', 'text-anchor="middle"');
-    return DEFS + `<g id="cam" transform="translate(${BOARD.view.tx} ${BOARD.view.ty}) scale(${BOARD.view.k})">${g}</g>`;
+    g += BFX.light();
+    return DEFS + BFX.DEFS + `<g id="cam" transform="translate(${BOARD.view.tx} ${BOARD.view.ty}) scale(${BOARD.view.k})">${g}</g>`;
   }
   U.renderProdBoard = render;
 
