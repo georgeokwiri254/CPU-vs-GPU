@@ -38,8 +38,11 @@
       fab: { defectD: 7, reliability: 0.80, boardCost: 0, software: 0, demand: 0 },
       research: {}, active: [], price: 60, production: true,
       month: { rev: 0, cogs: 0, exp: 0, units: 0 }, hist: [], news: [], newsSeen: {},
-      stocks: {}, bench: null, obj: {}, flags: {}, negMonths: 0, over: false, totalResearch: 0
+      stocks: {}, bench: null, obj: {}, flags: {}, negMonths: 0, over: false, totalResearch: 0,
+      paidIn: 0, lossCF: 0
     };
+    SE.S.paidIn = SE.S.cash;
+    if (SE.initPeople) SE.initPeople();
     SE.RESEARCH.forEach(r => SE.S.research[r.id] = { state: 'locked', tries: 0 });
     SE.refreshResearch();
     SE.initStocks();
@@ -84,7 +87,7 @@
     const cost = Math.round(r.cost * (fund || 1) * (1 + yearsEarly * 0.5));
     const rp = Math.round(r.rp * (1 + yearsEarly * 0.5));
     const days = Math.round(r.days * F.days / SE.labLevel().rpMult ** 0.5);
-    const p = clamp(r.p + F.p + Math.min(0.15, st.tries * 0.07) - yearsEarly * 0.15 + (SE.S.engineers > 6 ? 0.03 : 0), 0.15, 0.97);
+    const p = clamp(r.p + F.p + (SE.successBonus ? SE.successBonus(r) : 0) + Math.min(0.15, st.tries * 0.07) - yearsEarly * 0.15 + (SE.S.engineers > 6 ? 0.03 : 0), 0.15, 0.97);
     return { r, cost, rp, days, p, eng: r.eng, early };
   };
   SE.canStart = function (id, fund) {
@@ -121,14 +124,17 @@
       SE.S.obj.finished = 1;
       const chip = Object.keys(r.eff).some(k => CHIP_KEYS.includes(k));
       if (chip) SE.S.pending.push(r.id);
+      if (SE.onResearchDone) SE.onResearchDone(r, true);
       SE.news('BREAKTHROUGH: ' + r.name + ' succeeded. ' + r.gain + (chip ? ' Tape-out a new CPU revision to put it in silicon.' : ''), 'good');
     } else {
       st.state = 'failed'; st.tries++;
+      if (SE.onResearchDone) SE.onResearchDone(r, false);
       SE.S.rp += Math.round(a.rp * 0.4);
       SE.news('Research failed: ' + r.name + '. The team learned from it: 40% of the RP is back and the next attempt is more likely to work.', 'bad');
     }
     SE.refreshResearch();
   }
+  SE.applyEffect = (eff) => applyEffect(eff);
   function applyEffect(eff) {
     const n = SE.S.next, f = SE.S.fab, b = SE.S.board;
     for (const k in eff) {
@@ -215,13 +221,13 @@
   SE.bitsFit = (bits) => bits >= 8 ? 1 : clamp(1 - (SE.yearFrac() - 1975) * 0.15, 0.25, 1);
   SE.refPrice = () => { const rs = SE.rivalsNow(); return rs.length ? rs.reduce((a, r) => a + r.price, 0) / rs.length : 60; };
   SE.appealOf = function (score, price, extra) {
-    const pf = clamp(Math.pow(SE.refPrice() / Math.max(1, price), 1.5), 0.2, 3);
+    const pf = clamp(Math.pow(SE.refPrice() / Math.max(1, price), 2), 0.01, 3);   // price elasticity: customers walk away from expensive chips
     return Math.pow(Math.max(1, score) / 100, 1.6) * pf * (extra || 1);
   };
   SE.marketShares = function () {
     const out = [];
     const myScore = SE.myScore(), rel = SE.reliability();
-    const mine = SE.S.production && myScore >= 25 ? SE.appealOf(myScore, SE.S.price, rel * rel * (1 + 0.15 * SE.S.fab.software) * SE.featureFactor() * (1 + SE.S.fab.demand) * SE.bitsFit(SE.S.cpu.bits) * 1.5) : 0;
+    const mine = SE.S.production && myScore >= 25 ? SE.appealOf(myScore, SE.S.price, rel * rel * (1 + 0.15 * SE.S.fab.software) * SE.featureFactor() * (1 + SE.S.fab.demand) * SE.bitsFit(SE.S.cpu.bits) * 1.5 * (SE.marketingMult ? SE.marketingMult() : 1)) : 0;
     out.push({ id: 'me', name: SE.S.cpu.name + ' rev ' + SE.S.cpu.rev, maker: SE.S.company, a: mine, score: myScore, price: SE.S.price, me: true });
     SE.rivalsNow().forEach(r => { const s = SE.scoreOf(r); out.push({ id: r.id, name: r.name, maker: r.maker, a: SE.appealOf(s, r.price, r.appeal * SE.bitsFit(r.bits)), score: s, price: r.price }); });
     const tot = out.reduce((a, x) => a + x.a, 0) || 1;
@@ -236,15 +242,26 @@
     const rev = units * S.price;
     const waferUsed = Math.ceil(units / SE.goodDies(S.cpu));
     const cogs = waferUsed * M.waferCost + units * (M.packTest + SE.memChips() * 3 + S.fab.boardCost);
-    const exp = S.engineers * M.salary + SE.labLevel().rent + M.fabUpkeep + (S.wafers - 20) * 30;
-    S.cash += rev - cogs - exp;
-    S.month.rev += rev; S.month.cogs += cogs; S.month.exp += exp; S.month.units = units; S.month.share = me.share; S.month.demand = demand;
     const m = S.month;
-    S.hist.push({ d: S.day, rev: m.rev, cogs: m.cogs, exp: m.exp, rnd: m.rnd || 0, profit: m.rev - m.cogs - m.exp, cash: S.cash, units, share: me.share, demand, score: me.score, value: SE.companyValue() });
+    // people costs (engineer salaries + bonuses, executive pay, marketing) come from people.js; fallback = flat salary
+    const pc = SE.peopleMonth ? SE.peopleMonth(rev - cogs) : { sal: S.engineers * M.salary, bonus: 0, exec: 0, mkt: 0 };
+    const rent = SE.labLevel().rent, upkeep = M.fabUpkeep + (S.wafers - 20) * 30;
+    const exp = pc.sal + pc.bonus + pc.exec + pc.mkt + rent + upkeep;
+    m.sal = (m.sal || 0) + pc.sal; m.bonus = (m.bonus || 0) + pc.bonus; m.execPay = (m.execPay || 0) + pc.exec; m.mkt = (m.mkt || 0) + pc.mkt; m.rent = (m.rent || 0) + rent; m.upkeep = (m.upkeep || 0) + upkeep;
+    S.cash += rev - cogs - exp;
+    m.rev += rev; m.cogs += cogs; m.exp += exp; m.units = units; m.share = me.share; m.demand = demand;
+    // corporate income tax on profit before tax, with losses carried forward (US federal rate of the year)
+    const pre = m.rev - m.cogs - m.exp; let tax = 0;
+    if (pre > 0) { const taxable = Math.max(0, pre - (S.lossCF || 0)); S.lossCF = Math.max(0, (S.lossCF || 0) - pre); tax = taxable * (SE.taxRate ? SE.taxRate() : 0); }
+    else S.lossCF = (S.lossCF || 0) - pre;
+    S.cash -= tax;
+    S.hist.push({ d: S.day, rev: m.rev, cogs: m.cogs, exp: m.exp, rnd: m.rnd || 0, sal: m.sal || 0, bonus: m.bonus || 0, execPay: m.execPay || 0, mkt: m.mkt || 0, rent: m.rent || 0, upkeep: m.upkeep || 0, capex: m.capex || 0, other: m.other || 0,
+      pre, tax, profit: pre - tax, inject: m.inject || 0, stockNet: m.stockNet || 0, cash: S.cash, units, share: me.share, demand, score: me.score, value: SE.companyValue() });
     if (S.hist.length > 240) S.hist.shift();
     if (units > 0 && !S.flags.firstSale) { S.flags.firstSale = 1; SE.news('First customer shipments: ' + units + ' ' + S.cpu.name + ' chipsets sold to calculator makers.', 'good'); }
     if (me.share > 0 && units >= SE.capacity() - 1) SE.news('Your pilot line is SOLD OUT (' + units + ' chips). Add wafer capacity to sell more.', 'warn');
     S.month = { rev: 0, cogs: 0, exp: 0, units: 0, rnd: 0 };
+    if (SE.afterMonth) SE.afterMonth();
     S.negMonths = S.cash < 0 ? S.negMonths + 1 : 0;
     if (S.negMonths === 1) SE.news('WARNING: the company is out of money. Three months in the red and the bank closes you down.', 'bad');
     if (S.negMonths >= 3) { S.over = true; SE.news('BANKRUPT: the bank has closed ' + S.company + '.', 'bad'); }
@@ -276,7 +293,8 @@
     const why = SE.upgradeCheck(what); if (why) return why;
     const S = SE.S, b = S.board, U = SE.UPGRADES;
     const cost = what === 'lab' ? SE.LAB_LEVELS[S.labLvl].cost : U[what].cost;
-    S.cash -= cost; S.month.exp += cost;
+    if (what === 'hire' && SE.hireBest) return SE.hireBest();
+    S.cash -= cost; S.month.exp += cost; S.month.capex = (S.month.capex || 0) + cost;
     if (what === 'rom') b.rom++;
     else if (what === 'ram') b.ram++;
     else if (what === 'io') b.io++;
@@ -296,13 +314,13 @@
     return '';
   };
   SE.addCash = function (amt) { // founder injection from the menu (sandbox)
-    SE.S.cash += amt; SE.S.injected = (SE.S.injected || 0) + amt; SE.S.negMonths = 0;
+    SE.S.cash += amt; SE.S.injected = (SE.S.injected || 0) + amt; SE.S.paidIn = (SE.S.paidIn || 0) + amt; SE.S.month.inject = (SE.S.month.inject || 0) + amt; SE.S.negMonths = 0;
     SE.news('Founder invested $' + Math.round(amt).toLocaleString() + ' of new money into ' + SE.S.company.replace(/\.$/, '') + '.', 'good');
   };
-  SE.fire = function () { if (SE.freeEngineers() < 1 || SE.S.engineers <= 1) return 'No free engineer to let go.'; SE.S.engineers--; return ''; };
+  SE.fire = function () { if (SE.freeEngineers() < 1 || SE.S.engineers <= 1) return 'No free engineer to let go.'; if (SE.fireWeakest) return SE.fireWeakest(); SE.S.engineers--; return ''; };
   SE.experiment = function () { // buy a quick lab experiment: money -> RP
     if (SE.S.cash < 1500) return 'Not enough money.';
-    SE.S.cash -= 1500; SE.S.month.exp += 1500; SE.S.rp += Math.round(15 * SE.labLevel().rpMult); return '';
+    SE.S.cash -= 1500; SE.S.month.exp += 1500; SE.S.month.other = (SE.S.month.other || 0) + 1500; SE.S.rp += Math.round(15 * SE.labLevel().rpMult); return '';
   };
 
   /* ------------------------------------------------------------ stock market (SIM prices) */
@@ -333,8 +351,8 @@
     const st = SE.S.stocks[id], c = SE.COMPANIES.find(x => x.id === id);
     if (!st || !st.px) return 'Not listed yet.';
     const fee = 0.01;                                          // 1% brokerage (SYN)
-    if (n > 0) { const cost = n * st.px * (1 + fee); if (cost > SE.S.cash) return 'Not enough cash.'; SE.S.cash -= cost; st.cost += cost; st.sh += n; }
-    else { n = Math.min(-n, st.sh); if (!n) return 'You hold no shares.'; const val = n * st.px * (1 - fee); st.cost *= (st.sh - n) / st.sh; st.sh -= n; SE.S.cash += val; }
+    if (n > 0) { const cost = n * st.px * (1 + fee); if (cost > SE.S.cash) return 'Not enough cash.'; SE.S.cash -= cost; SE.S.month.stockNet = (SE.S.month.stockNet || 0) - cost; st.cost += cost; st.sh += n; }
+    else { n = Math.min(-n, st.sh); if (!n) return 'You hold no shares.'; const val = n * st.px * (1 - fee); st.cost *= (st.sh - n) / st.sh; st.sh -= n; SE.S.cash += val; SE.S.month.stockNet = (SE.S.month.stockNet || 0) + val; }
     SE.S.obj.trade = 1;
     return '';
   };
@@ -365,21 +383,23 @@
   SE.currentObjective = () => SE.OBJECTIVES.find(o => !(SE.S.objDone || {})[o.id]);
 
   /* ------------------------------------------------------------ one day */
-  SE.rpPerDay = () => SE.S.engineers * SE.labLevel().rpMult;
+  SE.rpPerDay = () => (SE.staffRP ? SE.staffRP() : SE.S.engineers) * SE.labLevel().rpMult;
   SE.tick = function () {
     const S = SE.S; if (S.over) return;
     const m0 = SE.today().getUTCMonth();
     S.day++;
     S.rp += SE.rpPerDay();
-    for (const a of S.active.slice()) { a.left--; if (a.left <= 0) { S.active.splice(S.active.indexOf(a), 1); finishResearch(a); } }
+    const extra = SE.researchSpeed ? SE.researchSpeed() : 0;   // founder / CTO push: extra days of progress per day
+    for (const a of S.active.slice()) { a.left = Math.round((a.left - 1 - extra) * 100) / 100; if (a.left <= 0) { S.active.splice(S.active.indexOf(a), 1); finishResearch(a); } }
     SE.stockDay();
     SE.checkEvents();
     if (SE.today().getUTCMonth() !== m0) { monthEnd(); SE.refreshResearch(); }
     SE.checkObjectives();
+    if (SE.dailyPeople) SE.dailyPeople();
   };
 
   /* ------------------------------------------------------------ save / load */
   SE.serialize = () => JSON.stringify(SE.S);
-  SE.restore = (json) => { const s = JSON.parse(json); if (!s || s.v !== 1) throw new Error('Not a Silicon Empire save'); SE.S = s; return s; };
+  SE.restore = (json) => { const s = JSON.parse(json); if (!s || s.v !== 1) throw new Error('Not a Silicon Empire save'); SE.S = s; if (SE.migratePeople) SE.migratePeople(); return s; };
   SE.saveMeta = () => JSON.stringify({ company: SE.S.company, date: SE.fmtDate(), cash: Math.round(SE.S.cash), saved: Date.now() });
 })(window.SE);

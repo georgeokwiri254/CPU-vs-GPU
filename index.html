@@ -71,17 +71,21 @@
     <div class="kpi gold" data-tip="Company cash (virtual US dollars)"><small>Cash</small><b id="hCash"></b></div>
     <div class="kpi magenta" data-tip="rp"><small>Research</small><b id="hRP"></b></div>
     <div class="kpi cyan" data-tip="Modeled benchmark score of the CPU now in production. Intel 4004 = 100."><small>CPU score</small><b id="hScore"></b></div>
+    <div class="kpi" data-tip="Net profit last month, after tax"><small>Net profit</small><b id="hNet">—</b></div>
     <div class="kpi acid" data-tip="Estimated company value: cash + shares + 6x yearly profit + research and fab assets"><small>Value</small><b id="hValue"></b></div>
     <button class="btn sm" data-act="menu">☰ Menu</button>
   </header>
   <nav id="tabs">
-    <button data-tab="board" class="on">Motherboard</button>
-    <button data-tab="research">Research</button>
-    <button data-tab="bench">Benchmark lab</button>
-    <button data-tab="company">Company &amp; production</button>
-    <button data-tab="market">Stock market</button>
-    <button data-tab="industry">Industry</button>
-    <button data-tab="roadmap">Roadmap</button>
+    <button data-tab="board" class="on"><i>🧩</i><small>Board</small></button>
+    <button data-tab="research"><i>🔬</i><small>R&amp;D</small></button>
+    <button data-tab="bench"><i>📊</i><small>Bench</small></button>
+    <button data-tab="company"><i>🏭</i><small>Company</small></button>
+    <button data-tab="exec"><i>👔</i><small>Leaders</small></button>
+    <button data-tab="talent"><i>👷</i><small>Talent</small></button>
+    <button data-tab="finance"><i>📑</i><small>Finance</small></button>
+    <button data-tab="market"><i>📈</i><small>Stocks</small></button>
+    <button data-tab="industry"><i>🌐</i><small>Industry</small></button>
+    <button data-tab="roadmap"><i>🗺️</i><small>Roadmap</small></button>
   </nav>
   <main id="stage">
     <div id="view-board" class="view on">
@@ -99,6 +103,9 @@
     <div id="view-research" class="view page"></div>
     <div id="view-bench" class="view page"></div>
     <div id="view-company" class="view page"></div>
+    <div id="view-exec" class="view page"></div>
+    <div id="view-talent" class="view page"></div>
+    <div id="view-finance" class="view page"></div>
     <div id="view-market" class="view page"></div>
     <div id="view-industry" class="view page"></div>
     <div id="view-roadmap" class="view page"></div>
@@ -114,8 +121,10 @@
 
 <script src="js/data.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/people.js"></script>
 <script src="js/board.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/pwa.js"></script>
+<script src="js/exec.js"></script>
 </body>
 </html>

@@ -10,6 +10,7 @@ window.UI = (function () {
   const pct = (x, d) => (x * 100).toFixed(d == null ? 0 : d) + '%';
   const tag = (t) => `<span class="tag ${t.toLowerCase().split(' ')[0]}">${esc(t)}</span>`;
   U.fm = fm;
+  U.PAGES = {};   // extra pages registered by other modules (exec.js)
 
   /* ---------------------------------------------------------------- storage (desktop app files, or browser storage) */
   const STORE = {
@@ -50,6 +51,7 @@ window.UI = (function () {
     $('hCo').textContent = S.company; $('hDate').textContent = SE.fmtDate(); $('hEra').textContent = 'ERA ' + eraNow().id + ' · ' + eraNow().name;
     $('hCash').textContent = fm(S.cash); $('hCash').style.color = S.cash < 0 ? 'var(--red)' : '';
     $('hRP').textContent = num(Math.floor(S.rp)) + ' RP'; $('hScore').textContent = num(SE.myScore(), 0); $('hValue').textContent = fm(SE.companyValue());
+    { const l = S.hist[S.hist.length - 1]; const el = $('hNet'); if (el) { el.textContent = l ? fm(l.profit) : '—'; el.style.color = l && l.profit < 0 ? 'var(--red)' : ''; } }
     document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', +b.dataset.speed === U.speed));
     const o = SE.currentObjective(), done = Object.keys(S.objDone || {}).length;
     $('goal').innerHTML = o ? `<b>GOAL ${done + 1} / ${SE.OBJECTIVES.length}</b>${esc(o.text)}` : `<b>ALL PHASE 1 GOALS DONE</b>Keep growing, or wait for Phase 2.`;
@@ -143,10 +145,11 @@ window.UI = (function () {
   }
   function overview() {
     const S = SE.S, done = S.objDone || {};
-    const act = S.active.map(a => { const r = SE.RESEARCH.find(x => x.id === a.id); return `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between"><span>${esc(r.name)}</span><span class="mono muted">${a.left} d · ${pct(a.p)}</span></div><div class="bar"><i style="width:${(1 - a.left / a.total) * 100}%"></i></div></div>`; }).join('') || '<div class="muted">No research running. Open the Research tab.</div>';
+    const act = S.active.map(a => { const r = SE.RESEARCH.find(x => x.id === a.id); return `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between"><span>${esc(r.name)}</span><span class="mono muted">${Math.ceil(a.left)} d · ${pct(a.p)}</span></div><div class="bar"><i style="width:${(1 - a.left / a.total) * 100}%"></i></div></div>`; }).join('') || '<div class="muted">No research running. Open the Research tab.</div>';
     return `<div class="side-h"><h3 class="a">LAB OVERVIEW</h3></div>
       <figure class="hero a"><img src="img/asr33.jpg" alt=""><figcaption>Teletype ASR-33: how 1971 engineers typed programs (photo: ArnoldReinhold, CC BY-SA 3.0)</figcaption></figure>
       <div class="sec">Click any part of the motherboard to inspect it: what it does, how electricity moves through it, what it costs and how to upgrade it.</div>
+      ${U.sideExtra ? U.sideExtra() : ''}
       <div class="sec"><h4>Goals</h4><ol class="objs">${SE.OBJECTIVES.map(o => `<li class="${done[o.id] ? 'done' : (SE.currentObjective() === o ? 'cur' : '')}">${esc(o.text)}</li>`).join('')}</ol></div>
       <div class="sec"><h4>Research in progress <span class="mono">${S.active.length}/${SE.labLevel().slots}</span></h4>${act}${S.pending.length ? `<div style="margin-top:8px" class="a">⚡ ${S.pending.length} finished CPU upgrade(s) waiting for tape-out. Click the CPU.</div>` : ''}</div>
       <div class="sec"><h4>Your lab</h4><table class="kv"><tr><td>Laboratory</td><td>${esc(SE.labLevel().name)}</td></tr><tr><td>Engineers</td><td>${S.engineers} (${SE.freeEngineers()} free)</td></tr><tr><td data-tip="rp">Research per day</td><td>${SE.rpPerDay().toFixed(1)} RP</td></tr><tr><td>Last month sales</td><td>${S.hist.length ? num(S.hist[S.hist.length - 1].units) + ' chips' : '—'}</td></tr></table></div>
@@ -157,7 +160,7 @@ window.UI = (function () {
   function page() {
     const v = $('view-' + U.tab); if (!v || U.tab === 'board') return;
     const keep = v.scrollTop;
-    v.innerHTML = ({ research: pResearch, bench: pBench, company: pCompany, market: pMarket, industry: pIndustry, roadmap: pRoadmap })[U.tab]();
+    v.innerHTML = (U.PAGES[U.tab] || ({ research: pResearch, bench: pBench, company: pCompany, market: pMarket, industry: pIndustry, roadmap: pRoadmap })[U.tab])();
     v.scrollTop = keep; U.lastPage = performance.now();
   }
   function pResearch() {
@@ -172,15 +175,15 @@ window.UI = (function () {
         <details><summary>Engineering details</summary><div class="p">Engineers needed: <b>${r.eng}</b> · Lab equipment: ${esc(r.lab)} · Manufacturing difficulty: ${esc(r.diff)} · Uses: ${esc(r.apps)} · Historical date: ${r.year}${st.tries ? ' · Failed attempts: ' + st.tries : ''}</div></details>
         ${r.req.length ? `<div class="req">Requires: ${reqs}</div>` : ''}
         ${st.state === 'locked' && r.year > SE.yearFrac() ? `<div class="req">🔒 Historically available from <b class="g">${r.year}</b>${S.mode === 'alt' ? ' (alternative history: you may try early at a premium)' : ''}</div>` : ''}
-        ${a ? `<div><div style="display:flex;justify-content:space-between;font-size:11px"><span class="c">IN PROGRESS</span><span class="mono">${a.left} days left</span></div><div class="bar"><i style="width:${(1 - a.left / a.total) * 100}%"></i></div></div><div class="act"><button class="btn sm red" data-act="cancelR" data-id="${r.id}">Cancel (recover 50% RP)</button></div>` : ''}
+        ${a ? `<div><div style="display:flex;justify-content:space-between;font-size:11px"><span class="c">IN PROGRESS</span><span class="mono">${Math.ceil(a.left)} days left</span></div><div class="bar"><i style="width:${(1 - a.left / a.total) * 100}%"></i></div></div><div class="act"><button class="btn sm red" data-act="cancelR" data-id="${r.id}">Cancel (recover 50% RP)</button></div>` : ''}
         ${st.state === 'done' ? `<div class="a">✓ COMPLETE${S.pending.includes(r.id) ? ' · waiting for tape-out' : ''}</div>` : ''}
         ${(st.state === 'open' || st.state === 'failed') && !a ? `<div class="act"><div class="seg">${[0.5, 1, 2].map(x => `<button data-act="fund" data-id="${r.id}" data-f="${x}" class="${f === x ? 'on' : ''}">${SE.FUND[x].label}</button>`).join('')}</div><button class="btn ${why ? '' : 'cyan'}" data-act="research" data-id="${r.id}" data-fund="${f}" ${why ? 'disabled' : ''}>${st.state === 'failed' ? 'Retry' : 'Invest'}</button></div>${why ? `<div class="why">${esc(why)}</div>` : ''}` : ''}
       </div>`;
     };
     const groups = [['In progress', r => S.research[r.id].state === 'active'], ['Available now', r => ['open', 'failed'].includes(S.research[r.id].state)], ['Locked', r => S.research[r.id].state === 'locked'], ['Completed', r => S.research[r.id].state === 'done']];
     return `<h2>Research &amp; development <em>laboratory</em></h2><p class="lead">Research costs <b class="g">money</b> (salaries, equipment, materials) and <b class="m">RP</b> (knowledge your engineers build up each day). Money makes research possible but never guarantees it: every project has a chance of failure. Lean funding is cheaper but slower and riskier; crash funding is fast but costs double.</p>
-      <div class="toolbar"><span class="stat">RP <b class="m">${num(Math.floor(S.rp))}</b> <span class="muted">+${SE.rpPerDay().toFixed(1)}/day</span></span><span class="stat">Engineers <b>${S.engineers}</b> <span class="muted">(${SE.freeEngineers()} free · $1,250/mo each)</span></span><span class="stat">Lab <b>${esc(SE.labLevel().name)}</b> <span class="muted">${S.active.length}/${SE.labLevel().slots} slots</span></span>
-        <button class="btn sm acid" data-act="upgrade" data-what="hire" ${SE.upgradeCheck('hire') ? 'disabled' : ''}>Hire engineer ($2,000)</button><button class="btn sm" data-act="fire" ${SE.freeEngineers() < 1 || S.engineers <= 1 ? 'disabled' : ''}>Let one go</button>
+      <div class="toolbar"><span class="stat">RP <b class="m">${num(Math.floor(S.rp))}</b> <span class="muted">+${SE.rpPerDay().toFixed(1)}/day</span></span><span class="stat">Engineers <b>${S.engineers}</b> <span class="muted">(${SE.freeEngineers()} free · see the 👷 Talent tab)</span></span><span class="stat">Lab <b>${esc(SE.labLevel().name)}</b> <span class="muted">${S.active.length}/${SE.labLevel().slots} slots</span></span>
+        <button class="btn sm acid" data-act="upgrade" data-what="hire" ${SE.upgradeCheck('hire') ? 'disabled' : ''}>👷 Hire best-value engineer</button><button class="btn sm" data-act="fire" ${SE.freeEngineers() < 1 || S.engineers <= 1 ? 'disabled' : ''}>Let one go</button>
         <button class="btn sm magenta" data-act="experiment" ${S.cash < 1500 ? 'disabled' : ''} title="Pay for materials and test runs: +${Math.round(15 * SE.labLevel().rpMult)} RP">Lab experiment ($1,500 → +${Math.round(15 * SE.labLevel().rpMult)} RP)</button>
         ${L2 ? `<button class="btn sm gold" data-act="upgrade" data-what="lab" ${SE.upgradeCheck('lab') ? 'disabled' : ''}>Upgrade to ${esc(L2.name)} (${fm(L2.cost)})</button>` : ''}</div>
       ${groups.map(([t, f]) => { const list = SE.RESEARCH.filter(f); return list.length ? `<h3>${t} · ${list.length}</h3><div class="cards">${list.map(card).join('')}</div>` : ''; }).join('')}`;
@@ -225,7 +228,7 @@ window.UI = (function () {
   }
   function pCompany() {
     const S = SE.S, h = S.hist.slice(-24), last = h[h.length - 1] || {}, shares = SE.marketShares(), uc = SE.unitCost();
-    return `<h2>${esc(S.company)} · <em>company &amp; production</em></h2><p class="lead">Founder &amp; CEO: ${esc(S.founder)}. You sell processor chipsets (CPU + memory + I/O chips) to calculator and terminal makers. Sales depend on your benchmark score, price, reliability, software support and product features, compared with every rival on the market.</p>
+    return `<h2>${esc(S.company)} · <em>company &amp; production</em></h2><p class="lead">Founder: ${esc(S.founder)}${S.execs && S.execs.ceo ? ' · CEO: ' + esc(S.execs.ceo.name) : ' (also acting CEO)'}. You sell processor chipsets (CPU + memory + I/O chips) to calculator and terminal makers. Sales depend on your benchmark score, price, reliability, software support and product features, compared with every rival on the market.</p>
       <div class="grid3">
         <div class="panel"><div class="tiles"><div class="tile"><small>Cash</small><b class="g">${fm(S.cash)}</b></div><div class="tile"><small>Revenue (last mo)</small><b class="g">${fm(last.rev || 0)}</b></div><div class="tile"><small>Profit (last mo)</small><b class="${(last.profit || 0) < 0 ? 'r' : 'a'}">${fm(last.profit || 0)}</b></div><div class="tile"><small>Units sold</small><b>${num(last.units || 0)}</b></div><div class="tile"><small>Market share</small><b class="c">${pct(last.share || 0)}</b></div><div class="tile"><small>Company value</small><b class="a">${fm(SE.companyValue())}</b></div></div></div>
         <div class="panel"><h4 style="margin:0 0 6px" class="muted">PRICE PER CHIPSET</h4><input type="range" min="5" max="400" step="1" value="${S.price}" data-act="price" id="priceIn"><div style="display:flex;justify-content:space-between"><b class="g mono" id="priceOut">${fm(S.price)}</b><span class="muted">unit cost <b class="mono">${fm(uc)}</b> · margin <b class="mono ${S.price > uc ? 'a' : 'r'}" id="marginOut">${pct(1 - uc / S.price)}</b></span></div>
@@ -373,7 +376,7 @@ window.UI = (function () {
     production: () => { SE.S.production = !SE.S.production; page(); },
     trade: (el) => { const id = el.dataset.id, q = Math.max(1, Math.floor(+(document.querySelector(`[data-qty="${id}"]`) || {}).value || 1)); U.qty[id] = q; const why = SE.trade(id, q * +el.dataset.s); if (why) toast(why, 'bad'); refresh(true); }
   };
-  function refresh(force) { hud(); side(); if (U.tab !== 'board') page(); BOARD.draw(force); }
+  function refresh(force) { SE.advV = (SE.advV || 0) + 1; hud(); side(); if (U.tab !== 'board') page(); BOARD.draw(force); }
 
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-act]'); if (t && !t.disabled && ACT[t.dataset.act]) { if (t.tagName !== 'INPUT') ACT[t.dataset.act](t); return; }
@@ -420,5 +423,7 @@ window.UI = (function () {
   }
   requestAnimationFrame(loop);
   U.refresh = refresh;
+  U.ACT = ACT; U.side = side; U.page = page; U.hud = hud;
+  U.h = { esc, fm, num, pct, tag, modal, closeModal, toast, chart, setTab };
   return U;
 })();

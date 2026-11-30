@@ -31,7 +31,10 @@ html, body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none
   #hud .btn.sm { margin-left: auto; padding: 7px 10px; }
   #tabs { padding: 0 4px; scrollbar-width: none; }
   #tabs::-webkit-scrollbar { display: none; }
-  #tabs button { padding: 11px 11px 9px; font-size: 11px; }
+  #tabs button { padding: 4px 8px 3px; min-width: 50px; }
+  #tabs button i { font-size: 16px; }
+  .adv { flex-wrap: wrap; } .adv .who { min-width: 0; } .adv .btn { margin-left: auto; }
+  .sk { grid-template-columns: 1fr; }
   #ticker { font-size: 11px; gap: 6px; padding: 0 6px; }
   #ticker .btn.sm { padding: 3px 7px; }
 
@@ -87,7 +90,7 @@ html, body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none
   #game { grid-template-rows: 40px 34px 1fr 24px; }
   #hud { flex-wrap: nowrap; overflow-x: auto; }
   #hud .kpi { flex: 0 0 auto; border-top: 0; }
-  #tabs button { padding: 8px 10px 7px; }
+  #tabs button { padding: 2px 8px 1px; }
   #side { left: auto; width: min(420px, 55vw); height: calc(100vh - 40px); border-radius: 16px 0 0 0; border-left: 1px solid rgba(255, 0, 200, .55); }
   body.sheet #sheetBtn { bottom: calc(36px + env(safe-area-inset-bottom)); right: calc(min(420px, 55vw) + 10px); }
   #boardWrap { inset: 40px 0 34px 0; }
