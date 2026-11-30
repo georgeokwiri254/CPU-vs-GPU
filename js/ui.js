@@ -38,9 +38,10 @@ window.UI = (function () {
   };
   SE.onMonth = () => { STORE.save(0, SE.serialize(), SE.saveMeta()); };
   document.addEventListener('mouseover', (e) => {
+    if (Date.now() - (U.lastTouch || 0) < 900) return;   // phone: tips come from long-press (tips.js), not taps
     const t = e.target.closest('[data-tip]'); const tip = $('tip');
     if (!t) { tip.style.display = 'none'; return; }
-    const k = t.dataset.tip; tip.textContent = SE.GLOSSARY[k] || k; tip.style.display = 'block';
+    const k = t.dataset.tip; tip.textContent = SE.GLOSSARY[k] || k; tip.style.display = 'block'; tip.style.maxWidth = '';
     const r = t.getBoundingClientRect(); tip.style.left = Math.min(innerWidth - 310, r.left) + 'px'; tip.style.top = (r.bottom + 6 > innerHeight - 80 ? r.top - tip.offsetHeight - 6 : r.bottom + 6) + 'px';
   });
 
@@ -112,6 +113,7 @@ window.UI = (function () {
     const el = $('side'); if (!el || !SE.S) return;
     const keep = el.scrollTop;
     el.innerHTML = U.sel ? (U.sel.id.startsWith('m_') ? modernCard(U.sel.id) : inspector(U.sel)) : overview();
+    if (U.annotate) U.annotate(el);
     el.scrollTop = keep;
     U.lastSide = performance.now();
   }
@@ -161,6 +163,7 @@ window.UI = (function () {
     const v = $('view-' + U.tab); if (!v || U.tab === 'board') return;
     const keep = v.scrollTop;
     v.innerHTML = (U.PAGES[U.tab] || ({ research: pResearch, bench: pBench, company: pCompany, market: pMarket, industry: pIndustry, roadmap: pRoadmap })[U.tab])();
+    if (U.annotate) U.annotate(v);
     v.scrollTop = keep; U.lastPage = performance.now();
   }
   function pResearch() {

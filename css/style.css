@@ -283,3 +283,10 @@ table.t td.trade { white-space: nowrap; }
 .founder .seg button { padding: 6px 9px; }
 table.fin tr.tot td { border-top: 1px solid #2a3646; background: rgba(255, 255, 255, .02); }
 .card .sk { margin: 2px 0; }
+
+/* tips: dotted underline on technical terms (hover on PC, long-press on phone) */
+.gl { border-bottom: 1px dotted rgba(0, 229, 255, .55); cursor: help; }
+.gl:hover { color: var(--cyan); border-bottom-style: solid; }
+[data-tip] { -webkit-touch-callout: none; }
+#tip { line-height: 1.4; }
+#tip.lp { font-size: 13px; padding: 9px 11px; border-color: var(--acid); box-shadow: var(--glow-a); }
