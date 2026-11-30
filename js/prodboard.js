@@ -237,6 +237,7 @@
     }
     g += T(40, 22, t.icon + ' ' + p.name + ' · ' + t.name + ' board', 22, '#B6FF00', 'font-family="Orbitron" filter="url(#qGlow)"');
     g += T(800, 862, 'Gen ' + p.gen + ' · score ' + num(p.d.score) + ' · ' + num(sales.units || 0) + ' sold last month · ' + pct(p.share || 0, 1) + ' share · click any part to see it, its signals and upgrades', 14, '#8a98a8', 'text-anchor="middle"');
+    if (U.addonSvg) g += U.addonSvg(p);
     g += BFX.light();
     return DEFS + BFX.DEFS + `<g id="cam" transform="translate(${BOARD.view.tx} ${BOARD.view.ty}) scale(${BOARD.view.k})">${g}</g>`;
   }
@@ -249,7 +250,7 @@
     if (!p) { last = ''; return draw.call(BOARD, force); }
     const sig = p.id + '|' + p.gen + '|' + JSON.stringify(SE.pcfg(p)) + '|' + BOARD.sel + '|' + p.hist.length + '|' + BOARD.signals;
     if (!force && sig === last) return; last = sig;
-    BOARD.svg.setAttribute('viewBox', '0 0 1600 880'); BOARD.svg.innerHTML = render(p);
+    BOARD.svg.setAttribute('viewBox', U.addonView ? U.addonView(p) : '0 0 1600 880'); BOARD.svg.innerHTML = render(p);
   };
 
   /* ---------------------------------------------------------------- right panel for a board part */

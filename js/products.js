@@ -47,6 +47,7 @@
     return { transistors: Math.round(c.transistors * t.die), featureUm: c.featureUm, bits: c.bits, score: SE.scoreOf(c, S.board, c.maxKHz), kHz: c.maxKHz, rev: c.rev, cpuName: c.name, voltage: c.voltage,
       cores, cpu: JSON.parse(JSON.stringify(c)), cache: done('cache'), fpu: done('fpu'), simd: done('simd'), igpu: done('gpu3d'), hbm: done('hbm'), npu: done('tpu'), x64: c.bits >= 64 };
   }
+  SE.prodDesign = (t) => design(t);
   SE.prodUnitCost = (p) => { const t = SE.ptype(p.type); return SE.waferCost() / SE.goodDies(p.d) + SE.packCost() * t.pack; };
   SE.prodCapacity = (p) => p.wafers * SE.goodDies(p.d);
   SE.prodAppeal = function (p, price) {
@@ -161,7 +162,7 @@
       if (bp.units >= SE.prodCapacity(p) * 0.97) { const j = p.wafers; p.wafers += SE.prodExpandAdd(p); const g2 = SE.prodBestPrice(p).g; p.wafers = j; const d = g2 - bp.g, c = SE.prodExpandCost(p);
         if (d > 0) out.push({ role: 'ceo', pri: 76, title: 'Expand ' + p.name + ' capacity (+' + SE.prodExpandAdd(p) + ' wafers)', reason: 'Sold out. More wafers add about ' + fmt$(d) + ' a month: payback ' + Math.max(1, Math.round(c / d)) + ' months.', cost: c, act: { t: 'pexpand', id: p.id } }); }
       const rc = SE.prodRetireCheck(p);
-      if (rc.retire) { const to = SE.prodRetireTarget(p); out.push({ role: 'ceo', pri: 80, title: 'Retire the ' + p.name + ' product line', reason: rc.why + (to === 'main' ? ' Its wafers go to the ' + S.cpu.name + ' chipset.' : to ? ' Its wafers go to ' + to.name + ' (sold out).' : ''), cost: 0, act: { t: 'pretire', id: p.id } }); }
+      if (rc.retire) { const to = SE.prodRetireTarget(p); out.push({ role: 'ceo', pri: 80, title: 'Retire the ' + p.name + ' product line', reason: rc.why, cost: 0, act: { t: 'pretire', id: p.id } }); }
       if (bp.g > now.gross * 1.04 + 500 && Math.abs(bp.p - p.price) / p.price > 0.03) out.push({ role: 'cmo', pri: 74, title: 'Price ' + p.name + ' at ' + fmt$(bp.p) + ' (now ' + fmt$(p.price) + ')', reason: 'About ' + Math.round(bp.units).toLocaleString() + ' units a month for ' + fmt$(bp.g) + ' gross margin, versus ' + fmt$(now.gross) + ' now.', cost: 0, act: { t: 'pprice', id: p.id, v: bp.p } });
     });
     // overheating or overloaded power supply: cooling / power research comes first
