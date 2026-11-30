@@ -420,3 +420,8 @@ table.fin tr.tot td { border-top: 1px solid #2a3646; background: rgba(255, 255, 
 /* board customization options */
 .side .ri, #side .ri { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; }
 #side .ri.cur span { color: var(--acid); font-weight: 600; }
+/* decision ledger */
+.decrow { padding: 8px 10px; margin: 6px 0; border-radius: 8px; background: rgba(255, 255, 255, .025); border-left: 3px solid #2b3846; font-size: 12px; }
+.decrow.good { border-left-color: var(--acid); } .decrow.bad { border-left-color: var(--red); } .decrow.neutral { border-left-color: var(--gold); }
+.decrow .dh { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 3px; } .decrow .dh .tag { margin-left: auto; }
+.decrow .dd { margin-top: 3px; font-family: var(--f-mono); font-size: 11px; }

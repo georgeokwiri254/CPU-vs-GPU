@@ -36,11 +36,11 @@
     const S = SE.S, segs = ['tools', 'eda', 'ai', 'cloud'].map(SE.seg).filter(Boolean);
     return `<p class="lead">Chips sell when software runs well on them. Your software-side businesses also help your chips (synergies). Your engineers' software research level: <b class="c">${S.fab.software || 0}</b>.</p>
       <div class="opgrid">${segs.map(s => { const mine = SE.subs().filter(x => x.seg === s.id), open = SE.segOpen(s) || S.mode === 'alt', l = mine[0] && (mine[0].hist[mine[0].hist.length - 1] || {});
-        return `<div class="opcard ${open ? '' : 'locked'}" ${mine[0] ? '' : `data-act="swStart" data-seg="${s.id}"`}><div class="ph"><img src="${{ tools: 'img/sw_unix.jpg', eda: 'img/die4004.jpg', ai: 'img/sw_dgx.jpg', cloud: 'img/sw_datacenter.jpg' }[s.id]}" alt="" loading="lazy">${mine[0] ? '<span class="obadge own">OWN</span>' : open ? '<span class="obadge part">START</span>' : `<span class="obadge buy">🔒 ${s.from}</span>`}</div><div class="in"><b>${s.icon} ${esc(s.name)}</b><small class="swtxt">${mine[0] ? esc(mine[0].name) + ' · level ' + mine[0].lvl + ' · ' + fm(l.rev || 0) + '/mo revenue' : esc(s.synTxt)}</small><small class="muted">${esc(s.real)}</small></div></div>`; }).join('')}</div>`;
+        return `<div class="opcard ${open ? '' : 'locked'}" ${mine[0] ? '' : `data-act="swStart" data-seg="${s.id}"`}><div class="ph"><img src="${{ tools: 'img/sw_unix.jpg', eda: 'img/die4004.jpg', ai: 'img/sw_dgx.jpg', cloud: 'img/sw_datacenter.jpg' }[s.id]}" alt="" loading="lazy">${mine[0] ? '<span class="obadge own">OWN</span>' : open ? '<span class="obadge part">START</span>' : `<span class="obadge buy">🔒 ${s.from}</span>`}</div><div class="in"><b>${s.icon} ${esc(s.name)}</b><small class="swtxt">${mine[0] ? esc(mine[0].name) + ' · level ' + mine[0].lvl + ' · ' + fm(l.rev || 0) + '/mo revenue' : esc(s.synTxt)}</small><small class="muted">${esc(s.real)}</small></div></div>`; }).join('')}</div>${U.softTeams ? U.softTeams() : ''}`;
   }
   function pSoftware() {
     const SUBS = [['timeline', '🕰️', 'Timeline: Turing → AI'], ['data', '🗄️', 'Data science & engineering'], ['companies', '🏢', 'Companies & AI labs'], ['yours', '💼', 'Your software & AI']];
-    const body = { timeline, data: pipeline, companies, yours }[U.swSub]();
+    const body = ({ timeline, data: pipeline, companies, yours }[U.swSub] || timeline)();
     return `<h2>Software &amp; <em>AI evolution</em></h2><div class="subnav">${SUBS.map(x => `<button class="${x[0] === U.swSub ? 'on' : ''}" data-act="swSub" data-v="${x[0]}"><i>${x[1]}</i>${x[2]}</button>`).join('')}</div>${body}`;
   }
   U.PAGES.software = pSoftware;
