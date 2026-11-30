@@ -165,6 +165,7 @@ window.UI = (function () {
     const v = $('view-' + U.tab); if (!v || U.tab === 'board') return;
     const keep = v.scrollTop;
     v.innerHTML = (U.PAGES[U.tab] || ({ research: pResearch, bench: pBench, company: pCompany, market: pMarket, industry: pIndustry, roadmap: pRoadmap })[U.tab])();
+    if (U.afterPage) U.afterPage(v);
     if (U.annotate) U.annotate(v);
     v.scrollTop = keep; U.lastPage = performance.now();
   }

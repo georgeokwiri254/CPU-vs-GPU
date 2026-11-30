@@ -132,7 +132,7 @@
   const curProd = () => U.design !== 'main' && SE.S && SE.prods().find(x => x.id === U.design);
   function modeLabels() {
     const b = document.querySelector('#boardMode [data-bm="render"]'); if (!b) return;
-    const p = curProd(), txt = p ? SE.ptype(p.type).icon + ' Die render' : '1971 board'; if (b.textContent !== txt) b.textContent = txt;
+    const p = curProd(), txt = p ? '🧩 Board' : '1971 board'; if (b.textContent !== txt) b.textContent = txt;
   }
   let busi = null;
   function photoFor() {

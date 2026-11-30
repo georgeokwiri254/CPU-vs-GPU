@@ -23,6 +23,17 @@
   const machines = (load) => SE.TOOL_CATS.filter(c => !c.from || yr() >= c.from).map(c => ({ c, n: Math.max(1, Math.ceil(load / (c.perW * (1 + Math.max(0, yr() - 1971) * 0.08)))) }));
   const memSubs = () => SE.subs().filter(x => x.seg === 'memory');
 
+  // donut chart of market shares + the reasons behind them
+  const PIE_C = ['#00E5FF', '#FFC940', '#B6FF00', '#9b8cff', '#ff8a3d', '#3dd6a0', '#ff5a7a', '#6fa3e0', '#c9b37a'];
+  U.pie = function (rows, size) {
+    size = size || 190; const R0 = size / 2 - 6, r0 = R0 * 0.58, cx = size / 2, cy = size / 2; let a0 = -Math.PI / 2, s = '', ci = 0;
+    const arc = (a1, a2, R, r) => { const big = a2 - a1 > Math.PI ? 1 : 0, p = (a, rr) => (cx + rr * Math.cos(a)).toFixed(1) + ' ' + (cy + rr * Math.sin(a)).toFixed(1); return 'M' + p(a1, R) + ' A' + R + ' ' + R + ' 0 ' + big + ' 1 ' + p(a2, R) + ' L' + p(a2, r) + ' A' + r + ' ' + r + ' 0 ' + big + ' 0 ' + p(a1, r) + 'Z'; };
+    const tot = rows.reduce((a, r) => a + r.share, 0) || 1, legend = [];
+    rows.forEach(r => { const f = r.share / tot; if (f <= 0) return; const a1 = a0 + f * Math.PI * 2 - 0.004, col = r.me ? '#FF00C8' : PIE_C[ci++ % PIE_C.length]; s += '<path d="' + arc(a0, Math.max(a0 + 0.002, a1), r.me ? R0 + 4 : R0, r0) + '" fill="' + col + '"' + (r.me ? ' filter="drop-shadow(0 0 6px #FF00C8)"' : '') + '><title>' + esc(r.maker) + ': ' + (f * 100).toFixed(1) + '%</title></path>'; legend.push('<div><i style="background:' + col + '"></i>' + (r.me ? '<b>' + esc(r.maker) + '</b>' : esc(r.maker)) + ' <em>' + (f * 100).toFixed(1) + '%</em></div>'); a0 += f * Math.PI * 2; });
+    const me = rows.find(r => r.me);
+    return '<div class="piebox"><svg viewBox="0 0 ' + size + ' ' + size + '" width="' + size + '" height="' + size + '">' + s + '<text x="' + cx + '" y="' + (cy - 2) + '" text-anchor="middle" font-family="JetBrains Mono" font-size="' + (size / 8) + '" font-weight="700" fill="#FF00C8">' + (me ? (me.share * 100).toFixed(1) + '%' : '—') + '</text><text x="' + cx + '" y="' + (cy + size / 11) + '" text-anchor="middle" font-size="' + (size / 17) + '" fill="#8a98a8">your share</text></svg><div class="pieleg">' + legend.join('') + '</div></div>';
+  };
+  U.whyBox = (rows) => '<div class="why-list">' + SE.whyShare(rows).map(w => '<div class="' + (w[0] === '✔' ? 'a' : w[0] === '✘' ? 'r' : '') + '">' + esc(w) + '</div>').join('') + '</div>';
   /* ---------------------------------------------------------------- sub pages */
   function overview() {
     const S = SE.S, o = SE.ops(), c = SE.opsState(), need = SE.wafersNeeded(), fcap = o.fabs.reduce((a, f) => a + f.cap, 0), acap = o.atps.reduce((a, x) => a + x.cap, 0);
@@ -108,6 +119,7 @@
     const rows = SE.ratings(U.opsMkt);
     return `<p class="lead">How every company in a market rates, the way Capitalism Lab shows it: <b class="c">quality</b> (performance vs the best in the market), <b class="g">brand</b> (reputation built by sales and marketing), <b class="m">price</b> rating (cheaper than average scores higher) and the <b class="a">overall</b> rating that decides who customers pick. Company names are <span class="tag real">REAL</span>, ratings and shares of rivals are <span class="tag syn">SIM</span>.</p>
       <div class="sitepick">${mk.map(m => `<button class="pill ${m.id === U.opsMkt ? 'on' : ''}" data-act="opsMkt" data-m="${m.id}">${m.icon} ${esc(m.name.split(' (')[0])}</button>`).join('')}</div>
+      <div class="grid2 piewhy"><div class="panel"><h4 class="muted" style="margin:0 0 6px">MARKET SHARE</h4>${U.pie(rows)}</div><div class="panel"><h4 class="muted" style="margin:0 0 6px">WHY THE MARKET SPLITS THIS WAY</h4>${U.whyBox(rows)}</div></div>
       <table class="t rtab"><tr><th>#</th><th>Company</th><th>Product</th><th>Quality</th><th>Brand</th><th>Price</th><th>Overall</th><th class="n">Share</th></tr>
       ${rows.map((r, i) => `<tr class="${r.me ? 'me' : ''} clickrow" data-act="opsSel" data-id="f_riv:${U.opsMkt}|${i}"><td class="mono">${i + 1}</td><td><b>${esc(r.maker)}</b></td><td class="muted">${esc(r.name)}</td><td>${rb(r.quality, 'c')}</td><td>${rb(r.brand, 'g')}</td><td>${rb(r.priceR, 'm')}</td><td>${rb(r.overall, 'a')}</td><td class="n"><b>${pct(r.share, 1)}</b></td></tr>`).join('')}</table>`;
   }
@@ -126,7 +138,7 @@
   function ratingBlock(me, rows, rank) {
     return `<div class="sec"><h4>Ratings vs competitors · rank #${rank} of ${rows.length}</h4>
       <div class="rgrid"><span>Quality</span>${rb(me.quality, 'c')}<span>Brand</span>${rb(me.brand, 'g')}<span>Price rating</span>${rb(me.priceR, 'm')}<span>Overall</span>${rb(me.overall, 'a')}<span>Market share</span>${rb(me.share * 100, 'c')}</div></div>
-      <div class="sec"><h4>Competitors</h4><table class="t mini">${rows.map(r => `<tr class="${r.me ? 'me' : ''}"><td><b>${esc(r.maker)}</b><br><small class="muted">${esc(r.name)}</small></td><td class="n c">${r.quality}</td><td class="n g">${r.brand}</td><td class="n m">${r.priceR}</td><td class="n a"><b>${r.overall}</b></td><td class="n">${pct(r.share, 1)}</td></tr>`).join('')}<tr><td></td><td class="n muted">Q</td><td class="n muted">B</td><td class="n muted">P</td><td class="n muted">All</td><td class="n muted">Share</td></tr></table></div>`;
+      <div class="sec"><h4>Market share</h4>${U.pie(rows, 170)}${U.whyBox(rows)}</div><div class="sec"><h4>Competitors</h4><table class="t mini">${rows.map(r => `<tr class="${r.me ? 'me' : ''}"><td><b>${esc(r.maker)}</b><br><small class="muted">${esc(r.name)}</small></td><td class="n c">${r.quality}</td><td class="n g">${r.brand}</td><td class="n m">${r.priceR}</td><td class="n a"><b>${r.overall}</b></td><td class="n">${pct(r.share, 1)}</td></tr>`).join('')}<tr><td></td><td class="n muted">Q</td><td class="n muted">B</td><td class="n muted">P</td><td class="n muted">All</td><td class="n muted">Share</td></tr></table></div>`;
   }
   function prodCard(p) {
     const S = SE.S, t = SE.ptype(p.type), R = SE.prodRating(p), ph = U.PROD_PHOTO[p.type] || ['img/ic.jpg', 'Integrated circuits'], l = p.hist[p.hist.length - 1] || {}, uc = SE.prodUnitCost(p);

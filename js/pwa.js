@@ -32,12 +32,27 @@
   document.body.appendChild(btn);
   function sheet(open) { document.body.classList.toggle('sheet', open); btn.textContent = open ? '✕ Close' : '◧ Inspector'; }
   sheet(false);
-  btn.addEventListener('click', function () { sheet(!document.body.classList.contains('sheet')); });
+  btn.addEventListener('click', function () { var open = !document.body.classList.contains('sheet'); sheet(open); if (!open && window.BOARD && BOARD.reset) { BOARD.reset(); BOARD.draw(true); } });
+  // zoom the board onto the part you tapped, so it stays visible above the inspector
+  function focusPart(id) {
+    try {
+      var el = document.querySelector('#boardSvg .hot[data-id="' + id + '"]'); if (!el || !window.BOARD) return;
+      var bb = el.getBBox(), vb = BOARD.svg.viewBox.baseVal;
+      var k = Math.max(1.3, Math.min(3, Math.min(vb.width / (bb.width * 2.6), vb.height / (bb.height * 2.6))));
+      BOARD.view = { k: k, tx: vb.x + vb.width / 2 - k * (bb.x + bb.width / 2), ty: vb.y + vb.height / 2 - k * (bb.y + bb.height / 2) };
+      BOARD.draw(true);
+    } catch (err) { }
+  }
   // tapping a chip on the board (drawn board or real photo) opens the inspector
   document.addEventListener('click', function (e) {
-    if (e.target.closest && (e.target.closest('#boardSvg .hot') || e.target.closest('#photoHot div'))) setTimeout(function () { sheet(true); }, 0);
+    var hot = e.target.closest && e.target.closest('#boardSvg .hot');
+    if (hot || (e.target.closest && e.target.closest('#photoHot div'))) { var hid = hot && hot.dataset.id; setTimeout(function () { sheet(true); if (hid && window.matchMedia('(max-width: 900px)').matches) setTimeout(function () { focusPart(hid); }, 280); }, 0); }
     if (e.target.closest && e.target.closest('#tabs button')) sheet(false);
   }, true);   // capture phase: the board redraws itself during the normal click
+
+  /* ---------- the board sits at the top of the screen on phones (not floating in the middle) */
+  function boardTop() { var bsvg = $('boardSvg'); if (bsvg) bsvg.setAttribute('preserveAspectRatio', window.matchMedia('(max-width: 900px)').matches ? 'xMidYMin meet' : 'xMidYMid meet'); }
+  boardTop(); window.addEventListener('resize', boardTop);
 
   /* ---------- pinch zoom on the motherboard */
   var wrap = $('boardWrap'), svg = $('boardSvg'), pinch = null;
