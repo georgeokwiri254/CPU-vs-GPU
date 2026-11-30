@@ -20,7 +20,7 @@ html, body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none
   #game { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 40px 1fr 28px; grid-template-areas: 'hud' 'tabs' 'stage' 'tick';
     padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
   #hud { flex-wrap: wrap; gap: 4px 6px; padding: 5px 8px; min-width: 0; overflow: hidden; }
-  #hud .date { order: 1; } #hud .speed { order: 2; } #hud .btn.sm { order: 3; } #hud .kpi { order: 4; flex: 1 1 22%; border-left: 0; border-top: 1px solid #1c2530; }
+  #hud .date { order: 1; } #hud .speed { order: 2; } #hud .btn.sm { order: 3; } #hud .kpi { order: 4; flex: 1 1 18%; border-left: 0; border-top: 1px solid #1c2530; }
   #hud .brand, #hud .co { display: none; }
   .date { min-width: 0; font-size: 12.5px; }
   .speed button { padding: 7px 9px; font-size: 11px; }
