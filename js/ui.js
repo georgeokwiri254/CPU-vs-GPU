@@ -51,7 +51,7 @@ window.UI = (function () {
     const S = SE.S;
     $('hCo').textContent = S.company; $('hDate').textContent = SE.fmtDate(); $('hEra').textContent = 'ERA ' + eraNow().id + ' · ' + eraNow().name;
     $('hCash').textContent = fm(S.cash); $('hCash').style.color = S.cash < 0 ? 'var(--red)' : '';
-    $('hRP').textContent = num(Math.floor(S.rp)) + ' RP'; $('hScore').textContent = num(SE.myScore(), 0); $('hValue').textContent = fm(SE.companyValue());
+    $('hRP').textContent = num(Math.floor(S.rp)) + ' RP'; $('hScore').textContent = num(U.hudScore ? U.hudScore() : SE.myScore(), 0); $('hValue').textContent = fm(SE.companyValue());
     { const l = S.hist[S.hist.length - 1]; const el = $('hNet'); if (el) { el.textContent = l ? fm(l.profit) : '—'; el.style.color = l && l.profit < 0 ? 'var(--red)' : ''; } }
     document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', +b.dataset.speed === U.speed));
     const o = SE.currentObjective(), done = Object.keys(S.objDone || {}).length;
@@ -112,7 +112,7 @@ window.UI = (function () {
   function side() {
     const el = $('side'); if (!el || !SE.S) return;
     const keep = el.scrollTop;
-    el.innerHTML = U.sel ? (U.sel.id.startsWith('b_') && U.blockCard ? U.blockCard(U.sel.id) : U.sel.id.startsWith('m_') ? modernCard(U.sel.id) : inspector(U.sel)) : overview();
+    el.innerHTML = U.sel ? (U.extraCard && U.extraCard(U.sel.id)) || (U.sel.id.startsWith('b_') && U.blockCard ? U.blockCard(U.sel.id) : U.sel.id.startsWith('m_') ? modernCard(U.sel.id) : inspector(U.sel)) : overview();
     if (U.annotate) U.annotate(el);
     el.scrollTop = keep;
     U.lastSide = performance.now();
@@ -186,7 +186,7 @@ window.UI = (function () {
       </div>`;
     };
     const groups = [['In progress', r => S.research[r.id].state === 'active'], ['Available now', r => ['open', 'failed'].includes(S.research[r.id].state)], ['Locked', r => S.research[r.id].state === 'locked'], ['Completed', r => S.research[r.id].state === 'done']];
-    return `<h2>Research &amp; development <em>laboratory</em></h2><p class="lead">Research costs <b class="g">money</b> (salaries, equipment, materials) and <b class="m">RP</b> (knowledge your engineers build up each day). Money makes research possible but never guarantees it: every project has a chance of failure. Lean funding is cheaper but slower and riskier; crash funding is fast but costs double.</p>
+    return (U.researchTop ? U.researchTop() : '') + `<h2>Research &amp; development <em>laboratory</em></h2><p class="lead">Research costs <b class="g">money</b> (salaries, equipment, materials) and <b class="m">RP</b> (knowledge your engineers build up each day). Money makes research possible but never guarantees it: every project has a chance of failure. Lean funding is cheaper but slower and riskier; crash funding is fast but costs double.</p>
       <div class="toolbar"><span class="stat">RP <b class="m">${num(Math.floor(S.rp))}</b> <span class="muted">+${SE.rpPerDay().toFixed(1)}/day</span></span><span class="stat">Engineers <b>${S.engineers}</b> <span class="muted">(${SE.freeEngineers()} free · see the 👷 Talent tab)</span></span><span class="stat">Lab <b>${esc(SE.labLevel().name)}</b> <span class="muted">${S.active.length}/${SE.labLevel().slots} slots</span></span>
         <button class="btn sm acid" data-act="upgrade" data-what="hire" ${SE.upgradeCheck('hire') ? 'disabled' : ''}>👷 Hire best-value engineer</button><button class="btn sm" data-act="fire" ${SE.freeEngineers() < 1 || S.engineers <= 1 ? 'disabled' : ''}>Let one go</button>
         <button class="btn sm magenta" data-act="experiment" ${S.cash < 1500 ? 'disabled' : ''} title="Pay for materials and test runs: +${Math.round(15 * SE.labLevel().rpMult)} RP">Lab experiment ($1,500 → +${Math.round(15 * SE.labLevel().rpMult)} RP)</button>
@@ -198,7 +198,7 @@ window.UI = (function () {
     rows.push({ name: S.cpu.name + ' rev ' + S.cpu.rev + ' (yours)', yr: SE.year(), c: S.cpu, b: mine, me: true, k: SE.clockKHz() });
     if (S.pending.length) { const nk = S.next.maxKHz; rows.push({ name: 'Next revision (tape-out' + (nk > S.board.crystalKHz ? ' + faster crystal)' : ')'), yr: SE.year(), c: S.next, b: SE.benchOf(S.next, S.board, nk), next: true, k: nk }); }
     SE.rivalsNow().forEach(r => rows.push({ name: r.name, maker: r.maker, yr: r.date ? r.date.slice(0, 4) : r.from, c: r, b: SE.benchOf(r), k: r.kHz, price: r.price, prov: r.prov }));
-    rows.forEach(r => r.score = SE.scoreFrom(r.b));
+    if (U.benchExtra) U.benchExtra(rows); rows.forEach(r => r.score = r.score0 || SE.scoreFrom(r.b));
     const max = Math.max(...rows.map(r => r.score));
     const running = U.benchRun && performance.now() - U.benchRun < 1400;
     const last = S.bench;
@@ -209,7 +209,7 @@ window.UI = (function () {
       ${running ? `<div class="panel">${SE.TASKS.map((t, i) => `<div class="hbar"><span>${t.name}</span><div class="b"><i style="width:0;animation:fillbar 1.2s ${i * 0.15}s ease-out forwards"></i></div></div>`).join('')}<style>@keyframes fillbar{to{width:100%}}</style></div>` : ''}
       <h3>Results</h3>
       <table class="t"><tr><th>Processor</th><th>Year</th><th class="n">Bits</th><th class="n">Clock</th><th class="n">kIPS</th><th class="n">8-digit add <span class="u">(µs)</span></th><th class="n">Multiply <span class="u">(ms)</span></th><th class="n">Mem scan <span class="u">(ms)</span></th><th class="n">Score</th><th class="n">Price</th></tr>
-        ${rows.map(r => `<tr class="${r.me ? 'me' : ''}"><td>${esc(r.name)}${r.prov ? ' ' + tag(r.prov.split(' ')[0]) : ''}</td><td>${r.yr}</td><td class="n">${r.c.bits}</td><td class="n">${SE.fmtHz(r.k)}</td><td class="n">${num(r.b.ips / 1000, 1)}</td><td class="n">${num(r.b.add, 0)}</td><td class="n">${num(r.b.mul, 2)}</td><td class="n">${num(r.b.mem, 2)}</td><td class="n"><b>${num(r.score)}</b></td><td class="n">${r.me ? fm(S.price) : r.price ? fm(r.price) : '—'}</td></tr>`).join('')}</table>
+        ${rows.map(r => `<tr class="${r.me ? 'me' : ''}"><td>${esc(r.name)}${r.prov ? ' ' + tag(r.prov.split(' ')[0]) : ''}</td><td>${r.yr}</td><td class="n">${r.c.bits}</td><td class="n">${SE.fmtHz(r.k)}</td><td class="n">${num(r.b.ips / 1000, 1)}</td><td class="n">${num(r.b.add, 0)}</td><td class="n">${num(r.b.mul, 2)}</td><td class="n">${num(r.b.mem, 2)}</td><td class="n"><b>${num(r.score)}</b></td><td class="n">${r.me && !r.prod ? fm(S.price) : r.price ? fm(r.price) : '—'}</td></tr>`).join('')}</table>
       <div class="panel" style="margin-top:10px">${rows.map(r => `<div class="hbar ${r.me ? 'me' : ''}"><span>${esc(r.name)}</span><div class="b"><i style="width:${r.score / max * 100}%"></i></div><em>${num(r.score)}</em></div>`).join('')}</div>
       <h3>How the numbers are worked out</h3>
       <div class="grid2"><div>
@@ -298,7 +298,7 @@ window.UI = (function () {
     if (t === 'board') BOARD.draw(true); else page();
   }
   function setBoardMode(m) {
-    BOARD.mode = m; document.querySelectorAll('#boardMode button').forEach(b => b.classList.toggle('on', b.dataset.bm === m));
+    BOARD.mode = m; document.querySelectorAll('#boardMode button').forEach(b => b.classList.toggle('on', b.dataset.bm === m || (m === 'prod' && b.dataset.bm === 'render')));
     $('boardWrap').classList.toggle('hidden', m === 'photo'); $('photoWrap').classList.toggle('hidden', m !== 'photo');
     $('photoHot').innerHTML = BOARD.PHOTO_HOT.map(h => `<div data-pick="${h[0]}" style="left:${h[1]}%;top:${h[2]}%;width:${h[3]}%;height:${h[4]}%"><span>${esc(h[5])}</span></div>`).join('');
     BOARD.reset && BOARD.reset(); BOARD.draw(true);
@@ -387,7 +387,7 @@ window.UI = (function () {
     const t = e.target.closest('[data-act]'); if (t && !t.disabled && ACT[t.dataset.act]) { if (t.tagName !== 'INPUT') ACT[t.dataset.act](t); return; }
     const tb = e.target.closest('[data-tab]'); if (tb) return setTab(tb.dataset.tab);
     const sp = e.target.closest('[data-speed]'); if (sp) return setSpeed(+sp.dataset.speed);
-    const bm = e.target.closest('[data-bm]'); if (bm) { U.design = 'main'; if (U.fillDesigns) U.fillDesigns(); return setBoardMode(bm.dataset.bm); }
+    const bm = e.target.closest('[data-bm]'); if (bm) { if (U.boardModeClick) return U.boardModeClick(bm.dataset.bm); U.design = 'main'; if (U.fillDesigns) U.fillDesigns(); return setBoardMode(bm.dataset.bm); }
     const ph = e.target.closest('[data-pick]'); if (ph) { document.querySelectorAll('#photoHot div').forEach(d => d.classList.remove('sel')); ph.classList.add('sel'); return pick(ph.dataset.pick, null, 'chip'); }
     if (e.target.id === 'modal') closeModal();
   });
@@ -427,7 +427,7 @@ window.UI = (function () {
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
-  U.refresh = refresh;
+  U.refresh = refresh; U.pIndustryWorld = pIndustry; U.CREDITS = CREDITS;
   U.ACT = ACT; U.side = side; U.page = page; U.hud = hud; U.setBoardMode = setBoardMode;
   U.h = { esc, fm, num, pct, tag, modal, closeModal, toast, chart, setTab };
   return U;

@@ -45,7 +45,7 @@
     const done = (id) => S.research[id] && S.research[id].state === 'done';
     const cores = done('chiplet') ? 8 : done('finfet') ? 4 : done('multicore') ? 2 : 1;
     return { transistors: Math.round(c.transistors * t.die), featureUm: c.featureUm, bits: c.bits, score: SE.scoreOf(c, S.board, c.maxKHz), kHz: c.maxKHz, rev: c.rev, cpuName: c.name, voltage: c.voltage,
-      cores, cache: done('cache'), fpu: done('fpu'), simd: done('simd'), igpu: done('gpu3d'), hbm: done('hbm'), npu: done('tpu'), x64: c.bits >= 64 };
+      cores, cpu: JSON.parse(JSON.stringify(c)), cache: done('cache'), fpu: done('fpu'), simd: done('simd'), igpu: done('gpu3d'), hbm: done('hbm'), npu: done('tpu'), x64: c.bits >= 64 };
   }
   SE.prodUnitCost = (p) => { const t = SE.ptype(p.type); return SE.waferCost() / SE.goodDies(p.d) + SE.packCost() * t.pack; };
   SE.prodCapacity = (p) => p.wafers * SE.goodDies(p.d);

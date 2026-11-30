@@ -87,21 +87,13 @@
   }
   const COL = { c: '#00E5FF', m: '#FF00C8', a: '#B6FF00', g: '#FFC940' };
   function renderProduct(p) {
-    const t = SE.ptype(p.type), d = p.d, L = layout(p), sel = BOARD.sel;
-    const pkgBig = ['gpu', 'tpu'].includes(p.type);
-    let g = `<rect x="${pkgBig ? 30 : 170}" y="110" width="${pkgBig ? 1540 : 1260}" height="620" rx="26" fill="#0b1a12" stroke="#2f6b3a" stroke-width="3"/>`;
-    g += `<text x="${pkgBig ? 50 : 190}" y="100" font-family="Orbitron" font-size="20" fill="#B6FF00">${esc(t.icon + ' ' + p.name)} · ${esc(t.name)}</text>`;
-    g += `<rect x="${pkgBig && p.type === 'gpu' ? 190 : 310}" y="150" width="${p.type === 'gpu' ? 1220 : 980}" height="550" rx="10" fill="#101821" stroke="#4c6a88" stroke-width="2"/>`;
-    L.forEach(b => {
-      const info = B[b.id], c = COL[info[1]], hid = 'b_' + b.id + ':' + p.id, on = sel === hid;
-      g += `<g class="hot${on ? ' sel' : ''}" data-id="${hid}" data-tip="${esc(info[0] + ': ' + info[2])}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="6" fill="${c}22" stroke="${c}" stroke-width="${on ? 3 : 1.5}"/>` +
-        `<text x="${b.x + b.w / 2}" y="${b.y + b.h / 2 + 5}" text-anchor="middle" font-family="Inter" font-size="${Math.max(10, Math.min(16, b.w / 9))}" fill="#e6f6ff">${esc(b.label)}</text>` +
-        `<rect class="hl" x="${b.x - 4}" y="${b.y - 4}" width="${b.w + 8}" height="${b.h + 8}" rx="8"/></g>`;
-    });
-    const sales = (p.hist[p.hist.length - 1] || {});
-    g += `<text x="800" y="770" text-anchor="middle" font-family="JetBrains Mono" font-size="16" fill="#8a98a8">Gen ${p.gen} · ${num(d.transistors)} transistors · ${d.featureUm >= 1 ? d.featureUm + ' µm' : Math.round(d.featureUm * 1000) + ' nm'} · ${d.bits}-bit · ${d.cores} core${d.cores > 1 ? 's' : ''} · ${SE.fmtHz(d.kHz)} · score ${num(d.score)} (best rival ${num(SE.rivalTop())})</text>`;
-    g += `<text x="800" y="800" text-anchor="middle" font-family="Inter" font-size="15" fill="#B6FF00">Last month: ${num(sales.units || 0)} sold · ${pct(p.share || 0, 1)} share · revenue ${fm(sales.rev || 0)} · click any block</text>`;
-    return `<g id="cam" transform="translate(${BOARD.view.tx} ${BOARD.view.ty}) scale(${BOARD.view.k})">${g}</g>`;
+    const t = SE.ptype(p.type), d = p.d, L = layout(p), sales = (p.hist[p.hist.length - 1] || {});
+    const r = DIE.render(p, L, B, BOARD.sel, t.icon + ' ' + p.name + ' · ' + t.name), F = r.frame, cx = F.x + F.w / 2;
+    let g = r.body;
+    g += '<text x="' + cx + '" y="' + (F.y + F.h + 40) + '" text-anchor="middle" font-family="JetBrains Mono" font-size="16" fill="#8a98a8">Gen ' + p.gen + ' · ' + num(d.transistors) + ' transistors · ' + (d.featureUm >= 1 ? d.featureUm + ' µm' : Math.round(d.featureUm * 1000) + ' nm') + ' · ' + d.bits + '-bit · ' + d.cores + ' core' + (d.cores > 1 ? 's' : '') + ' · ' + SE.fmtHz(d.kHz) + ' · score ' + num(d.score) + ' (best rival ' + num(SE.rivalTop()) + ')</text>';
+    g += '<text x="' + cx + '" y="' + (F.y + F.h + 68) + '" text-anchor="middle" font-family="Inter" font-size="15" fill="#B6FF00">Last month: ' + num(sales.units || 0) + ' sold · ' + pct(p.share || 0, 1) + ' share · revenue ' + fm(sales.rev || 0) + ' · click any block</text>';
+    renderProduct.vb = (F.x - 30) + ' ' + (F.y - 60) + ' ' + (F.w + 60) + ' ' + (F.h + 150);
+    return r.defs + '<g id="cam" transform="translate(' + BOARD.view.tx + ' ' + BOARD.view.ty + ') scale(' + BOARD.view.k + ')">' + g + '</g>';
   }
   // board: design switch
   const draw = BOARD.draw;
@@ -111,7 +103,7 @@
     if (BOARD.mode !== 'prod' || !p) { lastSig = ''; return draw.call(BOARD, force); }
     const sig = p.id + '|' + p.gen + '|' + BOARD.sel + '|' + p.hist.length + '|' + Math.round(p.share * 1000);
     if (!force && sig === lastSig) return; lastSig = sig;
-    BOARD.svg.setAttribute('viewBox', '0 0 1600 820'); BOARD.svg.innerHTML = renderProduct(p);
+    const html = renderProduct(p); BOARD.svg.setAttribute('viewBox', renderProduct.vb); BOARD.svg.innerHTML = html;
   };
   function fillDesigns() {
     const sel = document.getElementById('designSel'); if (!sel || !SE.S) return;
@@ -125,10 +117,46 @@
     const w = document.createElement('label'); w.className = 'design-pick'; w.innerHTML = '<span>Design</span><select id="designSel" data-tip="Switch the view between your original board and each product\'s chip design."></select>';
     tools.insertBefore(w, tools.firstChild);
   })();
+  /* real photo of each product type (+ a die shot where one exists) for the "Real photo" button */
+  const PHOTO = {
+    mcu: ['img/p_mcu.jpg', 'Microchip PIC microcontrollers in DIP packages. Photo: MikeMurphy, public domain', 'img/d_mcu.png', 'Intel 8048 microcontroller die (1976) · ZyMOS, CC BY-SA 4.0'],
+    pc: ['img/p_pc.jpg', 'Intel i386DX-33 desktop processor (the 386 launched in 1985). Photo: Oligopolism, CC0', 'img/d_pc.jpg', 'Pentium III (Katmai) die, 250 nm · Fritzchens Fritz, CC0'],
+    work: ['img/p_work.jpg', 'Sun UltraSPARC workstation/server processor. Photo: Konstantin Lanzet, CC BY-SA 3.0', 'img/d_work.jpg', 'UltraSPARC II die · Mister rf, CC BY-SA 4.0'],
+    laptop: ['img/p_laptop.jpg', 'Intel Pentium M laptop processor (2003). Photo: Christiaan Colen, CC BY-SA 2.0'],
+    gpu: ['img/p_gpu.jpg', 'NVIDIA GeForce 256 (1999), the first chip sold as a "GPU". Photo: Konstantin Lanzet, CC BY-SA 3.0', 'img/d_gpu.jpg', 'GeForce 256 (NV10) die, 220 nm · Fritzchens Fritz, CC0'],
+    dc: ['img/p_dc.jpg', 'AMD EPYC 7302 data-center processor. Photo: Smial, Free Art License', 'img/d_dc.jpg', 'AMD Zen 2 core die (infrared), 7 nm · Fritzchens Fritz, CC0'],
+    phone: ['img/p_phone.jpg', 'Apple A12 Bionic phone system-on-chip (2018). Photo: Henriok, CC0'],
+    tpu: ['img/p_tpu.jpg', 'Google Tensor Processing Unit 3.0 board with its HBM AI chips. Photo: Zinskauf, CC BY-SA 4.0']
+  };
+  U.PROD_PHOTO = PHOTO;
+  const curProd = () => U.design !== 'main' && SE.S && SE.prods().find(x => x.id === U.design);
+  function modeLabels() {
+    const b = document.querySelector('#boardMode [data-bm="render"]'); if (!b) return;
+    const p = curProd(), txt = p ? SE.ptype(p.type).icon + ' Die render' : '1971 board'; if (b.textContent !== txt) b.textContent = txt;
+  }
+  let busi = null;
+  function photoFor() {
+    const wrap = document.getElementById('photoWrap'); if (!wrap) return;
+    const img = wrap.querySelector('.photo-frame img'), cap = wrap.querySelector('.cap'), hot = document.getElementById('photoHot');
+    if (!busi) busi = { src: img.getAttribute('src'), cap: cap.innerHTML };
+    const p = curProd(); wrap.classList.toggle('prodphoto', !!p);
+    if (!p) { img.setAttribute('src', busi.src); cap.innerHTML = busi.cap; return; }
+    const ph = PHOTO[p.type] || ['img/ic.jpg', 'Real integrated circuits'];
+    img.setAttribute('src', ph[0]);
+    hot.innerHTML = ph[2] ? '<figure class="die-inset"><img src="' + ph[2] + '" alt=""><figcaption>' + esc(ph[3]) + '</figcaption></figure>' : '';
+    cap.innerHTML = 'REAL PHOTO · ' + esc(ph[1]) + ' (Wikimedia Commons). Your <b>' + esc(p.name) + '</b> is a ' + esc(SE.ptype(p.type).name) + ' like this. Press <b>Die render</b> to click its blocks.';
+  }
+  U.boardModeClick = function (m) {
+    const p = curProd();
+    U.setBoardMode(m === 'render' && p ? 'prod' : m);
+    if (m === 'photo') photoFor();
+    modeLabels();
+  };
   U.showDesign = function (id) {
     U.design = id; U.sel = null; BOARD.sel = null;
-    if (id === 'main') U.setBoardMode('render'); else U.setBoardMode('prod');
-    fillDesigns(); U.side();
+    if (BOARD.mode === 'photo') { U.setBoardMode('photo'); photoFor(); }
+    else if (id === 'main') U.setBoardMode('render'); else U.setBoardMode('prod');
+    modeLabels(); fillDesigns(); U.side();
   };
   document.addEventListener('change', (e) => { if (e.target.id === 'designSel') U.showDesign(e.target.value); });
   setInterval(fillDesigns, 1500);
@@ -162,7 +190,7 @@
     };
     const row = (p) => {
       const t = SE.ptype(p.type), l = p.hist[p.hist.length - 1] || {}, rel = p.d.score / SE.rivalTop(), refreshCost = Math.round(SE.prodLaunchCost(t) * 0.5 / 1000) * 1000;
-      return `<div class="panel prod"><div class="seat-h"><span class="role c">${t.icon} ${esc(p.name)}</span><span class="tag est">GEN ${p.gen}</span></div>
+      return `<div class="panel prod ${U.sel && U.sel.id === 'f_prod:' + p.id ? 'picked' : ''}"><div class="seat-h"><span class="role c clickable" data-act="opsSel" data-id="f_prod:${p.id}" title="Show quality, brand, price rating and competitors">${t.icon} ${esc(p.name)} ›</span><span class="tag est">GEN ${p.gen}</span>${SE.S.flagship === p.id ? '<span class="tag real">★ FLAGSHIP</span>' : ''}</div>${U.prodStrip ? U.prodStrip(p) : ''}
         <div class="tiles" style="margin:6px 0"><div class="tile"><small>Score vs rival</small><b class="${rel >= 1 ? 'a' : 'r'}">${Math.round(rel * 100)}%</b></div><div class="tile"><small>Share</small><b class="c">${pct(p.share || 0, 1)}</b></div><div class="tile"><small>Sold / capacity</small><b>${num(l.units || 0)} / ${num(SE.prodCapacity(p))}</b></div>
           <div class="tile"><small>Revenue / mo</small><b class="g">${fm(l.rev || 0)}</b></div><div class="tile"><small>Gross / mo</small><b class="${(l.gross || 0) < 0 ? 'r' : 'a'}">${fm(l.gross || 0)}</b></div><div class="tile"><small>Unit cost</small><b>${fm(SE.prodUnitCost(p))}</b></div></div>
         <div class="row-btns"><label class="muted" style="font-size:12px">Price $<input type="number" class="qty" style="width:90px" min="0.5" step="0.5" id="pp_${p.id}" value="${Math.round(p.price * 100) / 100}"></label><button class="btn sm" data-act="pBest" data-id="${p.id}">Best price</button>
@@ -172,7 +200,7 @@
     const pr = last.prodRev || 0;
     return `<h2>Products: <em>your chip lines</em></h2><p class="lead">Besides the original chipset, launch chips for other markets as research unlocks them: microcontrollers, PC and server processors, laptop chips, GPUs, data-center CPUs, phone processors and AI accelerators. Each product is a snapshot of your technology when you launch it; rivals keep improving, so release a <b>new generation</b> when your research moves ahead. Each line needs its own wafer capacity. <b>With power, the CEO launches, refreshes and expands products; the CMO prices them.</b></p>
       <div class="toolbar"><span class="stat">Product lines <b>${prods.length}</b></span><span class="stat">Product revenue last month <b class="g">${fm(pr)}</b></span><span class="stat">Best rival chip now <b>${num(SE.rivalTop())}</b></span><span class="stat">Your tech now <b class="c">${num(SE.scoreOf(S.cpu, S.board, S.cpu.maxKHz))}</b></span></div>
-      ${prods.length ? `<h3>Selling now</h3><div class="subs">${prods.map(row).join('')}</div>` : ''}
+      ${U.mainChipRow ? U.mainChipRow() : ''}${prods.length ? `<h3>Selling now</h3><div class="subs">${prods.map(row).join('')}</div>` : ''}
       <h3>All product types</h3><div class="cards">${SE.PTYPES.map(card).join('')}</div>`;
   }
   U.PAGES.products = pProducts;
