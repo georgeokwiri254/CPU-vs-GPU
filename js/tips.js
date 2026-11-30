@@ -150,6 +150,7 @@
     [['sandbox'], 'sandbox', 'Sandbox: a cheat-style helper for experimenting (like Inject money). It changes the difficulty of the game.'],
     [['AI'], 'ai', 'AI (artificial intelligence): today mostly neural networks trained on huge data sets using thousands of GPUs.']
   ];
+  T.push(...(SE.TIPS_EXTRA || []));
   const map = {};
   T.forEach(([pats, key, text]) => { if (text && !G[key]) G[key] = text; if (!G[key]) return; pats.forEach(p => { map[p.toLowerCase()] = key; }); });
   // case rules: all-caps terms (CPU, ROM, V, W) only match exactly; words match any case
