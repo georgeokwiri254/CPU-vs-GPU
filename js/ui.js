@@ -137,6 +137,7 @@ window.UI = (function () {
       <div class="sec"><h4>Performance limitations</h4><ul style="margin:0;padding-left:16px">${C.limits.map(x => '<li>' + esc(x) + '</li>').join('')}</ul></div>
       <div class="sec"><h4>Available research</h4>${researchList(C.research)}</div>
       <div class="sec"><h4>Upgrade · compatibility · expected improvement</h4>${upgradeBox(id)}</div>
+      ${U.upHistory ? U.upHistory(id) : ''}
       ${id === 'cpu' ? `<div class="sec"><h4>Software that runs this CPU (1971)</h4>Programs are written as <b>machine code</b> (binary numbers) or in <b>assembly language</b> (short words like <span class="mono c">FIM</span>, <span class="mono c">ADD</span>, <span class="mono c">JCN</span>) and turned into binary by an assembler. Intel's 4004 tools ran on time-sharing mainframes; programmers typed on Teletype ASR-33 terminals and stored programs on punched paper tape.${(SE.S.research.software || {}).state === 'done' ? ' <b class="a">Your cross-assembler is finished.</b>' : ''}<figure class="hero g" style="margin:8px 0 0"><img src="img/tape.jpg" alt="" style="height:110px"><figcaption>Punched paper tape: each row of holes is one byte (public domain)</figcaption></figure></div>` : ''}`;
   }
   function modernCard(id) {
@@ -152,6 +153,7 @@ window.UI = (function () {
       <figure class="hero a"><img src="img/asr33.jpg" alt=""><figcaption>Teletype ASR-33: how 1971 engineers typed programs (photo: ArnoldReinhold, CC BY-SA 3.0)</figcaption></figure>
       <div class="sec">Click any part of the motherboard to inspect it: what it does, how electricity moves through it, what it costs and how to upgrade it.</div>
       ${U.sideExtra ? U.sideExtra() : ''}
+      ${U.upRecent ? U.upRecent() : ''}
       <div class="sec"><h4>Goals</h4><ol class="objs">${SE.OBJECTIVES.map(o => `<li class="${done[o.id] ? 'done' : (SE.currentObjective() === o ? 'cur' : '')}">${esc(o.text)}</li>`).join('')}</ol></div>
       <div class="sec"><h4>Research in progress <span class="mono">${S.active.length}/${SE.labLevel().slots}</span></h4>${act}${S.pending.length ? `<div style="margin-top:8px" class="a">⚡ ${S.pending.length} finished CPU upgrade(s) waiting for tape-out. Click the CPU.</div>` : ''}</div>
       <div class="sec"><h4>Your lab</h4><table class="kv"><tr><td>Laboratory</td><td>${esc(SE.labLevel().name)}</td></tr><tr><td>Engineers</td><td>${S.engineers} (${SE.freeEngineers()} free)</td></tr><tr><td data-tip="rp">Research per day</td><td>${SE.rpPerDay().toFixed(1)} RP</td></tr><tr><td>Last month sales</td><td>${S.hist.length ? num(S.hist[S.hist.length - 1].units) + ' chips' : '—'}</td></tr></table></div>

@@ -267,6 +267,7 @@
     const c = SE.fastTrackCost(a); if (S.cash < c) return 'Not enough money (' + fmt$(c) + ').';
     S.cash -= c; S.month.exp += c; S.month.rnd = (S.month.rnd || 0) + c; S.totalResearch += c;
     const cut = Math.max(1, Math.round(a.left * 0.3)); a.left = Math.max(1, a.left - cut); S.fastTrack[id] = (S.fastTrack[id] || 0) + 1;
+    SE.partsOfResearch(id).forEach(pt => SE.logUp(pt, 'Founder push on ' + SE.RESEARCH.find(r => r.id === id).name + ': ' + cut + ' days faster', 'push', { who: S.founder, role: 'founder' }));
     SE.news('FOUNDER PUSH: ' + S.founder + ' personally led "' + SE.RESEARCH.find(r => r.id === id).name + '": ' + cut + ' days faster for ' + fmt$(c) + '.', 'good');
     return '';
   };
@@ -423,7 +424,7 @@
     roles.forEach(role => {
       const x = S.execs[role], mine = adv.filter(a => a.act && (a.role === role || (role === 'ceo' && a.role !== 'founder' && !S.execs[a.role])) && a.within && (!a.cost || a.cost <= S.cash * x.budget));
       const a = mine[0]; if (!a) return;
-      const why = SE.doAdvice(a); if (why) return;
+      SE.actor = { who: x.name, role }; const why = SE.doAdvice(a); SE.actor = null; if (why) return;
       x.acts++; adv.splice(adv.indexOf(a), 1);
       S.execLog = S.execLog || []; S.execLog.unshift({ d: S.day, who: x.name, role, t: a.title, r: a.reason }); if (S.execLog.length > 60) S.execLog.length = 60;
       SE.news(ROLE[role] + ' ' + x.name + ' acted: ' + a.title + '.', 'info');

@@ -312,3 +312,9 @@ table.fin tr.tot td { border-top: 1px solid #2a3646; background: rgba(255, 255, 
 .ev-chips .chip-btn b { font-family: var(--f-mono); color: var(--muted); margin-left: 3px; } .ev-chips .chip-btn.on { color: var(--cyan); border-color: var(--cyan); box-shadow: var(--glow-c); } .ev-chips .chip-btn.on b { color: var(--cyan); }
 .ev-m { font: 700 10px var(--f-head); letter-spacing: .14em; color: var(--acid); text-transform: uppercase; padding: 10px 0 4px; border-bottom: 1px solid #1c2530; }
 .ev { display: flex; gap: 8px; align-items: baseline; } .ev small { min-width: 84px; } .ev-c { width: 20px; text-align: center; } .ev-t { flex: 1; }
+
+/* upgrade history */
+.uh { display: flex; gap: 8px; padding: 5px 0; border-bottom: 1px dashed #141b23; font-size: 12px; line-height: 1.35; }
+.uh-i { width: 18px; text-align: center; flex: none; } .uh.rfail { opacity: .75; } .uh.rstart { opacity: .8; }
+.uh-sum { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; margin-bottom: 4px; }
+.upbadge { cursor: help; filter: drop-shadow(0 0 4px rgba(0,0,0,.8)); }

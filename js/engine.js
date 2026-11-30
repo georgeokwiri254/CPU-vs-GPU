@@ -67,6 +67,16 @@
   const fmtHz = (k) => k >= 1000 ? (k / 1000).toFixed(k % 1000 ? 2 : 0).replace(/\.?0+$/, '') + ' MHz' : Math.round(k) + ' kHz';
   SE.fmtHz = fmtHz;
 
+  /* ------------------------------------------------------------ upgrade history per board part (who did it: you or a leader) */
+  // SE.actor is set by people.js / the UI while an executive acts or you follow someone's advice
+  SE.actorNow = () => SE.actor || { who: SE.S.founder, role: 'founder' };
+  SE.logUp = function (part, text, kind, actor) {
+    const S = SE.S, a = actor || SE.actorNow(); S.upLog = S.upLog || [];
+    S.upLog.unshift({ d: S.day, part, t: text, k: kind || 'up', who: a.who, role: a.role, via: a.via || null });
+    if (S.upLog.length > 500) S.upLog.length = 500;
+  };
+  SE.partsOfResearch = (id) => Object.keys(SE.COMPONENTS || {}).filter(p => (SE.COMPONENTS[p].research || []).includes(id));
+
   /* ------------------------------------------------------------ research */
   SE.reqMet = (r) => r.req.every(id => SE.S.research[id] && SE.S.research[id].state === 'done');
   SE.yearOk = (r) => SE.yearFrac() >= r.year;
@@ -106,7 +116,8 @@
     const q = SE.quote(id, fund);
     SE.S.cash -= q.cost; SE.S.rp -= q.rp; SE.S.month.exp += q.cost; SE.S.month.rnd = (SE.S.month.rnd || 0) + q.cost; SE.S.totalResearch += q.cost;
     SE.S.research[id].state = 'active';
-    SE.S.active.push({ id, left: q.days, total: q.days, eng: q.eng, p: q.p, fund, cost: q.cost, rp: q.rp });
+    SE.S.active.push({ id, left: q.days, total: q.days, eng: q.eng, p: q.p, fund, cost: q.cost, rp: q.rp, by: SE.actorNow() });
+    SE.partsOfResearch(id).forEach(p => SE.logUp(p, 'Research started: ' + q.r.name + ' (' + SE.FUND[fund].label + ' funding, $' + q.cost.toLocaleString() + ')', 'rstart'));
     SE.S.obj.started = 1;
     SE.news('Research started: ' + q.r.name + ' ($' + q.cost.toLocaleString() + ', ' + q.rp + ' RP, ~' + q.days + ' days, ' + Math.round(q.p * 100) + '% chance).', 'research');
     return '';
@@ -126,10 +137,12 @@
       const chip = Object.keys(r.eff).some(k => CHIP_KEYS.includes(k));
       if (chip) SE.S.pending.push(r.id);
       if (SE.onResearchDone) SE.onResearchDone(r, true);
+      SE.partsOfResearch(r.id).forEach(p => SE.logUp(p, 'Research succeeded: ' + r.name + '. ' + r.gain, 'rdone', a.by));
       SE.news('BREAKTHROUGH: ' + r.name + ' succeeded. ' + r.gain + (chip ? ' Tape-out a new CPU revision to put it in silicon.' : ''), 'good');
     } else {
       st.state = 'failed'; st.tries++;
       if (SE.onResearchDone) SE.onResearchDone(r, false);
+      SE.partsOfResearch(r.id).forEach(p => SE.logUp(p, 'Research failed: ' + r.name + ' (40% of the RP returned)', 'rfail', a.by));
       SE.S.rp += Math.round(a.rp * 0.4);
       SE.news('Research failed: ' + r.name + '. The team learned from it: 40% of the RP is back and the next attempt is more likely to work.', 'bad');
     }
@@ -300,6 +313,7 @@
     const cost = what === 'lab' ? SE.LAB_LEVELS[S.labLvl].cost : U[what].cost;
     if (what === 'hire' && SE.hireBest) return SE.hireBest();
     S.cash -= cost; S.month.exp += cost; S.month.capex = (S.month.capex || 0) + cost;
+    const pendNames = S.pending.map(id => SE.RESEARCH.find(r => r.id === id).name).join(', '), kHz0 = b.crystalKHz;
     if (what === 'rom') b.rom++;
     else if (what === 'ram') b.ram++;
     else if (what === 'io') b.io++;
@@ -316,6 +330,10 @@
       S.pending = []; S.obj.tapeout = 1;
       if (S.board.crystalKHz < S.cpu.maxKHz) SE.news('Tip: the new chip is rated ' + fmtHz(S.cpu.maxKHz) + ' - install a faster crystal on the board to use it.', 'info');
     }
+    const L = { rom: ['rom', 'Installed ROM chip #' + b.rom + ' (' + b.rom * 256 + ' bytes of program)'], ram: ['ram', 'Installed RAM chip #' + b.ram], io: ['io', 'Installed I/O chip #' + b.io],
+      psu: ['psu', 'Installed the regulated 8 W power supply'], crystal: ['clock', 'Crystal ' + SE.fmtHz(kHz0) + ' → ' + SE.fmtHz(b.crystalKHz)],
+      tapeout: ['cpu', 'Tape-out ' + S.cpu.name + ' rev ' + S.cpu.rev + (pendNames ? ': ' + pendNames : '')], fab: ['fab', 'Pilot line +40 wafers (' + S.wafers + '/month)'], lab: ['lab', 'Lab upgraded to ' + SE.labLevel().name] }[what];
+    if (L) SE.logUp(L[0], L[1], 'up');
     return '';
   };
   SE.addCash = function (amt) { // founder injection from the menu (sandbox)

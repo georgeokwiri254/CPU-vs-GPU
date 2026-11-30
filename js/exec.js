@@ -135,7 +135,7 @@
   /* ---------------------------------------------------------------- actions */
   const done = (why, ok) => { if (why) H.toast(why, 'bad'); else if (ok) H.toast(ok, 'good'); U.refresh(true); };
   Object.assign(U.ACT, {
-    doAdv: (el) => { const a = (U.lastAdv || SE.adviceC())[+el.dataset.i]; done(SE.doAdvice(a), a ? 'Done: ' + a.title : ''); },
+    doAdv: (el) => { const a = (U.lastAdv || SE.adviceC())[+el.dataset.i]; SE.actor = { who: SE.S.founder, role: 'founder', via: a && a.role !== 'founder' ? a.role : null }; const why = SE.doAdvice(a); SE.actor = null; done(why, a ? 'Done: ' + a.title : ''); },
     leadRole: (el) => { U.leadRole = el.dataset.role; if (U.tab !== 'exec') H.setTab('exec'); else U.page(); },
     hireExec: (el) => done(SE.hireExec(el.dataset.role, el.dataset.cid)),
     fireExec: (el) => done(SE.fireExec(el.dataset.role)),
