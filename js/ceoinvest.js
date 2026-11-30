@@ -60,3 +60,36 @@
   const prev = SE.afterMonth;
   SE.afterMonth = function () { if (prev) prev(); const S = SE.S; if (S.execs && S.execs.ceo && SE.ceoInv().on) SE.ceoRebalance(false); };
 })(window.SE);
+
+/* ---------------------------------------------------------------- CEO hiring power
+ * With permission, the CEO checks the team every week and hires the best-value engineer from the talent pool
+ * when the team is below the headcount you set and RP or free engineers are the bottleneck, as long as the hire
+ * keeps at least the cash reserve (3 months of costs + the new salary for 6 months). */
+(function (SE) {
+  const fmt$ = SE.fmt$;
+  SE.ceoHire = () => { const S = SE.S; return S.ceoHireCfg || (S.ceoHireCfg = { on: false, max: Math.max(6, (S.staff || []).length + 3), minSkill: 50 }); };
+  SE.ceoHireSet = function (k, v) { const H = SE.ceoHire(); if (k === 'on') H.on = !!v; if (k === 'max') H.max = SE.clamp(Math.round(+v || 0), 1, 200); if (k === 'minSkill') H.minSkill = SE.clamp(Math.round(+v || 0), 0, 99); };
+  // why the CEO would (not) hire right now
+  SE.ceoHireCheck = function () {
+    const S = SE.S, H = SE.ceoHire(), ceo = S.execs && S.execs.ceo; if (!ceo) return { ok: false, why: 'No CEO.' };
+    if (S.staff.length >= H.max) return { ok: false, why: 'Team is at the headcount limit you set (' + H.max + ').' };
+    const c = S.pool.filter(e => e.skill >= H.minSkill).sort((a, b) => SE.engRP(b) / b.salary - SE.engRP(a) / a.salary)[0];
+    if (!c) return { ok: false, why: 'Nobody in the talent pool meets the minimum skill (' + H.minSkill + ').' };
+    const open = SE.RESEARCH.filter(r => ['open', 'failed'].includes(S.research[r.id].state)), blocked = open.map(r => SE.canStart(r.id, 1));
+    const need = SE.freeEngineers() < 1 || blocked.some(w => /RP|engineer/.test(w)) || S.active.length < SE.labLevel().slots && open.length > S.active.length;
+    if (!need) return { ok: false, why: 'No bottleneck: engineers are free and research is not waiting for RP.' };
+    const reserve = SE.fixedMonthly() * 3 + c.salary * 6 + SE.hireCost(c);
+    if (S.cash < reserve) return { ok: false, why: 'Cash too low to afford ' + c.name + ' safely (needs ' + fmt$(reserve) + ').' };
+    return { ok: true, c, why: 'Hiring ' + c.name + ' (' + SE.SPECS[c.spec] + ', skill ' + c.skill + ', ' + fmt$(c.salary) + '/mo): ' + (SE.freeEngineers() < 1 ? 'every engineer is busy' : 'research is waiting for RP') + '.' };
+  };
+  const prev = SE.dailyPeople;
+  SE.dailyPeople = function () {
+    if (prev) prev();
+    const S = SE.S; if (!S.execs || !S.execs.ceo || S.day % 7 !== 3 || !SE.ceoHire().on) return;
+    const chk = SE.ceoHireCheck(); if (!chk.ok) return;
+    const ceo = S.execs.ceo; SE.actor = { who: ceo.name, role: 'ceo' }; const why = SE.hire(chk.c.id); SE.actor = null; if (why) return;
+    ceo.acts = (ceo.acts || 0) + 1;
+    S.execLog = S.execLog || []; S.execLog.unshift({ d: S.day, who: ceo.name, role: 'ceo', t: 'Hired ' + chk.c.name, r: chk.why }); if (S.execLog.length > 60) S.execLog.length = 60;
+    SE.news('CEO ' + ceo.name + ' acted: hired ' + chk.c.name + ' (' + SE.SPECS[chk.c.spec] + ', skill ' + chk.c.skill + ').', 'good');
+  };
+})(window.SE);

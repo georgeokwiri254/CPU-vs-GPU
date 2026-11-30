@@ -52,19 +52,20 @@
   }
 
   function pGroup() {
-    const S = SE.S, subs = SE.subs(), f = U.subForm, seg = SE.seg(f.seg) || SE.SEGMENTS[0];
-    if (!f.cap) f.cap = SE.minSubCapital(seg);
+    const S = SE.S, subs = SE.subs(), f = U.subForm, ALL = f.seg === 'all', seg = SE.seg(f.seg) || SE.SEGMENTS[0], todo = SE.allSegsToStart(), minAll = SE.allSegsMin();
+    if (!f.cap) f.cap = ALL ? minAll : SE.minSubCapital(seg);
+    const minC = ALL ? minAll : SE.minSubCapital(seg);
     const last = S.hist[S.hist.length - 1] || {}, sl = (sub) => sub.hist[sub.hist.length - 1] || {};
     const gRev = (last.rev || 0) + subs.reduce((a, x) => a + (sl(x).rev || 0), 0), gNet = (last.profit || 0) + subs.reduce((a, x) => a + (sl(x).net || 0), 0);
     const syn = SE.synList();
     return `<h2>Group: <em>subsidiaries</em></h2><p class="lead">Start companies in other parts of the chip industry. Each subsidiary has its own cash, CEO and profit, and also <b class="a">helps ${esc(S.company)}</b>: a foundry makes your wafers cheaper, a memory maker cheapens memory chips, a software house sells your chips. Help between your own companies is a cost saving, not counted as sales. Markets and margins are <span class="tag syn">SIM</span>.</p>
       <div class="toolbar"><span class="stat">Subsidiaries <b>${subs.length}</b></span><span class="stat">Group revenue last month <b class="g">${fm(gRev)}</b></span><span class="stat">Group net profit <b class="${gNet < 0 ? 'r' : 'a'}">${fm(gNet)}</b></span><span class="stat">Subsidiaries' value <b class="a">${fm(SE.subsValue())}</b></span>${maxBtn()}</div>
       <div class="panel newsub"><h4 class="muted" style="margin:0 0 8px">START A SUBSIDIARY</h4>
-        <div class="fld"><small>1 · Industry: which part of the chip business?</small><div class="segs">${SE.SEGMENTS.map(segCard).join('')}</div></div>
-        <div class="segdesc"><b>${seg.icon} ${esc(seg.name)}</b> <span class="tag real">from ${seg.from}</span><div class="muted">${esc(seg.desc)}</div><div><b style="color:#fff">Real companies:</b> <span class="muted">${esc(seg.real)}</span></div><div class="a">Helps your company: ${esc(seg.synTxt)}</div>
-          <div class="muted">World market now: <b class="g">${fm(SE.segMarket(seg))}</b>/month · gross margin about ${Math.round((1 - seg.cogs) * 100)}% · minimum capital <b>${fm(SE.minSubCapital(seg))}</b></div></div>
-        <div class="fld"><small>2 · Name</small><div class="row-btns"><input id="subName" value="${esc(f.name)}" placeholder="Company name" maxlength="40" style="flex:1;min-width:200px"><button class="btn sm" data-act="subRand" title="Random company name">🎲 Random</button></div></div>
-        <div class="fld"><small>3 · Starting capital (from ${esc(S.company)}'s cash: ${fm(S.cash)})</small><div class="row-btns"><input type="number" id="subCap" min="1" step="1000" value="${f.cap}" style="width:160px"><button class="btn big cyan" data-act="subCreate">Create subsidiary</button></div>${quick('subCap', [SE.minSubCapital(seg), SE.minSubCapital(seg) * 2, SE.minSubCapital(seg) * 5, SE.minSubCapital(seg) * 20])}</div>
+        <div class="fld"><small>1 · Industry: which part of the chip business?</small><div class="segs"><button class="segcard all ${ALL ? 'on' : ''}" data-act="subSeg" data-seg="all" ${todo.length ? '' : 'disabled'}><i>🌐</i><b>All industries</b><small>${todo.length ? todo.length + ' to start · from ' + fm(minAll) : 'you are in every industry'}</small></button>${SE.SEGMENTS.map(segCard).join('')}</div></div>
+        ${ALL ? `<div class="segdesc"><b>🌐 Venture into every industry at once</b><div class="muted">One subsidiary in each part of the chip business that exists in ${SE.year()} and you do not own yet. The capital is split by each industry's needs. Each company gets your group name plus its industry.</div>${todo.map(s => `<div>${s.icon} <b style="color:#fff">${esc(s.name)}</b> <span class="muted">· ${fm(SE.minSubCapital(s))} minimum · ${esc(s.synTxt)}</span></div>`).join('')}${SE.SEGMENTS.filter(s => !SE.segOpen(s)).length ? `<div class="muted">Later: ${SE.SEGMENTS.filter(s => !SE.segOpen(s)).map(s => s.icon + ' ' + esc(s.name.split(' (')[0]) + ' (' + s.from + ')').join(', ')}</div>` : ''}</div>` : `<div class="segdesc"><b>${seg.icon} ${esc(seg.name)}</b> <span class="tag real">from ${seg.from}</span><div class="muted">${esc(seg.desc)}</div><div><b style="color:#fff">Real companies:</b> <span class="muted">${esc(seg.real)}</span></div><div class="a">Helps your company: ${esc(seg.synTxt)}</div>
+          <div class="muted">World market now: <b class="g">${fm(SE.segMarket(seg))}</b>/month · gross margin about ${Math.round((1 - seg.cogs) * 100)}% · minimum capital <b>${fm(SE.minSubCapital(seg))}</b></div></div>`}
+        <div class="fld"><small>2 · ${ALL ? 'Group name (each company adds its industry)' : 'Name'}</small><div class="row-btns"><input id="subName" value="${esc(f.name)}" placeholder="Company name" maxlength="40" style="flex:1;min-width:200px"><button class="btn sm" data-act="subRand" title="Random company name">🎲 Random</button></div></div>
+        <div class="fld"><small>3 · Starting capital (from ${esc(S.company)}'s cash: ${fm(S.cash)})</small><div class="row-btns"><input type="number" id="subCap" min="1" step="1000" value="${f.cap}" style="width:160px"><button class="btn big cyan" data-act="subCreate">${ALL ? '🌐 Create ' + todo.length + ' subsidiaries' : 'Create subsidiary'}</button></div>${quick('subCap', [minC, minC * 2, minC * 5, minC * 20])}</div>
       </div>
       ${subs.length ? `<h3>Your subsidiaries</h3><div class="subs">${subs.map(subCard).join('')}</div>` : '<p class="muted" style="margin-top:12px">No subsidiaries yet.</p>'}
       ${subs.length ? `<h3>Group overview (last month)</h3><table class="t"><tr><th>Company</th><th>Industry</th><th class="n">Revenue</th><th class="n">Net profit</th><th class="n">Cash</th><th class="n">Value</th></tr>
@@ -78,10 +79,11 @@
 
   const done = (why, ok) => { if (why) H.toast(why, 'bad'); else if (ok) H.toast(ok, 'good'); U.refresh(true); };
   Object.assign(U.ACT, {
-    subSeg: (el) => { U.subForm.seg = el.dataset.seg; U.subForm.cap = SE.minSubCapital(SE.seg(el.dataset.seg)); U.subForm.name = ''; U.page(); },
-    subRand: () => { U.subForm.name = SE.randomSubName(U.subForm.seg); U.page(); },
+    subSeg: (el) => { U.subForm.seg = el.dataset.seg; U.subForm.cap = el.dataset.seg === 'all' ? SE.allSegsMin() : SE.minSubCapital(SE.seg(el.dataset.seg)); U.subForm.name = ''; U.page(); },
+    subRand: () => { U.subForm.name = U.subForm.seg === 'all' ? SE.randomSubName('x').split(' ')[0] + ' Group' : SE.randomSubName(U.subForm.seg); U.page(); },
     subQuick: (el) => { const v = +el.dataset.v; if (el.dataset.for === 'subCap') U.subForm.cap = v; U.page(); },
     subCreate: () => { const f = U.subForm, name = (document.getElementById('subName') || {}).value || f.name, cap = +((document.getElementById('subCap') || {}).value || f.cap);
+      if (f.seg === 'all') { const k = SE.allSegsToStart().length, why = SE.newSubsAll(name, cap); if (!why) { f.name = ''; f.seg = 'memory'; f.cap = 0; U.subOpen = null; } return done(why, why ? '' : k + ' subsidiaries created, one in every industry.'); }
       const why = SE.newSub(name, f.seg, cap); if (!why) { const sub = SE.subs()[SE.subs().length - 1]; U.subOpen = sub.id; f.name = ''; } done(why, why ? '' : 'Subsidiary created.'); },
     subOpen: (el) => { U.subOpen = U.subOpen === el.dataset.id ? null : el.dataset.id; U.page(); },
     subInject: (el) => { const v = +(document.getElementById('inj_' + el.dataset.id) || {}).value; done(SE.subInject(el.dataset.id, v), 'Injected ' + fm(v) + '.'); },

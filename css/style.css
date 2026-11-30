@@ -318,3 +318,5 @@ table.fin tr.tot td { border-top: 1px solid #2a3646; background: rgba(255, 255, 
 .uh-i { width: 18px; text-align: center; flex: none; } .uh.rfail { opacity: .75; } .uh.rstart { opacity: .8; }
 .uh-sum { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; margin-bottom: 4px; }
 .upbadge { cursor: help; filter: drop-shadow(0 0 4px rgba(0,0,0,.8)); }
+
+.segcard.all { border-color: rgba(182, 255, 0, .5); background: rgba(182, 255, 0, .05); } .segcard.all.on { border-color: var(--acid); box-shadow: var(--glow-a); }

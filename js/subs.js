@@ -88,6 +88,24 @@
     SE.news('NEW SUBSIDIARY: ' + sub.name + ' (' + s.name + ') founded with ' + fmt$(capital) + ' capital. CEO: ' + sub.ceo.name + '.', 'good');
     return '';
   };
+  // 🌐 venture into every industry at once: one subsidiary per open segment you do not own yet
+  SE.allSegsToStart = () => SE.SEGMENTS.filter(s => (SE.segOpen(s) || SE.S.mode === 'alt') && !SE.subs().some(x => x.seg === s.id));
+  SE.allSegsMin = () => SE.allSegsToStart().reduce((a, s) => a + SE.minSubCapital(s), 0);
+  SE.newSubsAll = function (base, capital) {
+    const S = SE.S, list = SE.allSegsToStart(); capital = Math.floor(+capital || 0);
+    if (!list.length) return 'You already have a subsidiary in every industry that exists in ' + SE.year() + '.';
+    const min = SE.allSegsMin(); if (capital < min) return 'Starting in all ' + list.length + ' industries needs at least ' + fmt$(min) + '.';
+    if (capital > S.cash) return 'Not enough cash in ' + S.company + '.';
+    base = (base || '').trim() || S.company.replace(/\s+(Inc\.?|Corp\.?|Ltd\.?|LLC)$/i, '');
+    const made = [];
+    for (const sg of list) {
+      const cap = Math.floor(capital * SE.minSubCapital(sg) / min); let name = base + ' ' + pick(NAME_B[sg.id] || ['Ventures']);
+      while (SE.subs().some(x => x.name.toLowerCase() === name.toLowerCase())) name = base + ' ' + pick(NAME_B[sg.id]) + ' ' + Math.floor(R() * 90 + 10);
+      const why = SE.newSub(name, sg.id, cap); if (!why) made.push(sg.name);
+    }
+    SE.news('GROUP EXPANSION: ' + S.company + ' entered ' + made.length + ' industries at once with ' + fmt$(capital) + '.', 'good');
+    return '';
+  };
   const subOf = (id) => SE.subs().find(x => x.id === id);
   SE.lvlCost = (sub) => Math.round(SE.seg(sub.seg).lvl * Math.pow(sub.lvl, 1.25) * SE.infl() / 100) * 100;
   SE.subUpgrade = function (id) {

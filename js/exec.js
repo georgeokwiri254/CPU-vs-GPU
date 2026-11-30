@@ -61,6 +61,16 @@
         <div class="muted" style="font-size:12px">The CEO's picks now: ${plan.want.length ? plan.want.map(w => '<b style="color:#fff">' + esc(w.name) + '</b> ' + Math.round(w.w * 100) + '% (expects ' + (w.x.exp * 100).toFixed(1) + '%/yr, risk ' + Math.round(w.x.risk * 100) + '%)').join(' · ') : 'nothing looks worth buying'}. Target = ${I.pct}% of cash + shares, but never touching the 3-month cash reserve. A higher finance skill means fewer misjudged stocks. 1% brokerage per trade.</div>
         ${I.log.length ? '<div class="newslog" style="margin-top:6px">' + I.log.slice(0, 5).map(l => '<div class="n"><small>' + SE.fmtDate(l.d) + '</small>' + esc(l.t) + '</div>').join('') + '</div>' : ''}` : '<div class="muted" style="font-size:12px;margin-top:6px">Hire a CEO, then give them permission to invest spare cash in other chip companies on the stock market. You choose how much.</div>'}</div>`;
   }
+  function hireBox() {
+    const S = SE.S, Hc = SE.ceoHire(), ceo = S.execs.ceo, chk = ceo ? SE.ceoHireCheck() : null;
+    return `<div class="panel inv" style="margin-top:10px"><div class="seat-h"><span class="role g">👷 CEO HIRING POWER</span>${ceo ? '<span class="tag real">' + esc(ceo.name) + '</span>' : '<span class="tag lock">NO CEO</span>'}</div>
+      ${ceo ? `<div class="row-btns" style="margin:8px 0"><div class="seg"><button data-act="hireSet" data-k="on" data-v="0" class="${Hc.on ? '' : 'on'}">Off</button><button data-act="hireSet" data-k="on" data-v="1" class="${Hc.on ? 'on' : ''}">CEO may hire engineers</button></div>
+        <label class="muted" style="font-size:12px">up to <input type="number" id="hireMax" min="1" max="200" value="${Hc.max}" style="width:64px"> engineers</label>
+        <label class="muted" style="font-size:12px">minimum skill <input type="number" id="hireMin" min="0" max="99" value="${Hc.minSkill}" style="width:58px"></label></div>
+        <div class="muted" style="font-size:12px">Team now <b style="color:#fff">${S.staff.length}</b> / ${Hc.max}. Checked weekly. The CEO hires the best-value engineer when everyone is busy or research is waiting for RP, and only if the cash covers 3 months of costs plus 6 months of the new salary.</div>
+        <div style="font-size:12px;margin-top:4px" class="${chk.ok ? 'a' : 'muted'}">${chk.ok ? '▶ Next: ' : 'Waiting: '}${esc(chk.why)}</div>` : '<div class="muted" style="font-size:12px;margin-top:6px">Hire a CEO, then let them hire engineers from the talent pool for you.</div>'}</div>`;
+  }
+  U.hireBox = hireBox;
   function pExec() {
     const S = SE.S, adv = (U.lastAdv = SE.adviceC()), nw = SE.founderNetWorth(), role = U.leadRole;
     const active = S.active.map(a => { const r = SE.RESEARCH.find(x => x.id === a.id), ft = (S.fastTrack || {})[a.id] || 0, c = SE.fastTrackCost(a);
@@ -83,6 +93,7 @@
       <h3>Executive team</h3><div class="grid3">${['ceo', 'cmo', 'cto'].map(execSeat).join('')}</div>
       <div class="panel" style="margin-top:10px"><h4 style="margin:0 0 6px" class="muted">EXECUTIVE PROFIT SHARING</h4><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input type="range" min="0" max="15" step="1" value="${S.execShare || 0}" id="execShareIn" style="max-width:260px"><b class="mono g" id="execShareOut">${S.execShare || 0}%</b><span class="muted" style="font-size:12px">of monthly operating profit shared between executives. Keeps them happy (low satisfaction = they resign).</span></div></div>
       ${invBox()}
+      ${hireBox()}
       <h3>Hire: candidates for <div class="seg" style="vertical-align:middle">${['ceo', 'cmo', 'cto'].map(r => `<button data-act="leadRole" data-role="${r}" class="${role === r ? 'on' : ''}">${ICON[r]} ${ROLE[r]}</button>`).join('')}</div></h3>
       <p class="muted" style="font-size:11.5px">Real people appear in the years their careers make it possible. Hiring them is alternative history; their skill ratings are invented for the game <span class="tag syn">SIM</span>. Famous leaders only join once your company is valuable enough.</p>
       ${candidateList(role)}
@@ -100,6 +111,7 @@
     return `<h2>Talent: <em>your engineers</em></h2><p class="lead">Research points come from people. Output = skill × morale. Hire from the talent pool (it changes every month), pay performance bonuses to keep good people motivated, and watch morale: unhappy engineers work slower and quit.</p>
       <div class="toolbar"><span class="stat">Engineers <b>${S.staff.length}</b> <span class="muted">(${SE.freeEngineers()} free)</span></span><span class="stat">Payroll <b class="g">${fm(payroll)}</b>/mo</span><span class="stat">Avg morale <b class="${am < 45 ? 'r' : am > 70 ? 'a' : 'g'}">${Math.round(am)}</b></span><span class="stat">Research <b class="m">${SE.rpPerDay().toFixed(1)} RP/day</b></span>${U.maxBtn ? U.maxBtn() : ''}${best ? `<span class="stat">🏆 Engineer of the month <b class="a">${esc(best.name)}</b></span>` : ''}</div>
       <div class="panel"><h4 style="margin:0 0 6px" class="muted">PERFORMANCE BONUS PROGRAMME</h4><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input type="range" min="0" max="30" step="1" value="${S.bonusPct || 0}" id="bonusIn" style="max-width:260px"><b class="mono g" id="bonusOut">${S.bonusPct || 0}%</b><span class="muted" style="font-size:12px" id="bonusNote">of salary each month, split by performance. Costs about <b class="g">${fm(payroll * (S.bonusPct || 0) / 100)}</b>/mo. Ambitious people react most.</span></div></div>
+      ${hireBox()}
       <h3>Your team</h3>
       <table class="t"><tr><th>Name</th><th>Specialty</th><th>Trait</th><th class="n">Skill</th><th>Morale</th><th class="n">RP/day</th><th class="n">Perf.</th><th class="n">Salary</th><th class="n">Months</th><th>Actions</th></tr>
         ${S.staff.map(e => `<tr><td><b>${esc(e.name)}</b> <small class="muted">${e.age}</small></td><td>${SE.SPECS[e.spec]}</td><td data-tip="${esc(SE.TRAITS[e.trait])}">${e.trait}</td><td class="n">${Math.round(e.skill)}</td><td>${mb(e.morale)}</td><td class="n">${(SE.engRP(e) * SE.labLevel().rpMult).toFixed(2)}</td><td class="n ${e.perf > 1.1 ? 'a' : e.perf < 0.85 ? 'r' : ''}">${e.perf.toFixed(2)}×</td><td class="n">${fm(e.salary)}</td><td class="n">${e.months}</td>
@@ -162,7 +174,8 @@
     raise: (el) => done(SE.raise(el.dataset.id), 'Salary raised 10%.'),
     letGo: (el) => done(SE.letGo(el.dataset.id)),
     invSet: (el) => { SE.ceoInvSet(el.dataset.k, +el.dataset.v); done('', el.dataset.k === 'on' && +el.dataset.v ? 'The CEO may now invest ' + SE.ceoInv().pct + '% of cash in shares (rebalanced every month).' : ''); },
-    invNow: () => done(SE.ceoRebalance(true), 'CEO rebalanced the portfolio.')
+    invNow: () => done(SE.ceoRebalance(true), 'CEO rebalanced the portfolio.'),
+    hireSet: (el) => { SE.ceoHireSet(el.dataset.k, +el.dataset.v); done('', +el.dataset.v && el.dataset.k === 'on' ? 'The CEO may now hire engineers (up to ' + SE.ceoHire().max + ').' : ''); }
   });
   document.addEventListener('input', (e) => {
     if (e.target.id === 'bonusIn') { SE.S.bonusPct = +e.target.value; document.getElementById('bonusOut').textContent = e.target.value + '%'; }
@@ -171,5 +184,6 @@
   document.addEventListener('change', (e) => {
     if (e.target.id === 'bonusIn' || e.target.id === 'execShareIn') U.refresh(true);
     const inv = { invPct: 'pct', invPctR: 'pct', invMax: 'maxPer', invPicks: 'picks' }[e.target.id]; if (inv) { SE.ceoInvSet(inv, e.target.value); U.refresh(true); }
+    const hk = { hireMax: 'max', hireMin: 'minSkill' }[e.target.id]; if (hk) { SE.ceoHireSet(hk, e.target.value); U.refresh(true); }
   });
 })();
