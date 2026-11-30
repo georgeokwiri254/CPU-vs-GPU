@@ -35,6 +35,7 @@ html, body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none
   #tabs button i { font-size: 16px; }
   .adv { flex-wrap: wrap; } .adv .who { min-width: 0; } .adv .btn { margin-left: auto; }
   .sk { grid-template-columns: 1fr; }
+  .ev { flex-wrap: wrap; } .ev small { min-width: 0; } .ev-t { flex-basis: 100%; }
   .segs { grid-template-columns: 1fr 1fr; } .subs { grid-template-columns: 1fr; }
   #ticker { font-size: 11px; gap: 6px; padding: 0 6px; }
   #ticker .btn.sm { padding: 3px 7px; }

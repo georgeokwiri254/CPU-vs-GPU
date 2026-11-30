@@ -216,7 +216,7 @@
   for (const k in fixed) document.querySelectorAll(k).forEach(el => { if (!el.dataset.tip) el.dataset.tip = fixed[k]; });
   const tabs = { board: 'The motherboard: inspect and upgrade every part.', research: 'Research & development: invest money and RP in new technology.', bench: 'Benchmark lab: compare your chip\'s speed with every rival.',
     company: 'Production, prices, market share and monthly results.', exec: 'Leaders: you as founder, plus your CEO, CMO and CTO and their advice.', talent: 'Your engineers, their morale and bonuses, and the talent pool.',
-    finance: 'Income statement, balance sheet, cash flow and net profit.', group: 'Group: start subsidiaries in other parts of the chip industry and manage them.', market: 'Stock market: invest spare cash in other chip companies.', industry: 'Who makes chips today and how the supply chain works.', roadmap: 'Eras, development phases and photo credits.' };
+    finance: 'Income statement, balance sheet, cash flow and net profit.', group: 'Group: start subsidiaries in other parts of the chip industry and manage them.', events: 'Events: the full company log with filters and search.', market: 'Stock market: invest spare cash in other chip companies.', industry: 'Who makes chips today and how the supply chain works.', roadmap: 'Eras, development phases and photo credits.' };
   document.querySelectorAll('#tabs [data-tab]').forEach(b => b.dataset.tip = tabs[b.dataset.tab] || '');
 
   /* ---------------------------------------------------------------- phone: long-press shows the tip */

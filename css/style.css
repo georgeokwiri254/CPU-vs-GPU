@@ -306,3 +306,9 @@ table.fin tr.tot td { border-top: 1px solid #2a3646; background: rgba(255, 255, 
 .subco.open { grid-column: 1 / -1; border-color: rgba(0, 229, 255, .5); }
 .subrow { display: flex; gap: 8px; align-items: center; font-size: 11.5px; margin: 3px 0; } .subrow span { width: 100px; color: var(--muted); }
 .subman { border-top: 1px solid #1c2530; margin-top: 8px; padding-top: 8px; } .subman h4 { margin: 10px 0 5px; font: 700 10px var(--f-head); letter-spacing: .12em; color: var(--muted); text-transform: uppercase; }
+
+/* events tab */
+.ev-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.ev-chips .chip-btn b { font-family: var(--f-mono); color: var(--muted); margin-left: 3px; } .ev-chips .chip-btn.on { color: var(--cyan); border-color: var(--cyan); box-shadow: var(--glow-c); } .ev-chips .chip-btn.on b { color: var(--cyan); }
+.ev-m { font: 700 10px var(--f-head); letter-spacing: .14em; color: var(--acid); text-transform: uppercase; padding: 10px 0 4px; border-bottom: 1px solid #1c2530; }
+.ev { display: flex; gap: 8px; align-items: baseline; } .ev small { min-width: 84px; } .ev-c { width: 20px; text-align: center; } .ev-t { flex: 1; }

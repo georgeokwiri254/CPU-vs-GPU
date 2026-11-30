@@ -52,9 +52,10 @@
   };
 
   /* ------------------------------------------------------------ news */
+  SE.NEWS_MAX = 1000;   // events kept in the log (Events tab)
   SE.news = function (text, kind) {
     SE.S.news.unshift({ d: SE.S.day, t: text, k: kind || 'info' });
-    if (SE.S.news.length > 200) SE.S.news.length = 200;
+    if (SE.S.news.length > SE.NEWS_MAX) SE.S.news.length = SE.NEWS_MAX;
     if (SE.onNews) SE.onNews(text, kind);
   };
   SE.checkEvents = function () {
