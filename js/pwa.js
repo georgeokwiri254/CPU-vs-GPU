@@ -15,7 +15,7 @@
     bar.innerHTML = '<span>A new version of Silicon Empire is ready. Save first, then update.</span><button class="btn sm acid">Update</button>';
     document.body.appendChild(bar);
     navigator.serviceWorker.register('sw.js').then(function (reg) {
-      function ready(w) { bar.classList.add('on'); bar.querySelector('button').onclick = function () { w.postMessage('skipWaiting'); }; }
+      function ready(w) { bar.classList.add('on'); bar.querySelector('button').onclick = function () { try { if (window.SE && SE.autosave) SE.autosave('update'); } catch (e) { } w.postMessage('skipWaiting'); }; }
       if (reg.waiting && navigator.serviceWorker.controller) ready(reg.waiting);
       reg.addEventListener('updatefound', function () {
         var w = reg.installing; if (!w) return;

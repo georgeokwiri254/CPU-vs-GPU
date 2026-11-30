@@ -163,11 +163,13 @@ window.UI = (function () {
   /* ---------------------------------------------------------------- pages */
   function page() {
     const v = $('view-' + U.tab); if (!v || U.tab === 'board') return;
-    const keep = v.scrollTop;
+    const keep = v.scrollTop, keyOf = (e) => { const all = v.getElementsByTagName(e.tagName); let i = 0; for (const x of all) { if (x === e) break; if (x.className === e.className) i++; } return e.tagName + '|' + e.className + '|' + i; };
+    const keepX = []; v.querySelectorAll('div, table').forEach(e => { if (e.scrollLeft > 0) keepX.push([keyOf(e), e.scrollLeft]); });
     v.innerHTML = (U.PAGES[U.tab] || ({ research: pResearch, bench: pBench, company: pCompany, market: pMarket, industry: pIndustry, roadmap: pRoadmap })[U.tab])();
     if (U.afterPage) U.afterPage(v);
     if (U.annotate) U.annotate(v);
-    v.scrollTop = keep; U.lastPage = performance.now();
+    v.scrollTop = keep; if (keepX.length) v.querySelectorAll('div, table').forEach(e => { const m = keepX.find(z => z[0] === keyOf(e)); if (m) e.scrollLeft = m[1]; });
+    U.lastPage = performance.now();
   }
   function pResearch() {
     const S = SE.S, L2 = SE.LAB_LEVELS[S.labLvl];
@@ -314,18 +316,18 @@ window.UI = (function () {
   function modal(html) { $('modalBody').innerHTML = html; $('modal').classList.add('on'); }
   function closeModal() { $('modal').classList.remove('on'); }
   function slotRow(slot, mode) {
-    const m = STORE.meta(slot), label = slot === 0 ? 'Autosave (monthly)' : 'Slot ' + slot;
+    const m = STORE.meta(slot), label = slot === 0 ? 'Autosave' : slot > 90 ? 'Earlier autosave ' + (slot - 90) : 'Slot ' + slot;
     return `<div class="slot"><b class="mono c">${label}</b><span>${m ? esc(m.company) + ' · ' + esc(m.date) + ' · ' + fm(m.cash) + ' <small class="muted">' + new Date(m.saved).toLocaleString() + '</small>' : '<span class="muted">empty</span>'}</span>
       ${mode === 'save' && slot ? `<button class="btn sm acid" data-act="saveSlot" data-slot="${slot}">Save here</button>` : ''}${m ? `<button class="btn sm cyan" data-act="loadSlot" data-slot="${slot}">Load</button>` : ''}</div>`;
   }
   function menu() {
-    modal(`<h2>Menu</h2><h4 class="muted">SAVE / LOAD</h4>${[1, 2, 3].map(s => slotRow(s, 'save')).join('')}${slotRow(0, 'load')}
+    modal(`<h2>Menu</h2><h4 class="muted">SAVE / LOAD</h4>${[1, 2, 3].map(s => slotRow(s, 'save')).join('')}${slotRow(0, 'load')}${[91, 92, 93].filter(s => STORE.meta(s)).map(s => slotRow(s, 'load')).join('')}
       <h4 class="muted" style="margin-top:14px">INJECT MONEY</h4><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="injAmt" type="number" min="1" step="1000" value="100000" style="width:150px"><button class="btn gold" data-act="inject">Add to company cash</button>${[50000, 250000, 1000000].map(v => `<button class="btn sm" data-act="inject" data-v="${v}">+${fm(v)}</button>`).join('')}</div>
       <p class="muted" style="font-size:11px;margin:4px 0 0">Founder investment (sandbox). Recorded in the news log. Current cash: <b class="g">${fm(SE.S.cash)}</b></p>
       <h4 class="muted" style="margin-top:14px">GAME</h4><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="newsLog">News log</button><button class="btn" data-act="prologue">Prologue</button><button class="btn red" data-act="restartAsk">Restart company</button><button class="btn" data-act="quitTitle">Save &amp; exit to title</button></div>
       <p class="muted" style="font-size:11px;margin-top:12px">Keys: Space = pause · 1 / 2 / 3 = speed · Esc = close · mouse wheel = zoom the board, drag to pan. Saves are stored ${window.desktop ? 'as files in your Silicon Empire app-data folder' : 'in this browser'}.</p>`);
   }
-  function loadMenu() { modal(`<h2>Load game</h2>${[0, 1, 2, 3].map(s => slotRow(s, 'load')).join('')}`); }
+  function loadMenu() { modal(`<h2>Load game</h2>${[0, 1, 2, 3].map(s => slotRow(s, 'load')).join('')}${[91, 92, 93].filter(s => STORE.meta(s)).map(s => slotRow(s, 'load')).join('')}<p class="muted" style="font-size:12px">The autosave runs every 30 seconds, every game month and when the app goes to the background. Starting a new company moves the old autosave to "Earlier autosave" instead of overwriting it.</p>`); }
   function prologue() {
     const p = SE.PROLOGUE[U.proIdx];
     modal(`<h2>Prologue · before the microprocessor</h2><div class="pro"><img src="${p.img}" alt=""><div><div class="yr">${esc(p.year)}</div><h3>${esc(p.title)}</h3><p>${esc(p.text)}</p></div></div>
@@ -419,7 +421,7 @@ window.UI = (function () {
       if (n) {
         hud();
         const busy = document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName) || document.querySelector(':active');
-        if (U.tab !== 'board' && now - U.lastPage > 700 && !busy) page();
+        if (U.tab !== 'board' && now - U.lastPage > 700 && !busy && !(now - (U.userScroll || 0) < 1500)) page();
         if (now - U.lastSide > 700 && !busy) side();
         BOARD.draw();
       }
