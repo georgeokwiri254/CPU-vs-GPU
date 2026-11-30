@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self'; manifest-src 'self'; font-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050505">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Silicon Empire</title>
+<link href="vendor/fonts.css" rel="stylesheet">
+<link href="css/style.css" rel="stylesheet">
+<link href="css/mobile.css" rel="stylesheet">
+</head>
+<body>
+
+<!-- ================= TITLE ================= -->
+<section id="title" class="screen on">
+  <div class="title-bg" style="background-image:url(img/die4004.jpg)"></div>
+  <div class="title-shade"></div>
+  <div class="title-inner">
+    <div class="kicker">AN ENGINEERING &amp; SEMICONDUCTOR BUSINESS SIMULATION</div>
+    <h1 class="logo"><span>SILICON</span><b>EMPIRE</b></h1>
+    <div class="sub">From Transistor to Supercomputer</div>
+    <div class="title-actions">
+      <button class="btn big cyan" data-act="newco">New company · 1971</button>
+      <button class="btn big" data-act="loadMenu">Load game</button>
+      <button class="btn big magenta" data-act="prologue">Prologue: before the microprocessor</button>
+      <button class="btn big acid" data-act="previewModern">Preview: a 2026 motherboard</button>
+    </div>
+    <div class="title-strip">
+      <figure><img src="img/eniac.jpg" alt=""><figcaption>1945 · ENIAC</figcaption></figure>
+      <figure><img src="img/transistor.jpg" alt=""><figcaption>1947 · Transistor</figcaption></figure>
+      <figure><img src="img/ic.jpg" alt=""><figcaption>1959 · Integrated circuit</figcaption></figure>
+      <figure><img src="img/cpu4004.jpg" alt=""><figcaption>1971 · Microprocessor</figcaption></figure>
+      <figure><img src="img/gpudie.jpg" alt=""><figcaption>Today · GPU</figcaption></figure>
+    </div>
+    <div class="phase-note">Phase 1 of 10 · the 1971 laboratory. New eras unlock step by step.</div>
+  </div>
+</section>
+
+<!-- ================= NEW COMPANY ================= -->
+<section id="newco" class="screen">
+  <div class="title-bg" style="background-image:url(img/busicomboard.jpg)"></div>
+  <div class="title-shade"></div>
+  <div class="form neon-box">
+    <h2>Found your company</h2>
+    <p class="muted">January 1971. Calculator makers want cheaper electronics. Your small lab has a working 4-bit processor prototype, $100,000 and three engineers. Intel is quietly building the same thing.</p>
+    <label>Company name<input id="ncCompany" value="Silicon Empire Inc." maxlength="40"></label>
+    <label>Your name (founder)<input id="ncFounder" value="Founder" maxlength="30"></label>
+    <label>Processor family name<input id="ncChip" value="SE-4" maxlength="10"></label>
+    <div class="row2">
+      <label>Mode<select id="ncMode"><option value="hist">Historical: tech unlocks on real dates</option><option value="alt">Alternative history: research early (costly)</option></select></label>
+      <label>Difficulty<select id="ncDiff"><option value="easy">Easy ($150k)</option><option value="normal" selected>Normal ($100k)</option><option value="hard">Hard ($70k)</option></select></label>
+    </div>
+    <div class="row-actions"><button class="btn" data-act="toTitle">Back</button><button class="btn big cyan" data-act="startGame">Open the lab</button></div>
+  </div>
+</section>
+
+<!-- ================= GAME ================= -->
+<section id="game" class="screen">
+  <header id="hud">
+    <div class="brand"><span>SILICON</span><b>EMPIRE</b></div>
+    <div class="co" id="hCo"></div>
+    <div class="date"><span id="hDate"></span><small id="hEra"></small></div>
+    <div class="speed" id="speed">
+      <button data-speed="0" title="Pause (Space)">❚❚</button><button data-speed="1" title="Normal (1)">▶</button><button data-speed="2" title="Fast (2)">▶▶</button><button data-speed="3" title="Very fast (3)">▶▶▶</button>
+    </div>
+    <div class="kpi gold" data-tip="Company cash (virtual US dollars)"><small>Cash</small><b id="hCash"></b></div>
+    <div class="kpi magenta" data-tip="rp"><small>Research</small><b id="hRP"></b></div>
+    <div class="kpi cyan" data-tip="Modeled benchmark score of the CPU now in production. Intel 4004 = 100."><small>CPU score</small><b id="hScore"></b></div>
+    <div class="kpi acid" data-tip="Estimated company value: cash + shares + 6x yearly profit + research and fab assets"><small>Value</small><b id="hValue"></b></div>
+    <button class="btn sm" data-act="menu">☰ Menu</button>
+  </header>
+  <nav id="tabs">
+    <button data-tab="board" class="on">Motherboard</button>
+    <button data-tab="research">Research</button>
+    <button data-tab="bench">Benchmark lab</button>
+    <button data-tab="company">Company &amp; production</button>
+    <button data-tab="market">Stock market</button>
+    <button data-tab="industry">Industry</button>
+    <button data-tab="roadmap">Roadmap</button>
+  </nav>
+  <main id="stage">
+    <div id="view-board" class="view on">
+      <div id="boardWrap"><svg id="boardSvg" viewBox="0 0 1600 870" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <div id="photoWrap" class="hidden"><div class="photo-frame"><img src="img/busicomboard.jpg" alt="Busicom board"><div id="photoHot"></div></div>
+        <div class="cap">REAL PHOTO · Intel 4004 chipset on the Busicom 141-PF calculator board, 1971. Labels by the photographer. Photo: MaltaGC, CC BY-SA 4.0 (Wikimedia Commons). Click a chip.</div></div>
+      <div class="board-tools">
+        <div class="seg" id="boardMode"><button data-bm="render" class="on">1971 board</button><button data-bm="photo">Real photo</button><button data-bm="modern">2026 preview 🔒</button></div>
+        <div class="seg"><button data-act="zoomIn" title="Zoom in">＋</button><button data-act="zoomOut" title="Zoom out">－</button><button data-act="zoomReset" title="Reset view">⟲</button></div>
+        <button class="chip-btn on" id="sigBtn" data-act="signals">Signals ●</button>
+      </div>
+      <div class="board-legend"><i class="c"></i>address / control <i class="m"></i>memory data <i class="a"></i>I/O <i class="g"></i>power · <em>Simplified educational animation: real signals are voltage changes, not travelling dots.</em></div>
+      <div id="goal" class="goal"></div>
+    </div>
+    <div id="view-research" class="view page"></div>
+    <div id="view-bench" class="view page"></div>
+    <div id="view-company" class="view page"></div>
+    <div id="view-market" class="view page"></div>
+    <div id="view-industry" class="view page"></div>
+    <div id="view-roadmap" class="view page"></div>
+  </main>
+  <aside id="side"></aside>
+  <footer id="ticker"><b>LIVE</b><div id="tickText"></div><button class="btn sm" data-act="newsLog">News log</button></footer>
+</section>
+
+<!-- overlays -->
+<div id="modal" class="modal"><div class="modal-box neon-box"><button class="x" data-act="closeModal">✕</button><div id="modalBody"></div></div></div>
+<div id="toasts"></div>
+<div id="tip"></div>
+
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/board.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/pwa.js"></script>
+</body>
+</html>
