@@ -32,3 +32,24 @@
   const baseNew = SE.newGame;
   SE.newGame = function (o) { const r = baseNew(o); SE.S.flags = SE.S.flags || {}; SE.S.flags.bal2 = 1; return r; };
 })(window.SE);
+
+/* Balance 3 (2026-12-01): demand no longer stops falling above 10x the market price, and nobody pays more than
+ * about 4x the market price. A save priced far above that would sell nothing, so its chipset price is reset once
+ * to the best price (most gross profit) and the reason is posted in the news. */
+(function (SE) {
+  const base = SE.restore;
+  SE.restore = function (j) {
+    const s = base(j), S = SE.S; S.flags = S.flags || {};
+    if (!S.flags.bal3) {
+      S.flags.bal3 = 1;
+      const ref = SE.refPrice ? SE.refPrice() : 0;
+      if (ref && S.price > ref * 4 && SE.bestPrice) {
+        const old = S.price, b = SE.bestPrice(); S.price = Math.round(b.p);
+        SE.news('PRICE RESET: the ' + S.cpu.name + ' chipset was priced at ' + SE.fmt$(old) + ', about ' + Math.round(old / ref) + '× the market price (' + SE.fmt$(ref) + '). Real buyers will not pay that for any chip, so the price is now ' + SE.fmt$(S.price) + ' (the most gross profit). Your unit cost is only ' + SE.fmt$(SE.unitCost()) + '.', 'info');
+      }
+    }
+    return s;
+  };
+  const baseNew = SE.newGame;
+  SE.newGame = function (o) { const r = baseNew(o); SE.S.flags = SE.S.flags || {}; SE.S.flags.bal3 = 1; return r; };
+})(window.SE);

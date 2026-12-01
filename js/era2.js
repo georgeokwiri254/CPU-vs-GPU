@@ -133,8 +133,7 @@
   V({ id: 'a64', name: 'AMD Athlon 64', maker: 'AMD', date: '2003-09-23', to: 2010, bits: 64, kHz: 2200000, avgCycles: 0.55, regs: 16, arith: 7, transistors: 105900000, feature: 0.13, price: 417, appeal: 1.3, note: 'AMD64: 64-bit x86.' });
   V({ id: 'c2d', name: 'Intel Core 2 Duo', maker: 'Intel', date: '2006-07-27', to: 2014, bits: 64, kHz: 2400000, avgCycles: 0.3, regs: 16, arith: 9, transistors: 291000000, feature: 0.065, price: 316, appeal: 1.4, note: 'Two efficient cores; ended the clock race.' });
 
-  // market growth after 1980 (SIM), slowing after 2000
-  SE.MARKET.grow = [[1971, 0.75], [1975, 0.55], [1980, 0.30], [1990, 0.2], [2000, 0.08]];
+  // market growth: data.js is the single source (this file used to override it with a curve that never stopped growing)
 })(window.SE);
 
 /* ---------------------------------------------------------------- 2007-2020: GPU computing, phone SoCs, AI accelerators */

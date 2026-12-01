@@ -355,8 +355,8 @@ SE.MODERN_PARTS = [
 
 /* ---------------------------------------------------------------- market demand (EST / SYN) */
 SE.MARKET = {
-  baseUnits: 450,            // chipsets / month in Jan 1971 (SYN)
-  grow: [[1971, 0.75], [1975, 0.55], [1980, 0.30], [1990, 0.2], [2000, 0.09], [2011, 0]], // yearly growth by period (EST shape)
+  baseUnits: 4000,           // chipsets / month in Jan 1971 (EST: the calculator boom; ~8.8M a month by 2001, about the real PC market)
+  grow: [[1971, 0.45], [1975, 0.4], [1980, 0.30], [1990, 0.2], [2000, 0.09], [2011, 0]], // yearly growth by period (EST shape)
   waferCost: 40,             // 2-inch wafer processed (EST)
   waferAreaCm2: 19.6,        // 50 mm wafer
   packTest: 9,               // package + test per chip (EST)

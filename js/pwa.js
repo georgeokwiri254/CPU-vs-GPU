@@ -22,6 +22,24 @@
         w.addEventListener('statechange', function () { if (w.state === 'installed' && navigator.serviceWorker.controller) ready(w); });
       });
       setInterval(function () { reg.update().catch(function () {}); }, 30 * 60 * 1000);
+      // "🔄 Check for updates" on the title screen: ask the server now, and apply a new version at once
+      var apply = function (w) { try { if (window.SE && SE.autosave) SE.autosave('update'); } catch (e) { } w.postMessage('skipWaiting'); };
+      var addBtn = function () {
+        var box = document.querySelector('.title-actions'); if (!box || $('updChk')) return;
+        var b = document.createElement('button'); b.id = 'updChk'; b.className = 'btn big'; b.textContent = '🔄 Check for updates'; box.appendChild(b);
+        b.onclick = function () {
+          if (reg.waiting) return apply(reg.waiting);
+          b.textContent = '🔄 Checking…'; b.disabled = true;
+          reg.update().then(function () {
+            var w = reg.installing || reg.waiting;
+            if (!w) { b.textContent = '✅ You have the latest version'; b.disabled = false; setTimeout(function () { b.textContent = '🔄 Check for updates'; }, 4000); return; }
+            b.textContent = '⬇️ Downloading the update…';
+            var go = function () { if (w.state === 'installed') apply(w); };
+            if (w.state === 'installed') go(); else w.addEventListener('statechange', go);
+          }).catch(function () { b.textContent = '⚠️ Offline: try again later'; b.disabled = false; });
+        };
+      };
+      addBtn(); setTimeout(addBtn, 1500);
     }).catch(function () {});
     var reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', function () { if (!reloaded) { reloaded = true; location.reload(); } });

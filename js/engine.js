@@ -243,14 +243,19 @@
   SE.waferCost = () => SE.MARKET.waferCost * (SE.S.fab.waferCostMult || 1) * SE.syn('wafer');
   SE.packCost = () => SE.MARKET.packTest * SE.syn('pack');
   SE.memCost = () => 3 * SE.syn('mem');
-  SE.unitCost = () => SE.waferCost() / SE.goodDies(SE.S.cpu) + SE.packCost() + SE.memChips() * SE.memCost() + SE.S.fab.boardCost;
+  SE.boardCost = () => Math.max(0, SE.S.fab.boardCost || 0);   // research can save board cost, but never below zero
+  SE.unitCost = () => SE.waferCost() / SE.goodDies(SE.S.cpu) + SE.packCost() + SE.memChips() * SE.memCost() + SE.boardCost();
   SE.capacity = () => SE.S.wafers * SE.goodDies(SE.S.cpu);
   SE.featureFactor = () => 0.7 + 0.3 * Math.min(1, SE.S.board.rom * 256 / 1024) + 0.04 * SE.S.board.io + 0.05 * Math.min(1, SE.S.board.ram / 2);
   SE.bitsFit = (bits) => bits >= 8 ? 1 : clamp(1 - (SE.yearFrac() - 1975) * 0.15, 0.25, 1);
-  SE.rivalPrice = (r) => { const y0 = r.date ? +r.date.slice(0, 4) + (+r.date.slice(5, 7) - 1) / 12 : r.from; return Math.max(1, Math.round(r.price * Math.max(0.35, Math.pow(0.8, Math.max(0, SE.yearFrac() - y0))) * 100) / 100); };
+  SE.rivalPrice = (r) => { const y0 = r.date ? +r.date.slice(0, 4) + (+r.date.slice(5, 7) - 1) / 12 : r.from; return Math.max(1, Math.round(r.price * Math.max(0.08, Math.pow(0.8, Math.max(0, SE.yearFrac() - y0))) * 100) / 100); };
   SE.refPrice = () => { const rs = SE.rivalsNow(); return rs.length ? rs.reduce((a, r) => a + SE.rivalPrice(r), 0) / rs.length : 60; };
   SE.appealOf = function (score, price, extra) {
-    const pf = clamp(Math.pow(SE.refPrice() / Math.max(1, price), 2), 0.01, 3);   // price elasticity: customers walk away from expensive chips
+    // price elasticity: customers walk away from expensive chips. (Fixed: the old floor of 0.01 meant demand stopped
+    // falling above 10x the market price, so the "best" price ran to the $2,500 ceiling.) Above 4x the market price
+    // almost nobody pays any more, however good the chip: buyers switch to a cheaper part or wait.
+    const x = Math.max(1, price) / SE.refPrice();
+    const pf = Math.min(3, Math.pow(1 / x, 2)) * (x > 4 ? Math.exp(-(x - 4)) : 1);
     return Math.pow(Math.max(1, score) / 100, 1.6) * pf * (extra || 1);
   };
   SE.marketShares = function () {
@@ -270,7 +275,7 @@
     const units = Math.floor(Math.min(demand * me.share, SE.capacity()));
     const rev = units * S.price;
     const waferUsed = Math.ceil(units / SE.goodDies(S.cpu));
-    const cogs = waferUsed * SE.waferCost() + units * (SE.packCost() + SE.memChips() * SE.memCost() + S.fab.boardCost);
+    const cogs = waferUsed * SE.waferCost() + units * (SE.packCost() + SE.memChips() * SE.memCost() + SE.boardCost());
     const m = S.month;
     // people costs (engineer salaries + bonuses, executive pay, marketing) come from people.js; fallback = flat salary
     const pc = SE.peopleMonth ? SE.peopleMonth(rev - cogs) : { sal: S.engineers * M.salary, bonus: 0, exec: 0, mkt: 0 };
