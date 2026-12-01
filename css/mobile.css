@@ -32,9 +32,10 @@ html, body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none
   .kpi small { font-size: 8.5px; }
   .kpi.acid { display: flex; }
   #hud .btn.sm { margin-left: auto; padding: 7px 10px; }
-  #tabs { padding: 0 4px; scrollbar-width: none; flex-wrap: nowrap; min-height: 0; }
+  #tabs { padding: 0 4px; scrollbar-width: none; flex-wrap: nowrap; min-height: 0; justify-content: flex-start; }
   #tabs::-webkit-scrollbar { display: none; }
   #tabs button { padding: 4px 8px 3px; min-width: 50px; }
+  #tabs button small { font-size: 9px; letter-spacing: .03em; }
   #tabs button i { font-size: 16px; }
   .adv { flex-wrap: wrap; } .adv .who { min-width: 0; } .adv .btn { margin-left: auto; }
   .sk { grid-template-columns: 1fr; }
