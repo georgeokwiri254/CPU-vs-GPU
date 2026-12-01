@@ -114,5 +114,5 @@
     if (t.id === 'saPct') { SE.subAllocSet('pct', t.value); if (!SE.subAlloc().on) SE.subAllocSet('on', true); done('', 'Allocation ON: ' + SE.subAlloc().pct + '% of group cash.'); }
     if (t.classList && t.classList.contains('saW')) { SE.subAllocSet('w', { id: t.dataset.id, v: t.value }); done(''); }
   });
-  if (U.HELP && U.HELP.group) U.HELP.group.push('💰 Subsidiary allocation: choose a % of the group\'s cash to keep in subsidiaries, split automatically by the CEO or by your own %. Every month under-funded ones are topped up and surplus comes back as dividends.');
+  if (U.HELP && U.HELP.group) U.HELP.group.push('💰 Subsidiary allocation: choose a % of the group\'s cash to keep in subsidiaries, split automatically by the CEO or by your own %. Every month under-funded ones are topped up; money is never taken back (their CEOs reinvest it). Only you can call a dividend.');
 })();

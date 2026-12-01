@@ -7,7 +7,10 @@ html, body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none
 @media (max-width: 900px), (max-height: 520px) {
   /* ---------- title + new company */
   .title-inner { justify-content: flex-start; padding: calc(24px + env(safe-area-inset-top)) 14px 20px; overflow-y: auto; }
-  .logo { font-size: clamp(34px, 11vw, 64px); }
+  .logo { font-size: clamp(30px, 12vw, 64px); letter-spacing: .03em; max-width: 100%; }
+  .logo span, .logo b { display: block; }                       /* two lines: SILICON / EMPIRE fit a phone */
+  .logo b { margin-left: 0; -webkit-text-stroke-width: 1.5px; }
+  .title-inner, #title { overflow-x: hidden; }
   .sub { font-size: 11px; letter-spacing: .2em; margin-bottom: 14px; }
   .kicker { font-size: 9px; letter-spacing: .2em; }
   .title-actions { grid-template-columns: 1fr; width: 100%; max-width: 420px; }
@@ -29,7 +32,7 @@ html, body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none
   .kpi small { font-size: 8.5px; }
   .kpi.acid { display: flex; }
   #hud .btn.sm { margin-left: auto; padding: 7px 10px; }
-  #tabs { padding: 0 4px; scrollbar-width: none; }
+  #tabs { padding: 0 4px; scrollbar-width: none; flex-wrap: nowrap; min-height: 0; }
   #tabs::-webkit-scrollbar { display: none; }
   #tabs button { padding: 4px 8px 3px; min-width: 50px; }
   #tabs button i { font-size: 16px; }
@@ -104,7 +107,7 @@ html, body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none
 }
 
 /* update banner (new version of the game downloaded) */
-#updBar.on { display: flex; position: fixed; left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top)); z-index: 70; gap: 10px; align-items: center;
+#updBar.on { display: flex; position: fixed; left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top)); z-index: 320; gap: 10px; align-items: center;
   background: rgba(6, 9, 12, .97); border: 1px solid var(--acid); border-radius: 10px; padding: 8px 12px; box-shadow: var(--glow-a); font-size: 12px; }
 #updBar span { flex: 1; }
 
