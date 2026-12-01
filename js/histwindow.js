@@ -16,24 +16,27 @@
   SE.PRE_WINDOW = 0.5;      // years before the real date a project may start
   SE.FOLLOW_LAG = 0.25;     // years after the real date before your version can be ready
   const hist = () => SE.S && SE.S.mode !== 'alt';
-  SE.preOpen = (r) => hist() && SE.yearFrac() >= r.year - SE.PRE_WINDOW && SE.yearFrac() < r.year;   // inside the early window
-  SE.readyFrom = (r) => r.year + SE.FOLLOW_LAG;                                                      // earliest finish (fractional year)
+  // 🚀 catch-up programme (catchup.js): for 12 months the window is 18 months and nothing is held back
+  SE.catchUpOn = () => !!(SE.S && SE.S.catchUp && SE.S.catchUp.until > SE.S.day);
+  SE.preWin = () => SE.catchUpOn() ? 1.5 : SE.PRE_WINDOW;
+  SE.preOpen = (r) => hist() && SE.yearFrac() >= r.year - SE.preWin() && SE.yearFrac() < r.year;   // inside the early window
+  SE.readyFrom = (r) => SE.catchUpOn() ? r.year - 5 : r.year + SE.FOLLOW_LAG;                                                      // earliest finish (fractional year)
   SE.readyFromDay = (r) => { const y = Math.floor(SE.readyFrom(r)), m = Math.round((SE.readyFrom(r) - y) * 12); return SE.dayOf(y + '-' + String(m + 1).padStart(2, '0') + '-01'); };
-  SE.openFromDay = (r) => { const t = r.year - SE.PRE_WINDOW, y = Math.floor(t), m = Math.round((t - y) * 12); return SE.dayOf(y + '-' + String(m + 1).padStart(2, '0') + '-01'); };
+  SE.openFromDay = (r) => { const t = r.year - SE.preWin(), y = Math.floor(t), m = Math.round((t - y) * 12); return SE.dayOf(y + '-' + String(m + 1).padStart(2, '0') + '-01'); };
 
   // open projects 6 months early
   const baseRefresh = SE.refreshResearch;
   SE.refreshResearch = function () {
     baseRefresh();
     if (!hist()) return;
-    SE.RESEARCH.forEach(r => { const st = SE.S.research[r.id]; if (st && st.state === 'locked' && SE.reqMet(r) && SE.yearFrac() >= r.year - SE.PRE_WINDOW) { st.state = 'open'; st.pre = 1; } });
+    SE.RESEARCH.forEach(r => { const st = SE.S.research[r.id]; if (st && st.state === 'locked' && SE.reqMet(r) && SE.yearFrac() >= r.year - SE.preWin()) { st.state = 'open'; st.pre = 1; } });
   };
   // small premium and risk for starting before the real date
   const baseQuote = SE.quote;
   SE.quote = function (id, fund) {
     const q = baseQuote(id, fund), r = q.r;
     if (hist() && !SE.yearOk(r)) {
-      const mo = Math.max(0, Math.min(6, (r.year - SE.yearFrac()) * 12));
+      const mo = Math.max(0, Math.min(SE.preWin() * 12, (r.year - SE.yearFrac()) * 12));
       q.cost = Math.round(q.cost * (1 + 0.025 * mo)); q.rp = Math.round(q.rp * (1 + 0.025 * mo)); q.p = Math.max(0.15, q.p - 0.01 * mo);
       q.pre = true; q.monthsEarly = mo;
     }

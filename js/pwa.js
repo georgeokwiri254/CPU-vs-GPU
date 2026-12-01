@@ -14,8 +14,16 @@
     var bar = document.createElement('div'); bar.id = 'updBar';
     bar.innerHTML = '<span>A new version of Silicon Empire is ready. Save first, then update.</span><button class="btn sm acid">Update</button>';
     document.body.appendChild(bar);
-    navigator.serviceWorker.register('sw.js').then(function (reg) {
-      function ready(w) { bar.classList.add('on'); bar.querySelector('button').onclick = function () { try { if (window.SE && SE.autosave) SE.autosave('update'); } catch (e) { } w.postMessage('skipWaiting'); }; }
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      // on the title screen nothing is being played, so a ready update is applied at once (no button needed)
+      var onTitle = function () { var t = document.querySelector('.title-actions'); t = t && t.closest('.screen'); return !!(t && t.classList.contains('on')); };
+      function ready(w) {
+        if (onTitle()) { w.postMessage('skipWaiting'); return; }
+        bar.classList.add('on'); bar.querySelector('button').onclick = function () { try { if (window.SE && SE.autosave) SE.autosave('update'); } catch (e) { } w.postMessage('skipWaiting'); };
+      }
+      // look for a new version every time the app is opened or brought back to the front
+      reg.update().catch(function () {});
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update().catch(function () {}); });
       if (reg.waiting && navigator.serviceWorker.controller) ready(reg.waiting);
       reg.addEventListener('updatefound', function () {
         var w = reg.installing; if (!w) return;
@@ -40,6 +48,18 @@
         };
       };
       addBtn(); setTimeout(addBtn, 1500);
+      // version label under the title buttons, so you can see which build the phone runs
+      var showVer = function () {
+        var sw = navigator.serviceWorker.controller; if (!sw || !window.MessageChannel) return;
+        var ch = new MessageChannel();
+        ch.port1.onmessage = function (e) {
+          var box = document.querySelector('.title-actions'); if (!box || !e.data) return;
+          var v = $('appVer'); if (!v) { v = document.createElement('div'); v.id = 'appVer'; v.style.cssText = 'text-align:center;opacity:.55;font-size:12px;margin-top:6px'; box.appendChild(v); }
+          v.textContent = 'Version ' + e.data;
+        };
+        sw.postMessage('version', [ch.port2]);
+      };
+      showVer(); setTimeout(showVer, 1500);
     }).catch(function () {});
     var reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', function () { if (!reloaded) { reloaded = true; location.reload(); } });
