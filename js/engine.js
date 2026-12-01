@@ -64,7 +64,8 @@
       SE.news('RIVAL LAUNCH: ' + r.name + ' (' + r.maker + ') - ' + r.bits + '-bit, ' + fmtHz(r.kHz) + '. Modeled score ' + Math.round(SE.scoreOf(r)) + '.', 'rival');
       const co = SE.COMPANIES.find(c => c.name === r.maker || c.name.startsWith(r.maker)); if (co && SE.S.stocks[co.id] && SE.S.stocks[co.id].px) SE.S.stocks[co.id].px *= 1.08; } } });
   };
-  const fmtHz = (k) => k >= 1000 ? (k / 1000).toFixed(k % 1000 ? 2 : 0).replace(/\.?0+$/, '') + ' MHz' : Math.round(k) + ' kHz';
+  const trimZ = (s) => s.indexOf('.') >= 0 ? s.replace(/\.?0+$/, '') : s;   // only trim zeros after a decimal point (300 MHz stays 300)
+  const fmtHz = (k) => k >= 1e6 ? trimZ((k / 1e6).toFixed(2)) + ' GHz' : k >= 1000 ? trimZ((k / 1000).toFixed(k % 1000 ? 2 : 0)) + ' MHz' : Math.round(k) + ' kHz';
   SE.fmtHz = fmtHz;
 
   /* ------------------------------------------------------------ upgrade history per board part (who did it: you or a leader) */
