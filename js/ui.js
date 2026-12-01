@@ -321,7 +321,7 @@ window.UI = (function () {
   function modal(html) { $('modalBody').innerHTML = html; $('modal').classList.add('on'); }
   function closeModal() { $('modal').classList.remove('on'); }
   function slotRow(slot, mode) {
-    const m = STORE.meta(slot), label = slot === 0 ? 'Autosave' : slot > 90 ? 'Earlier autosave ' + (slot - 90) : 'Slot ' + slot;
+    const m = STORE.meta(slot), label = slot === 0 ? 'Autosave' : slot === 90 ? 'Imported save' : slot > 90 ? 'Earlier autosave ' + (slot - 90) : 'Slot ' + slot;
     return `<div class="slot"><b class="mono c">${label}</b><span>${m ? esc(m.company) + ' · ' + esc(m.date) + ' · ' + fm(m.cash) + ' <small class="muted">' + new Date(m.saved).toLocaleString() + '</small>' : '<span class="muted">empty</span>'}</span>
       ${mode === 'save' && slot ? `<button class="btn sm acid" data-act="saveSlot" data-slot="${slot}">Save here</button>` : ''}${m ? `<button class="btn sm cyan" data-act="loadSlot" data-slot="${slot}">Load</button>` : ''}</div>`;
   }
