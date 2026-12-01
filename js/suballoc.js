@@ -84,16 +84,17 @@
     const S = SE.S, A = SE.subAlloc(), subs = SE.subs(); if (!subs.length) return '';
     const p = SE.subAllocPlan(), ceo = S.execs && S.execs.ceo, lg = A.log.slice(0, 3);
     const rows = p.rows.map(r => {
-      const act = !A.on ? '<span class="muted">off</span>' : r.move > 0 ? `<span class="c">↓ top up ${fm(r.move)}</span>` : r.move < 0 ? `<span class="a">↑ return ${fm(-r.move)}</span>` : '<span class="g">✓ on target</span>';
+      const act = !A.on ? `<span class="muted">⏸ off${r.move > 0 ? ' · would get ' + fm(r.move) : r.move < 0 ? ' · would return ' + fm(-r.move) : ''}</span>` : r.move > 0 ? `<span class="c">↓ top up ${fm(r.move)}</span>` : r.move < 0 ? `<span class="a">↑ return ${fm(-r.move)}</span>` : '<span class="g">✓ on target</span>';
       const wcell = A.mode === 'manual' ? `<input type="number" class="qty saW" data-id="${r.s.id}" min="0" max="100" step="5" value="${A.w[r.s.id] != null ? A.w[r.s.id] : Math.round(100 / subs.length)}" style="width:70px"> <small class="muted">→ ${Math.round(r.w * 100)}%</small>` : `<b>${Math.round(r.w * 100)}%</b>`;
       return `<tr><td>${SE.seg(r.s.seg).icon} ${esc(r.s.name)}</td><td class="n">${wcell}</td><td class="n">${fm(r.t)}</td><td class="n ${r.s.cash < 0 ? 'r' : ''}">${fm(r.s.cash)}</td><td>${act}</td></tr>`;
     }).join('');
     return `<div class="panel salloc"><h4 class="muted" style="margin:0 0 8px">💰 SUBSIDIARY ALLOCATION · SHARE OF GROUP CASH</h4>
       <div class="row-btns"><div class="seg"><button data-act="saSet" data-k="on" data-v="0" class="${A.on ? '' : 'on'}">Off (you fund them)</button><button data-act="saSet" data-k="on" data-v="1" class="${A.on ? 'on' : ''}">On: rebalance every month</button></div></div>
+      ${A.on ? `<div class="g" style="font-size:12.5px;margin:6px 0">✅ ON: every month ${esc(S.company)} moves real cash so each subsidiary reaches its target.</div>` : `<div style="border:1px solid var(--gold);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:12.5px;color:var(--gold)">⏸ The allocation is <b>OFF</b>: no money moves. “Target cash” is only what each company <i>would</i> hold if you switch it on. Each subsidiary's real money is in <b>Cash now</b> (the same figure as its balance sheet). Pick a % or press <b>On</b> to start funding them.</div>`}
       <div class="fld"><small>Keep this share of the group's cash (${fm(p.total)}) in subsidiaries</small><div class="row-btns"><div class="seg">${[5, 10, 20, 30, 50].map(x => `<button data-act="saSet" data-k="pct" data-v="${x}" class="${A.pct === x ? 'on' : ''}">${x}%</button>`).join('')}</div><input type="number" id="saPct" class="qty" min="0" max="80" step="1" value="${A.pct}" style="width:70px"><span>% = <b class="a">${fm(p.target)}</b></span></div></div>
       <div class="fld"><small>Split between subsidiaries</small><div class="row-btns"><div class="seg"><button data-act="saSet" data-k="mode" data-v="auto" class="${A.mode === 'auto' ? 'on' : ''}">Auto: ${ceo ? 'CEO ' + esc(ceo.name) + ' decides' : 'even (hire a CEO to split it wisely)'}</button><button data-act="saSet" data-k="mode" data-v="manual" class="${A.mode === 'manual' ? 'on' : ''}">Manual: my %</button></div>${A.mode === 'manual' ? '<button class="btn sm" data-act="saSet" data-k="even">Split evenly</button>' : ''}
         <label class="muted" style="font-size:12px"><input type="checkbox" data-act="saSet" data-k="sweep" ${A.sweep ? 'checked' : ''}> Return surplus as dividends</label></div></div>
-      <table class="t"><tr><th>Subsidiary</th><th class="n">Share of allocation</th><th class="n">Target cash</th><th class="n">Cash now</th><th>Next month</th></tr>${rows}
+      <table class="t"><tr><th>Subsidiary</th><th class="n">Share of allocation</th><th class="n">Target cash${A.on ? '' : ' (if on)'}</th><th class="n">Cash now (real)</th><th>Next month</th></tr>${rows}
         <tr class="tot"><td><b>Total</b></td><td class="n">100%</td><td class="n"><b>${fm(p.target)}</b></td><td class="n">${fm(p.inSubs)}</td><td><button class="btn sm cyan" data-act="saNow">Rebalance now</button></td></tr></table>
       <div class="muted" style="font-size:11.5px;margin-top:6px">${esc(S.company)} always keeps 3 months of fixed costs (${fm(p.reserve)}). ${A.mode === 'auto' ? 'Auto gives more to profitable, sold-out companies (money buys growth) and little to ones losing money for 6 months; a CEO with low strategy skill splits more evenly. ' : ''}Subsidiary CEOs with "expands on own" power spend the money on capacity. Surplus is only returned beyond 125% of target, and never money saved for the next expansion.</div>
       ${lg.length ? `<div style="font-size:12px;margin-top:6px">${lg.map(x => `<div><span class="muted">${SE.fmtDate(x.d)}</span> · ${esc(x.t)}</div>`).join('')}</div>` : ''}</div>`;
@@ -102,12 +103,14 @@
   U.PAGES.group = function () { const h = base(), pn = panel(); return pn ? h.replace('<div class="panel newsub">', pn + '<div class="panel newsub">') : h; };
   const done = (why, ok) => { if (why) H.toast(why, 'bad'); else if (ok) H.toast(ok, 'good'); U.refresh(true); };
   Object.assign(U.ACT, {
-    saSet: (el) => { const k = el.dataset.k; SE.subAllocSet(k, k === 'sweep' ? el.checked : k === 'on' ? el.dataset.v === '1' : el.dataset.v); done(''); },
+    saSet: (el) => { const k = el.dataset.k; SE.subAllocSet(k, k === 'sweep' ? el.checked : k === 'on' ? el.dataset.v === '1' : el.dataset.v);
+      if (k === 'pct' && !SE.subAlloc().on) { SE.subAllocSet('on', true); return done('', 'Allocation switched ON: ' + el.dataset.v + '% of group cash. Money moves at the end of each month (or press Rebalance now).'); }
+      done(''); },
     saNow: () => done(SE.subRebalance(true), 'Rebalanced: ' + (SE.subAlloc().log[0] || {}).t)
   });
   document.addEventListener('change', (e) => {
     const t = e.target; if (!t) return;
-    if (t.id === 'saPct') { SE.subAllocSet('pct', t.value); done(''); }
+    if (t.id === 'saPct') { SE.subAllocSet('pct', t.value); if (!SE.subAlloc().on) SE.subAllocSet('on', true); done('', 'Allocation ON: ' + SE.subAlloc().pct + '% of group cash.'); }
     if (t.classList && t.classList.contains('saW')) { SE.subAllocSet('w', { id: t.dataset.id, v: t.value }); done(''); }
   });
   if (U.HELP && U.HELP.group) U.HELP.group.push('💰 Subsidiary allocation: choose a % of the group\'s cash to keep in subsidiaries, split automatically by the CEO or by your own %. Every month under-funded ones are topped up and surplus comes back as dividends.');
