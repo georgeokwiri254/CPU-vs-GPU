@@ -393,8 +393,13 @@
   SE.flagship = () => SE.S.flagship ? SE.prods().find(p => p.id === SE.S.flagship) || null : null;
   SE.flagScore = () => { const p = SE.flagship(); return p ? p.d.score : SE.myScore(); };
   // make a product line your flagship: the old chipset stops production and its wafer starts move to the new chip
+  // only a general-purpose processor line can take over the chipset's market (a microcontroller, GPU, phone
+  // chip or AI accelerator sells to different customers)
+  SE.FLAG_TYPES = ['pc', 'work', 'laptop', 'dc'];
+  SE.canBeFlagship = (p) => !!p && SE.FLAG_TYPES.includes(p.type);
   SE.switchFlagship = function (pid) {
     const S = SE.S;
+    if (pid) { const c = SE.prods().find(x => x.id === pid); if (c && !SE.canBeFlagship(c)) return 'A ' + SE.ptype(c.type).name.toLowerCase() + ' sells to different customers: it cannot replace your processor chipset. Only a PC, workstation, laptop or data-center processor line can.'; }
     if (!pid) { const was = SE.flagship(); S.flagship = null; S.production = true; bump(); SE.news('The ' + S.cpu.name + ' chipset is back in production' + (was ? ' (' + was.name + ' is no longer the flagship)' : '') + '. Add wafer capacity for it on the Company page.', 'good'); return ''; }
     const p = SE.prods().find(x => x.id === pid); if (!p) return 'Not found.';
     const mv = Math.max(0, (S.wafers || 0) - 20); S.flagship = pid; S.production = false; if (mv) { p.wafers += mv; S.wafers -= mv; }
@@ -405,8 +410,23 @@
   // the old chipset is obsolete when it barely sells and a product line is better
   SE.mainObsolete = function () {
     const S = SE.S; if (!S.production || S.flagship) return null;
-    const h = S.hist.slice(-3); if (h.length < 3 || h.some(x => (x.share || 0) > 0.03)) return null;
-    return SE.prods().slice().sort((a, b) => b.d.score - a.d.score).find(p => p.d.score > SE.myScore()) || null;
+    const h = S.hist.slice(-6); if (h.length < 6 || h.some(x => (x.share || 0) > 0.03)) return null;   // 6 bad months, not 3
+    if (S.pending && S.pending.length) return null;          // a better revision is ready for tape-out: catch up first
+    return SE.prods().filter(SE.canBeFlagship).sort((a, b) => b.d.score - a.d.score).find(p => p.d.score > SE.myScore()) || null;
+  };
+  // repair saves where a non-processor line (e.g. a microcontroller) was made the flagship: bring the chipset back
+  const baseRestoreF = SE.restore;
+  SE.restore = function (j) {
+    const s = baseRestoreF(j), S = SE.S, p = S.flagship ? SE.prods().find(x => x.id === S.flagship) : null;
+    if (S.flagship && (!p || !SE.canBeFlagship(p))) {
+      const n = (S.news || []).find(x => /^NEW FLAGSHIP: /.test(x.t) && p && x.t.indexOf(p.name) > 0), m = n && n.t.match(/([\d,]+) wafer starts a month move/);
+      const moved = m ? +m[1].replace(/,/g, '') : Math.floor(Math.max(0, (p ? p.wafers : 0) - 20) / 2);   // record gone: return half of the spare wafers
+      const back = p ? Math.min(Math.max(0, p.wafers - 10), moved) : 0;
+      if (back) { p.wafers -= back; S.wafers = (S.wafers || 0) + back; }
+      S.flagship = null; S.production = true; bump();
+      SE.news('DECISION REVERSED: the ' + S.cpu.name + ' chipset is back in production' + (back ? ' with ' + back.toLocaleString() + ' wafer starts a month' : '') + '. ' + (p ? 'The ' + p.name + ' is a ' + SE.ptype(p.type).name.toLowerCase() + ': it sells to different customers and cannot replace your processor. ' : '') + 'To win the chipset market back: tape out a better revision (R&D → Company).', 'info');
+    }
+    return s;
   };
   const flagAdvice = () => { const p = SE.mainObsolete(); return p ? [{ role: 'ceo', pri: 82, title: 'Retire the ' + SE.S.cpu.name + ' chipset: make ' + p.name + ' the flagship', reason: 'The old chipset has had under 3% market share for 3 months. ' + p.name + ' scores ' + Math.round(p.d.score).toLocaleString() + ' vs ' + Math.round(SE.myScore()).toLocaleString() + '. Its ' + Math.max(0, SE.S.wafers - 20) + ' spare wafer starts would make the new chip instead.', cost: 0, act: { t: 'flag', id: p.id }, afford: true, within: true }] : []; };
   const baseAdvice = SE.advice;
