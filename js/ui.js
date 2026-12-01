@@ -321,18 +321,18 @@ window.UI = (function () {
   function modal(html) { $('modalBody').innerHTML = html; $('modal').classList.add('on'); }
   function closeModal() { $('modal').classList.remove('on'); }
   function slotRow(slot, mode) {
-    const m = STORE.meta(slot), label = slot === 0 ? 'Autosave' : slot === 90 ? 'Imported save' : slot > 90 ? 'Earlier autosave ' + (slot - 90) : 'Slot ' + slot;
+    const m = STORE.meta(slot), label = slot === 0 ? 'Autosave' : (U.SLOT_NAMES || {})[slot] ? U.SLOT_NAMES[slot] : slot > 90 ? 'Earlier autosave ' + (slot - 90) : 'Slot ' + slot;
     return `<div class="slot"><b class="mono c">${label}</b><span>${m ? esc(m.company) + ' · ' + esc(m.date) + ' · ' + fm(m.cash) + ' <small class="muted">' + new Date(m.saved).toLocaleString() + '</small>' : '<span class="muted">empty</span>'}</span>
       ${mode === 'save' && slot ? `<button class="btn sm acid" data-act="saveSlot" data-slot="${slot}">Save here</button>` : ''}${m ? `<button class="btn sm cyan" data-act="loadSlot" data-slot="${slot}">Load</button>` : ''}</div>`;
   }
   function menu() {
-    modal(`<h2>Menu</h2><h4 class="muted">SAVE / LOAD</h4>${[1, 2, 3].map(s => slotRow(s, 'save')).join('')}${slotRow(0, 'load')}${[91, 92, 93].filter(s => STORE.meta(s)).map(s => slotRow(s, 'load')).join('')}
+    modal(`<h2>Menu</h2><h4 class="muted">SAVE / LOAD</h4>${[1, 2, 3].map(s => slotRow(s, 'save')).join('')}${slotRow(0, 'load')}${[89, 90, 91, 92, 93].filter(s => STORE.meta(s)).map(s => slotRow(s, 'load')).join('')}
       <h4 class="muted" style="margin-top:14px">INJECT MONEY</h4><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="injAmt" type="number" min="1" step="1000" value="100000" style="width:150px"><button class="btn gold" data-act="inject">Add to company cash</button>${[50000, 250000, 1000000].map(v => `<button class="btn sm" data-act="inject" data-v="${v}">+${fm(v)}</button>`).join('')}</div>
       <p class="muted" style="font-size:11px;margin:4px 0 0">Founder investment (sandbox). Recorded in the news log. Current cash: <b class="g">${fm(SE.S.cash)}</b></p>
       <h4 class="muted" style="margin-top:14px">GAME</h4><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="newsLog">News log</button><button class="btn" data-act="prologue">Prologue</button><button class="btn red" data-act="restartAsk">Restart company</button><button class="btn" data-act="quitTitle">Save &amp; exit to title</button></div>
       <p class="muted" style="font-size:11px;margin-top:12px">Keys: Space = pause · 1 / 2 / 3 = speed · Esc = close · mouse wheel = zoom the board, drag to pan. Saves are stored ${window.desktop ? 'as files in your Silicon Empire app-data folder' : 'in this browser'}.</p>`);
   }
-  function loadMenu() { modal(`<h2>Load game</h2>${[0, 1, 2, 3].map(s => slotRow(s, 'load')).join('')}${[91, 92, 93].filter(s => STORE.meta(s)).map(s => slotRow(s, 'load')).join('')}<p class="muted" style="font-size:12px">The autosave runs every 30 seconds, every game month and when the app goes to the background. Starting a new company moves the old autosave to "Earlier autosave" instead of overwriting it.</p>`); }
+  function loadMenu() { modal(`<h2>Load game</h2>${[0, 1, 2, 3].map(s => slotRow(s, 'load')).join('')}${[89, 90, 91, 92, 93].filter(s => STORE.meta(s)).map(s => slotRow(s, 'load')).join('')}<p class="muted" style="font-size:12px">The autosave runs every 30 seconds, every game month and when the app goes to the background. Starting a new company moves the old autosave to "Earlier autosave" instead of overwriting it.</p>`); }
   function prologue() {
     const p = SE.PROLOGUE[U.proIdx];
     modal(`<h2>Prologue · before the microprocessor</h2><div class="pro"><img src="${p.img}" alt=""><div><div class="yr">${esc(p.year)}</div><h3>${esc(p.title)}</h3><p>${esc(p.text)}</p></div></div>
