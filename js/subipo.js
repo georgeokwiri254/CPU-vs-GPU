@@ -1,9 +1,10 @@
 /* ============================================================================
  * SILICON EMPIRE - take a subsidiary public (IPO)
- *  Needs 12 months of trading history and sales. You choose:
- *    - how much of it to sell (you always keep at least 51%: control and synergies stay)
- *    - NEW SHARES: the money goes into the subsidiary (to grow it), or
- *      SELL OUR SHARES: the money goes to the parent company.
+ *  Needs 12 months of trading history and sales. You choose how much of it to sell
+ *  (you always keep at least 51%: control and synergies stay).
+ *  The subsidiary is its own company: it issues NEW shares and the money always goes into
+ *  ITS OWN cash, never to the parent. (The parent's stake is diluted; it can get money
+ *  back only through dividends, which are shared with the outside shareholders.)
  *  Valuation (SIM, real-world rules of thumb): cash + the bigger of
  *  sales × (1 + 3 × growth) and yearly profit × (12 + 40 × growth). IPOs are priced
  *  about 10% below that (so the first day usually "pops"), and banks keep a 7% fee.
@@ -48,7 +49,8 @@
     const gross = n * px, fee = gross * SE.IPO_FEE;
     return { f, px, n, shares, own: mode === 'new' ? own : own, stakeAfter: (mode === 'new' ? own : own) / shares, gross, fee, net: gross - fee, cap: shares * px, to: mode === 'new' ? sub.name : SE.S.company, maxPct };
   };
-  SE.subIpo = function (id, pct, mode) {
+  SE.subIpo = function (id, pct) {
+    const mode = 'new';   // always new shares: the money belongs to the subsidiary
     const S = SE.S, sub = subOf(id), why = SE.ipoCheck(sub); if (why) return why;
     const q = SE.ipoQuote(sub, pct, mode); if (q.n <= 0) return 'Choose how much to sell.';
     const first = !sub.pub;
@@ -103,7 +105,7 @@
 (function () {
   const U = window.UI; if (!U || !U.PAGES || !U.PAGES.group) return;
   const H = U.h, { esc, fm } = H;
-  U.ipo = U.ipo || { pct: 0.25, mode: 'new' };
+  U.ipo = U.ipo || { pct: 0.25 }; U.ipo.mode = 'new';
   function extra(sub) {
     const p = sub.pub;
     if (!p) { const why = SE.ipoCheck(sub); return `<button class="btn sm gold" data-act="ipoOpen" data-id="${sub.id}" title="${esc(why || 'List it on the stock market')}">🔔 IPO${why ? ' 🔒' : ''}</button>`; }
@@ -140,7 +142,7 @@
     if (why) h += `<p class="r" style="margin-top:10px">🔒 ${esc(why)}</p>`;
     else {
       h += `<h4>${p ? 'Sell more shares (follow-on offering)' : 'How much to sell'}</h4><div class="seg">${opts.map(x => `<button data-act="ipoPct" data-id="${sub.id}" data-v="${x}" class="${I.pct === x ? 'on' : ''}">${Math.round(x * 100)}%</button>`).join('')}</div>
-        <h4>Where the money goes</h4><div class="seg"><button data-act="ipoMode" data-id="${sub.id}" data-v="new" class="${I.mode === 'new' ? 'on' : ''}">New shares → cash to ${esc(sub.name)}</button><button data-act="ipoMode" data-id="${sub.id}" data-v="sell" class="${I.mode === 'sell' ? 'on' : ''}">Sell our shares → cash to ${esc(SE.S.company)}</button></div>`;
+        <h4>Where the money goes</h4><p style="font-size:12.5px;margin:4px 0">💰 ${esc(sub.name)} is its own company: it issues <b>new shares</b> and the money goes into <b class="g">its own cash</b> (to grow it), not to ${esc(SE.S.company)}. ${esc(SE.S.company)} keeps all its shares, so its stake becomes a smaller % of a bigger company.</p>`;
       if (q) h += `<div class="formula">${q.n.toLocaleString()} shares × ${fm(q.px)}${p ? ' (market price)' : ' (fair value less a 10% IPO discount)'} = ${fm(q.gross)} − 7% bank fee ${fm(q.fee)} = <b class="g">${fm(q.net)}</b> to ${esc(q.to)}<small>Company value at this price ${fm(q.cap)} · you will own <b>${Math.round(q.stakeAfter * 100)}%</b> (${fm(q.stakeAfter * q.cap)})</small></div>
         <div class="row-actions"><button class="btn" data-act="closeModal">Cancel</button><button class="btn gold" data-act="ipoGo" data-id="${sub.id}">${p ? 'Sell shares' : '🔔 Ring the bell: go public'}</button></div>`;
     }
@@ -153,9 +155,9 @@
   Object.assign(U.ACT, {
     ipoOpen: (el) => { const s = sub(el); if (s) win(s); },
     ipoPct: (el) => { U.ipo.pct = +el.dataset.v; win(sub(el)); },
-    ipoMode: (el) => { U.ipo.mode = el.dataset.v; win(sub(el)); },
+
     ipoGo: (el) => { const s = sub(el), first = !s.pub; done(SE.subIpo(s.id, U.ipo.pct, U.ipo.mode), first ? '🔔 ' + s.name + ' is now listed as ' + (s.pub ? s.pub.tk : '') + '!' : 'Shares sold.'); },
     ipoBuyout: (el) => done(SE.subBuyout(el.dataset.id), 'Taken private again.')
   });
-  if (U.HELP && U.HELP.group) U.HELP.group.push('🔔 IPO: after 12 months of sales a subsidiary can go public. Sell up to 49% (you keep control): new shares put the money into the subsidiary, selling your shares pays the parent. Outside shareholders then share its dividends; buy them out later to take it private.');
+  if (U.HELP && U.HELP.group) U.HELP.group.push('🔔 IPO: after 12 months of sales a subsidiary can go public. Sell up to 49% (you keep control). It is its own company: it issues new shares and the money goes into its own cash, not to the parent. Outside shareholders then share its dividends; buy them out later to take it private.');
 })();
