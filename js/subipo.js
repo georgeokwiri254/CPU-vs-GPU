@@ -116,6 +116,11 @@
     SE.subs().forEach(sub => {
       const key = `data-act="subOpen" data-id="${sub.id}"`, i = h.indexOf(key); if (i < 0) return;
       const j = h.indexOf('</button>', i) + 9; h = h.slice(0, j) + extra(sub) + h.slice(j);
+      // ownership line: its own shares, owned by the parent (and the public after an IPO)
+      const p = sub.pub, own = p ? `👑 ${esc(SE.S.company)} owns <b class="c">${(SE.subStake(sub) * 100).toFixed(1)}%</b> (${Math.round(p.own).toLocaleString()} of ${Math.round(p.shares).toLocaleString()} shares) · public ${((1 - SE.subStake(sub)) * 100).toFixed(1)}% · ${esc(p.tk)}`
+        : `👑 Own company, own shares: <b class="c">100%</b> owned by ${esc(SE.S.company)}`;
+      const k = h.indexOf('<div class="row-btns">', h.lastIndexOf('data-act="subOpen"', i) > -1 ? h.lastIndexOf('<div class="panel subco', i) : i);
+      if (k > -1 && k < i) h = h.slice(0, k) + `<div class="muted" style="font-size:11.5px;margin:0 0 6px">${own}</div>` + h.slice(k);
     });
     return h;
   };
