@@ -125,16 +125,18 @@ window.UI = (function () {
     if (sel.kind === 'empty') warn = `<div class="sec"><b class="a">EMPTY SOCKET.</b> You can install a chip here.</div>`;
     if (sel.kind === 'locked') warn = `<div class="sec"><b class="g">🔒 LOCKED SOCKET.</b> This board can't address more ${id.toUpperCase()} chips yet. Research <b>Increased memory capacity</b> to unlock it.</div>`;
     const flow = (t, arr, cl) => `<div><b class="${cl}">${t}</b><ul>${arr.map(x => '<li>' + esc(x) + '</li>').join('')}</ul></div>`;
+    const beg = !adv && U.partGuide && U.PART_GUIDE && U.PART_GUIDE[id];   // Beginner: plain-words guide (partguide.js); engineer parts fold away
+    const sig = `<div class="sec"><h4>Signals: input → process → output</h4><div class="flow">${flow('INPUT', C.inputs, 'c')}<div class="arrow">➜</div>${flow('PROCESS', C.process, 'm')}<div class="arrow">➜</div>${flow('OUTPUT', C.outputs, 'a')}</div></div>`;
+    const eng = `<div class="sec"><h4>Electrical operating principle</h4>${esc(C.principle)}</div>
+      <div class="sec"><h4>Internal structure (cutaway)</h4><div class="cut">${BOARD.cut(id)}</div>${C.img2 ? `<figure class="hero" style="margin:8px 0 0"><img src="${C.img2}" alt="" style="height:150px"><figcaption>${esc(C.img2cap)}</figcaption></figure>` : ''}</div>
+      <div class="sec"><h4>Performance limitations</h4><ul style="margin:0;padding-left:16px">${C.limits.map(x => '<li>' + esc(x) + '</li>').join('')}</ul></div>`;
     return `<div class="side-h"><h3 class="${col || 'c'}">${esc(C.name)}</h3><div class="seg mode-seg"><button data-act="view" data-v="beginner" class="${adv ? '' : 'on'}">Beginner</button><button data-act="view" data-v="advanced" class="${adv ? 'on' : ''}">Engineer</button></div><button class="btn sm" data-act="deselect" title="Close (Esc)">✕</button></div>
       <figure class="hero ${col}"><img src="${C.img}" alt=""><figcaption>${esc(C.imgcap || 'Real photo')} · photo: Wikimedia Commons (see Roadmap → Credits)</figcaption></figure>
       ${warn}
-      <div class="sec"><h4>1 · What it is</h4>${esc(adv ? C.advanced : C.beginner)}</div>
-      <div class="sec"><h4>Signals: input → process → output</h4><div class="flow">${flow('INPUT', C.inputs, 'c')}<div class="arrow">➜</div>${flow('PROCESS', C.process, 'm')}<div class="arrow">➜</div>${flow('OUTPUT', C.outputs, 'a')}</div></div>
+      ${beg ? U.partGuide(id) : `<div class="sec"><h4>1 · What it is</h4>${esc(adv ? C.advanced : C.beginner)}</div>${sig}`}
       <div class="sec"><h4>Current specifications <span class="tag est">LIVE</span></h4><table class="kv">${specs(id).map(r => `<tr><td>${esc(r[0])} ${r[2] ? tag(r[2]) : ''}</td><td>${esc(r[1])}</td></tr>`).join('')}</table></div>
       <div class="sec"><h4>Cost · power · temperature</h4><div class="tiles">${tiles(id).map(t => `<div class="tile"><small>${t[0]}</small><b class="${t[2]}">${t[1]}</b></div>`).join('')}</div></div>
-      <div class="sec"><h4>Electrical operating principle</h4>${esc(C.principle)}</div>
-      <div class="sec"><h4>Internal structure (cutaway)</h4><div class="cut">${BOARD.cut(id)}</div>${C.img2 ? `<figure class="hero" style="margin:8px 0 0"><img src="${C.img2}" alt="" style="height:150px"><figcaption>${esc(C.img2cap)}</figcaption></figure>` : ''}</div>
-      <div class="sec"><h4>Performance limitations</h4><ul style="margin:0;padding-left:16px">${C.limits.map(x => '<li>' + esc(x) + '</li>').join('')}</ul></div>
+      ${beg ? `<details class="sec eng" ${U.engOpen ? 'open' : ''}><summary>🔬 ENGINEER DETAILS · signals, physics, cutaway, limits</summary>${sig}${eng}</details>` : eng}
       <div class="sec"><h4>Available research</h4>${researchList(C.research)}</div>
       <div class="sec"><h4>Upgrade · compatibility · expected improvement</h4>${upgradeBox(id)}</div>
       ${U.upHistory ? U.upHistory(id) : ''}
