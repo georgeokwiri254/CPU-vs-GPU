@@ -425,7 +425,7 @@ window.UI = (function () {
       if (n) {
         hud();
         const busy = document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName) || document.querySelector(':active');
-        if (U.tab !== 'board' && now - U.lastPage > 700 && !busy && !(now - (U.userScroll || 0) < 1500)) page();
+        if (U.tab !== 'board' && !(U.STATIC && U.STATIC[U.tab]) && now - U.lastPage > 700 && !busy && !(now - (U.userScroll || 0) < 1500)) page();
         if (now - U.lastSide > 700 && !busy) side();
         BOARD.draw();
       }
