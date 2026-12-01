@@ -1,0 +1,58 @@
+/* ============================================================================
+ * SILICON EMPIRE - historical mode: start research before the real invention date
+ *  Real companies did not wait for a rival's launch to start work: everyone in the
+ *  industry knew what was coming (papers, conferences, customers asking). So in
+ *  HISTORICAL mode a technology opens 6 months before its real date ("pre-development"):
+ *    - starting early costs a little more (+2.5% per month early, max +15%) and is a bit
+ *      riskier (-1% success per month early, max -6%): nobody has proven it works yet
+ *    - you can NOT finish before the real inventor: your version is ready 3 months after
+ *      the real date at the earliest (the project waits at "1 day left" until then).
+ *      The real leader (Intel, TI, Motorola…) always ships first; you then still need a
+ *      tape-out and new products, so their chip is ahead at launch, but you are months
+ *      behind instead of a year or more.
+ *  Alternative-history mode is unchanged (research any time, at its own premium).
+ * ==========================================================================*/
+(function (SE) {
+  SE.PRE_WINDOW = 0.5;      // years before the real date a project may start
+  SE.FOLLOW_LAG = 0.25;     // years after the real date before your version can be ready
+  const hist = () => SE.S && SE.S.mode !== 'alt';
+  SE.preOpen = (r) => hist() && SE.yearFrac() >= r.year - SE.PRE_WINDOW && SE.yearFrac() < r.year;   // inside the early window
+  SE.readyFrom = (r) => r.year + SE.FOLLOW_LAG;                                                      // earliest finish (fractional year)
+  SE.readyFromDay = (r) => { const y = Math.floor(SE.readyFrom(r)), m = Math.round((SE.readyFrom(r) - y) * 12); return SE.dayOf(y + '-' + String(m + 1).padStart(2, '0') + '-01'); };
+  SE.openFromDay = (r) => { const t = r.year - SE.PRE_WINDOW, y = Math.floor(t), m = Math.round((t - y) * 12); return SE.dayOf(y + '-' + String(m + 1).padStart(2, '0') + '-01'); };
+
+  // open projects 6 months early
+  const baseRefresh = SE.refreshResearch;
+  SE.refreshResearch = function () {
+    baseRefresh();
+    if (!hist()) return;
+    SE.RESEARCH.forEach(r => { const st = SE.S.research[r.id]; if (st && st.state === 'locked' && SE.reqMet(r) && SE.yearFrac() >= r.year - SE.PRE_WINDOW) { st.state = 'open'; st.pre = 1; } });
+  };
+  // small premium and risk for starting before the real date
+  const baseQuote = SE.quote;
+  SE.quote = function (id, fund) {
+    const q = baseQuote(id, fund), r = q.r;
+    if (hist() && !SE.yearOk(r)) {
+      const mo = Math.max(0, Math.min(6, (r.year - SE.yearFrac()) * 12));
+      q.cost = Math.round(q.cost * (1 + 0.025 * mo)); q.rp = Math.round(q.rp * (1 + 0.025 * mo)); q.p = Math.max(0.15, q.p - 0.01 * mo);
+      q.pre = true; q.monthsEarly = mo;
+    }
+    if (hist()) { q.readyFrom = SE.readyFrom(r); q.readyFromDay = SE.readyFromDay(r); }
+    return q;
+  };
+  // a project cannot finish before the real inventor has shipped (+3 months)
+  const held = (a) => { const r = SE.RESEARCH.find(x => x.id === a.id); return r && r.year > 1971 && hist() && SE.yearFrac() < SE.readyFrom(r) ? r : null; };   // 1971 techs exist at the start
+  const baseTick = SE.tick;
+  SE.tick = function () {
+    const S = SE.S;
+    if (S && !S.over && S.active) {
+      const extra = SE.researchSpeed ? SE.researchSpeed() : 0;
+      S.active.forEach(a => { const r = held(a); if (r && a.left - 1 - extra <= 0.999) { a.left = Math.round((2 + extra) * 100) / 100; if (!a.wait) { a.wait = 1; SE.news('R&D: ' + r.name + ' is ready on our side, but the industry breakthrough has not happened yet. We can finish it from ' + SE.fmtDate(SE.readyFromDay(r)) + ' (the real inventor ships first, in ' + r.year + ').', 'research'); } } else if (!r && a.wait) a.wait = 0; });
+    }
+    return baseTick.apply(this, arguments);
+  };
+  SE.researchHeld = (a) => !!held(a);
+  // restore: apply the window to saves at once
+  const baseRestore = SE.restore;
+  SE.restore = function (j) { const s = baseRestore(j); SE.refreshResearch(); return s; };
+})(window.SE);
