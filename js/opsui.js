@@ -224,11 +224,22 @@
       ${me && S.production ? `<div class="pstrip" data-act="opsSel" data-id="f_main"><span>Quality</span>${rb(me.quality, 'c')}<span>Brand</span>${rb(me.brand, 'g')}<span>Price</span>${rb(me.priceR, 'm')}<span>Overall</span>${rb(me.overall, 'a')}<em>#${rows.indexOf(me) + 1} of ${rows.length} · share ${pct(me.share, 1)}</em></div>` : ''}
       <div class="row-btns">${SE.prods().filter(SE.canBeFlagship).length ? SE.prods().filter(SE.canBeFlagship).map(p => `<button class="btn sm ${S.flagship === p.id ? 'acid' : 'gold'}" data-act="opsFlag" data-id="${p.id}" ${S.flagship === p.id ? 'disabled' : ''}>★ ${S.flagship === p.id ? 'Flagship: ' : 'Switch to '}${esc(p.name)}</button>`).join('') : '<span class="muted">Only a PC, workstation, laptop or data-center processor line can replace the chipset (from 1981). Launch one first.</span>'}${S.production ? '' : '<button class="btn sm cyan" data-act="opsFlag" data-id="">Bring old chipset back</button>'}</div></div>`;
   };
+  // chip type shown in the Benchmark table (real use of each rival chip)
+  U.CHIP_TYPES = {
+    ttl: 'Calculator logic board', i4004: 'Calculator CPU', i8008: 'Terminal CPU', tms1000: 'Microcontroller',
+    i8080: 'Home computer CPU', m6800: 'Home computer CPU', m6502: 'Home computer CPU', z80: 'Home computer CPU',
+    i8086: 'Desktop PC CPU', m68000: 'Workstation & home CPU', i80286: 'Desktop PC CPU', i80386: 'Desktop PC CPU',
+    i80486: 'Desktop PC CPU', am386: 'Desktop PC CPU', pentium: 'Desktop PC CPU', ppro: 'Workstation & server CPU',
+    k6: 'Desktop PC CPU', p2: 'Desktop PC CPU', athlon: 'Desktop PC CPU', p4: 'Desktop PC CPU', a64: 'Desktop PC CPU',
+    c2d: 'Desktop & laptop CPU', i7: 'Desktop PC CPU', ryzen: 'Desktop PC CPU', m1: 'Laptop & desktop SoC',
+    r7950: 'Desktop PC CPU', r9950: 'Desktop PC CPU'
+  };
+  U.chipType = (r) => r.ctype || (r.me || r.next ? 'Main CPU (your board)' : U.CHIP_TYPES[r.id] || (r.c && r.c.bits <= 4 ? 'Microcontroller' : 'Microprocessor'));
   U.benchExtra = function (rows) {
     const S = SE.S; if (!S.production && rows[0]) rows[0].name += ' · retired';
     SE.prods().forEach(p => {
       const t = SE.ptype(p.type), c = p.d.cpu || Object.assign({}, S.cpu, { bits: p.d.bits, transistors: p.d.transistors, featureUm: p.d.featureUm, maxKHz: p.d.kHz });
-      rows.splice(1, 0, { name: t.icon + ' ' + p.name + ' (yours' + (S.flagship === p.id ? ', ★ flagship' : '') + ')', yr: SE.dateOf(p.refreshed).getUTCFullYear(), c, b: SE.benchOf(c, S.board, p.d.kHz), k: p.d.kHz, me: true, prod: true, price: p.price, score0: p.d.score });
+      rows.splice(1, 0, { name: t.icon + ' ' + p.name + ' (yours' + (S.flagship === p.id ? ', ★ flagship' : '') + ')', yr: SE.dateOf(p.refreshed).getUTCFullYear(), c, b: SE.benchOf(c, S.board, p.d.kHz), k: p.d.kHz, me: true, prod: true, ctype: t.name, price: p.price, score0: p.d.score });
     });
   };
   U.hudScore = () => SE.flagScore();

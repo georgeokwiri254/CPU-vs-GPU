@@ -207,7 +207,7 @@ window.UI = (function () {
     const S = SE.S, mine = SE.myBench(), rows = [];
     rows.push({ name: S.cpu.name + ' rev ' + S.cpu.rev + ' (yours)', yr: SE.year(), c: S.cpu, b: mine, me: true, k: SE.clockKHz() });
     if (S.pending.length) { const nk = S.next.maxKHz; rows.push({ name: 'Next revision (tape-out' + (nk > S.board.crystalKHz ? ' + faster crystal)' : ')'), yr: SE.year(), c: S.next, b: SE.benchOf(S.next, S.board, nk), next: true, k: nk }); }
-    SE.rivalsNow().forEach(r => rows.push({ name: r.name, maker: r.maker, yr: r.date ? r.date.slice(0, 4) : r.from, c: r, b: SE.benchOf(r), k: r.kHz, price: SE.rivalPrice(r), prov: r.prov }));
+    SE.rivalsNow().forEach(r => rows.push({ id: r.id, name: r.name, maker: r.maker, yr: r.date ? r.date.slice(0, 4) : r.from, c: r, b: SE.benchOf(r), k: r.kHz, price: SE.rivalPrice(r), prov: r.prov }));
     if (U.benchExtra) U.benchExtra(rows); rows.forEach(r => r.score = r.score0 || SE.scoreFrom(r.b));
     const max = Math.max(...rows.map(r => r.score));
     const running = U.benchRun && performance.now() - U.benchRun < 1400;
@@ -218,8 +218,8 @@ window.UI = (function () {
         ${last ? `<span class="stat">Last run ${SE.fmtDate(last.d)}: score <b class="c">${num(last.score)}</b></span>` : '<span class="muted">Not run yet.</span>'}</div>
       ${running ? `<div class="panel">${SE.TASKS.map((t, i) => `<div class="hbar"><span>${t.name}</span><div class="b"><i style="width:0;animation:fillbar 1.2s ${i * 0.15}s ease-out forwards"></i></div></div>`).join('')}<style>@keyframes fillbar{to{width:100%}}</style></div>` : ''}
       <h3>Results</h3>
-      <table class="t"><tr><th>Processor</th><th>Year</th><th class="n">Bits</th><th class="n">Clock</th><th class="n">Instructions / s</th><th class="n">8-digit add</th><th class="n">Multiply</th><th class="n">Mem scan</th><th class="n">Score</th><th class="n">Price</th></tr>
-        ${rows.map(r => `<tr class="${r.me ? 'me' : ''}"><td>${esc(r.name)}${r.prov ? ' ' + tag(r.prov.split(' ')[0]) : ''}</td><td>${r.yr}</td><td class="n">${r.c.bits}</td><td class="n">${SE.fmtHz(r.k)}</td><td class="n">${ipsF(r.b.ips)}</td><td class="n">${tF(r.b.add / 1e6)}</td><td class="n">${tF(r.b.mul / 1e3)}</td><td class="n">${tF(r.b.mem / 1e3)}</td><td class="n"><b>${num(r.score)}</b></td><td class="n">${r.me && !r.prod ? fm(S.price) : r.price ? fm(r.price) : '—'}</td></tr>`).join('')}</table>
+      <table class="t"><tr><th>Processor</th><th>Type</th><th>Year</th><th class="n">Bits</th><th class="n">Clock</th><th class="n">Instructions / s</th><th class="n">8-digit add</th><th class="n">Multiply</th><th class="n">Mem scan</th><th class="n">Score</th><th class="n">Price</th></tr>
+        ${rows.map(r => `<tr class="${r.me ? 'me' : ''}"><td>${esc(r.name)}${r.prov ? ' ' + tag(r.prov.split(' ')[0]) : ''}</td><td class="ctype">${esc(U.chipType(r))}</td><td>${r.yr}</td><td class="n">${r.c.bits}</td><td class="n">${SE.fmtHz(r.k)}</td><td class="n">${ipsF(r.b.ips)}</td><td class="n">${tF(r.b.add / 1e6)}</td><td class="n">${tF(r.b.mul / 1e3)}</td><td class="n">${tF(r.b.mem / 1e3)}</td><td class="n"><b>${num(r.score)}</b></td><td class="n">${r.me && !r.prod ? fm(S.price) : r.price ? fm(r.price) : '—'}</td></tr>`).join('')}</table>
       <div class="panel" style="margin-top:10px">${rows.map(r => `<div class="hbar ${r.me ? 'me' : ''}"><span>${esc(r.name)}</span><div class="b"><i style="width:${r.score / max * 100}%"></i></div><em>${num(r.score)}</em></div>`).join('')}</div>
       <h3>How the numbers are worked out</h3>
       <div class="grid2"><div>
