@@ -74,7 +74,7 @@
       U.syncState.msg = '☁️ Synced ' + new Date(lastUp).toLocaleTimeString() + ' (' + S.company + ' · ' + meta.date + ')';
       if (!quiet) H.toast(U.syncState.msg, 'good');
       return true;
-    } catch (e) { U.syncState.msg = 'Sync failed: ' + e.message; if (!quiet) H.toast(U.syncState.msg, 'bad'); return false; }
+    } catch (e) { U.syncState.msg = 'Sync failed: ' + e.message + ' (' + SYNC_VER + ', press 🩺 Test)'; if (!quiet) H.toast(U.syncState.msg, 'bad'); return false; }
     finally { busy = false; }
   }
   async function latest() { const f = await getFile('latest.json'); return f ? JSON.parse(f.text) : null; }
@@ -94,7 +94,7 @@
       if (STORE.save(SLOT, saveText, JSON.stringify(Object.assign({}, env.meta, { saved: Date.now() }))) === false) return H.toast('Could not store the synced game (storage full?).', 'bad');
       H.closeModal(); H.toast('☁️ Loaded ' + p.company + ' · ' + p.date + ' (synced from ' + p.device + ').', 'good');
       U.ACT.loadSlot({ dataset: { slot: SLOT } });
-    } catch (e) { H.toast('Could not load from GitHub: ' + e.message, 'bad'); }
+    } catch (e) { H.toast('Could not load from GitHub: ' + e.message + ' (' + SYNC_VER + ', press 🩺 Test in Menu)', 'bad'); }
   }
   function setup() {
     H.modal(`<h2>☁️ Sync with GitHub</h2>
@@ -105,7 +105,7 @@
       <div class="fld"><small>Repository (owner/name)</small><input id="syRepo" value="${esc(C.repo || 'georgeokwiri254/silicon-empire-saves')}" style="width:100%"></div>
       <div class="fld"><small>Token (stays on this device only)</small><input id="syTok" type="password" value="${esc(C.token || '')}" placeholder="github_pat_…" style="width:100%"></div>
       <div class="fld"><small>This device's name</small><input id="syDev" value="${esc(dev())}" style="width:200px"></div>
-      <div class="row-actions"><button class="btn" data-act="closeModal">Cancel</button>${ready() ? '<button class="btn red" data-act="syncOff">Disconnect</button>' : ''}<button class="btn cyan" data-act="syncSave">Connect &amp; test</button></div>
+      <div class="row-actions"><button class="btn" data-act="closeModal">Cancel</button>${ready() ? '<button class="btn red" data-act="syncOff">Disconnect</button>' : ''}<button class="btn cyan" data-act="syncSave">Connect &amp; test</button></div>${ready() ? '<div class="row-actions"><button class="btn sm" data-act="syncTest">🩺 Test connection step by step</button></div>' : ''}
       <p class="muted" style="font-size:11px">Only api.github.com is contacted. The token is kept in this app's storage on this device, never in a save file. A fine-grained token limited to one repository cannot touch your other repositories.</p>`);
   }
   async function connect() {
@@ -121,16 +121,34 @@
       refreshTitle();
     } catch (e) { H.toast('Not connected: ' + e.message, 'bad'); }
   }
+  /* ---------------------------------------------------------------- connection test: which step fails, with the exact error */
+  const SYNC_VER = 'sync 3';
+  async function diagnose() {
+    const rows = [], show = (done) => H.modal('<h2>🩺 Sync connection test</h2><p class="muted" style="font-size:12px">' + SYNC_VER + ' · ' + esc(dev()) + ' · online: ' + (navigator.onLine ? 'yes' : 'NO') + ' · page: ' + esc(location.origin) + '</p><table class="t" style="font-size:12px"><tr><th>Step</th><th>Result</th></tr>' + rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td style="color:' + (r[1] ? 'var(--acid,#9f6)' : 'var(--red,#f66)') + '">' + (r[1] ? '✓ ' : '✗ ') + esc(r[2]) + '</td></tr>').join('') + '</table>' + (done ? '<p class="muted" style="font-size:11.5px">Take a screenshot of this and send it.</p><div class="row-actions"><button class="btn" data-act="closeModal">Close</button><button class="btn cyan" data-act="syncSetup">Settings</button></div>' : '<p class="muted">testing…</p>'));
+    const step = async (name, fn) => { try { const m = await fn(); rows.push([name, true, m || 'ok']); show(false); return true; } catch (e) { rows.push([name, false, (e && (e.name + ': ' + e.message)) || String(e)]); show(false); return false; } };
+    show(false);
+    const tok = C.token || '';
+    rows.push(['Settings', !!(C.repo && tok), 'repo "' + (C.repo || '-') + '", token ' + (tok ? tok.length + ' chars, starts ' + tok.slice(0, 11) + '…' + (/^[\x21-\x7e]+$/.test(tok) ? '' : ' (HAS ODD CHARACTERS: paste it again)') : 'missing')]);
+    await step('1. Reach api.github.com (no token)', async () => { const r = await fetch('https://api.github.com/zen', { cache: 'no-store' }); return 'HTTP ' + r.status; });
+    if (tok) {
+      await step('2. Token + repository', async () => { const r = await fetch('https://api.github.com/repos/' + C.repo, { headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json' }, cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json(); return 'HTTP 200, ' + (j.private ? 'private' : 'PUBLIC') + ', write: ' + (j.permissions ? j.permissions.push : '?'); });
+      let p = null;
+      await step('3. Read latest.json', async () => { const f = await getFile('latest.json'); if (!f) return 'not there yet'; p = JSON.parse(f.text); return p.company + ' · ' + p.date + ' from ' + p.device; });
+      if (p) await step('4. Download the game (' + p.gid + ')', async () => { const t0 = Date.now(), f = await getFile('games/' + p.gid + '.json'); if (!f) throw new Error('file missing'); const env = JSON.parse(f.text), sv = await saveOf(env); return Math.round(f.text.length / 1024) + ' KB in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s, save ' + Math.round(sv.length / 1024) + ' KB' + (env.savez ? ' (packed)' : ''); });
+      await step('5. Write test (sync-test.txt)', async () => { const f = await getFile('sync-test.txt').catch(() => null); await putFile('sync-test.txt', 'test from ' + dev() + ' ' + new Date().toISOString(), 'sync test (' + dev() + ')', f && f.sha); return 'written'; });
+    }
+    show(true);
+  }
   /* ---------------------------------------------------------------- automatic uploads */
   setInterval(() => { if (ready() && U.running && SE.S && !SE.S.over && Date.now() - lastUp > 180000) upload('timer', true); }, 30000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ready() && U.running && /^Sync failed/.test(U.syncState.msg || '')) setTimeout(() => upload('retry', true), 2000); if (document.visibilityState === 'hidden' && ready() && U.running && Date.now() - lastUp > 20000) upload('hidden', true); });
   const baseQuit = U.ACT.quitTitle; if (baseQuit) U.ACT.quitTitle = function () { if (ready() && U.running) upload('exit', true); return baseQuit.apply(this, arguments); };
   /* ---------------------------------------------------------------- buttons */
-  Object.assign(U.ACT, { syncNow: () => ready() ? upload('manual') : setup(), syncLoad: () => loadSynced(false), syncLoadForce: () => loadSynced(true), syncSetup: () => setup(), syncSave: () => connect(),
+  Object.assign(U.ACT, { syncNow: () => ready() ? upload('manual') : setup(), syncLoad: () => loadSynced(false), syncLoadForce: () => loadSynced(true), syncSetup: () => setup(), syncSave: () => connect(), syncTest: () => diagnose(),
     syncOff: () => { C = {}; saveC(); H.closeModal(); H.toast('Sync disconnected on this device (the token was removed).', 'good'); refreshTitle(); } });
   U.SLOT_NAMES = Object.assign(U.SLOT_NAMES || {}, { 89: 'Synced save' });
   const box = () => `<div class="syncbox"><h4 class="muted" style="margin:14px 0 6px">☁️ SYNC PC ⇄ PHONE (GITHUB)</h4>
-    ${ready() ? `<div class="row-btns"><button class="btn gold" data-act="syncLoad">☁️ Load synced game</button>${SE.S && U.running ? '<button class="btn acid" data-act="syncNow">☁️ Sync now</button>' : ''}<button class="btn sm" data-act="syncSetup">Settings</button></div>
+    ${ready() ? `<div class="row-btns"><button class="btn gold" data-act="syncLoad">☁️ Load synced game</button>${SE.S && U.running ? '<button class="btn acid" data-act="syncNow">☁️ Sync now</button>' : ''}<button class="btn sm" data-act="syncSetup">Settings</button><button class="btn sm" data-act="syncTest">🩺 Test</button></div>
       <p class="muted" style="font-size:11.5px;margin:6px 0 0">${esc(U.syncState.msg || (C.lastUp ? 'Last upload from this device: ' + new Date(C.lastUp).toLocaleString() : 'Connected to ' + C.repo + '. Uploads every 3 minutes of play and when you leave.'))}</p>`
       : `<div class="row-btns"><button class="btn cyan" data-act="syncSetup">☁️ Set up GitHub sync</button></div><p class="muted" style="font-size:11.5px;margin:6px 0 0">Keep one game on both PC and phone, through your own private GitHub repository.</p>`}</div>`;
   const addBox = () => {
