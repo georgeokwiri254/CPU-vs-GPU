@@ -54,7 +54,7 @@
       ${ceo ? `<div class="row-btns" style="margin:8px 0"><div class="seg"><button data-act="invSet" data-k="on" data-v="0" class="${I.on ? '' : 'on'}">Off</button><button data-act="invSet" data-k="on" data-v="1" class="${I.on ? 'on' : ''}">CEO may invest</button></div>
         <label class="muted" style="font-size:12px">Invest <input type="number" id="invPct" min="0" max="90" step="1" value="${I.pct}" style="width:64px"> % of cash</label>
         <label class="muted" style="font-size:12px">max <input type="number" id="invMax" min="2" max="100" step="1" value="${I.maxPer}" style="width:60px"> % in one stock</label>
-        <label class="muted" style="font-size:12px">spread over <input type="number" id="invPicks" min="1" max="${SE.COMPANIES.length}" step="1" value="${I.picks}" style="width:60px"> stocks</label>
+        <label class="muted" style="font-size:12px">spread over <button class="btn sm ${I.picks > 0 ? '' : 'acid'}" data-act="invAll" title="No limit: every listed company with a positive outlook">${I.picks > 0 ? '○' : '✓'} All companies</button> or <input type="number" id="invPicks" min="0" step="1" value="${I.picks > 0 ? I.picks : ''}" placeholder="all" style="width:60px"> stocks</label>
         <button class="btn sm gold" data-act="invNow">Rebalance now</button></div>
         <input type="range" id="invPctR" min="0" max="90" step="1" value="${I.pct}" style="max-width:420px">
         <div class="tiles" style="margin:8px 0"><div class="tile"><small>Cash + shares</small><b class="g">${fm(plan.total)}</b></div><div class="tile"><small>Target invested</small><b class="c">${fm(plan.target)}</b></div><div class="tile"><small>Invested now</small><b>${fm(pv)}</b></div><div class="tile"><small>Gain on shares</small><b class="${pv - cost < 0 ? 'r' : 'a'}">${fm(pv - cost)}</b></div><div class="tile"><small>Cash reserve kept</small><b>${fm(plan.reserve)}</b></div><div class="tile"><small>Next rebalance</small><b>${I.on ? 'month end' : 'off'}</b></div></div>
@@ -161,6 +161,7 @@
   /* ---------------------------------------------------------------- actions */
   const done = (why, ok) => { if (why) H.toast(why, 'bad'); else if (ok) H.toast(ok, 'good'); U.refresh(true); };
   Object.assign(U.ACT, {
+    invAll: () => { const I = SE.ceoInv(); SE.ceoInvSet('picks', I.picks > 0 ? 0 : 8); U.refresh(true); },
     doAdv: (el) => { const a = (U.lastAdv || SE.adviceC())[+el.dataset.i]; SE.actor = { who: SE.S.founder, role: 'founder', via: a && a.role !== 'founder' ? a.role : null }; const why = SE.doAdvice(a); SE.actor = null; done(why, a ? 'Done: ' + a.title : ''); },
     leadRole: (el) => { U.leadRole = el.dataset.role; if (U.tab !== 'exec') H.setTab('exec'); else U.page(); },
     hireExec: (el) => done(SE.hireExec(el.dataset.role, el.dataset.cid)),

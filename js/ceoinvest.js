@@ -8,7 +8,8 @@
  * ==========================================================================*/
 (function (SE) {
   const fmt$ = SE.fmt$, clamp = SE.clamp;
-  SE.ceoInv = () => { const S = SE.S; return S.ceoInv || (S.ceoInv = { on: false, pct: 20, maxPer: 35, picks: 4, log: [], lastDay: -1 }); };
+  // picks 0 = no limit: every listed company with a positive outlook
+  SE.ceoInv = () => { const S = SE.S, I = S.ceoInv || (S.ceoInv = { on: false, pct: 20, maxPer: 35, picks: 0, log: [], lastDay: -1 }); if (I.picksV !== 2) { if (I.picks >= 8) I.picks = 0; I.picksV = 2; } return I; };
 
   // the CEO's view of a stock: long-run growth + recent trend, judged with more noise if finance skill is low
   SE.stockView = function (c) {
@@ -24,7 +25,7 @@
     const S = SE.S, I = SE.ceoInv(), pv = SE.portfolioValue(), reserve = SE.fixedMonthly() * 3;
     const total = S.cash + pv, investable = Math.max(0, S.cash - reserve) + pv;
     const target = Math.min(total * I.pct / 100, investable);
-    const list = SE.COMPANIES.filter(c => S.stocks[c.id].px).map(c => { const v = Object.assign({ c }, SE.stockView(c)); if (S.stocks[c.id].sh) v.score *= 1.4;   /* prefer what we already hold: fewer fees */ return v; }).filter(x => x.exp > 0).sort((a, b) => b.score - a.score).slice(0, I.picks);
+    const list = SE.COMPANIES.filter(c => S.stocks[c.id].px).map(c => { const v = Object.assign({ c }, SE.stockView(c)); if (S.stocks[c.id].sh) v.score *= 1.4;   /* prefer what we already hold: fewer fees */ return v; }).filter(x => x.exp > 0).sort((a, b) => b.score - a.score).slice(0, I.picks > 0 ? I.picks : Infinity);
     const wsum = list.reduce((a, x) => a + x.score, 0) || 1;
     let want = list.map(x => ({ id: x.c.id, name: x.c.name, w: Math.min(I.maxPer / 100, x.score / wsum), x }));
     const ws = want.reduce((a, x) => a + x.w, 0) || 1; want.forEach(x => x.w /= ws);   // normalise after the cap
@@ -55,7 +56,7 @@
     }
     return '';
   };
-  SE.ceoInvSet = function (k, v) { const I = SE.ceoInv(); if (k === 'on') I.on = !!v; if (k === 'pct') I.pct = clamp(Math.round(+v || 0), 0, 90); if (k === 'maxPer') I.maxPer = clamp(Math.round(+v || 0), 2, 100); if (k === 'picks') I.picks = clamp(Math.round(+v || 0), 1, Math.max(8, SE.COMPANIES.length)); };
+  SE.ceoInvSet = function (k, v) { const I = SE.ceoInv(); if (k === 'on') I.on = !!v; if (k === 'pct') I.pct = clamp(Math.round(+v || 0), 0, 90); if (k === 'maxPer') I.maxPer = clamp(Math.round(+v || 0), 2, 100); if (k === 'picks') I.picks = clamp(Math.round(+v || 0), 0, 999); };
   // monthly: after the month closes
   const prev = SE.afterMonth;
   SE.afterMonth = function () { if (prev) prev(); const S = SE.S; if (S.execs && S.execs.ceo && SE.ceoInv().on) SE.ceoRebalance(false); };
