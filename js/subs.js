@@ -174,7 +174,7 @@
       // the CEO runs it: with power, they add capacity when it is nearly full and the money is there
       sub.share += (SE.subTarget(sub) - sub.share) * 0.3;
       const sc = SE.subScale ? SE.subScale(sub) : 1, capRev = sub.lvl * s.cap * inf * sc * (SE.subOpsFactor ? SE.subOpsFactor(sub) : 1), want = market * sub.share * P.price, rev = Math.min(want, capRev), util = capRev ? rev / capRev : 0;
-      const cogs = rev * s.cogs * (1.05 - sub.quality / 400), fixed = s.fix * Math.pow(sub.lvl, 0.8) * inf * Math.pow(sc, 0.8) + (SE.subStaffCost ? SE.subStaffCost(sub, rev) : 0), ceoPay = sub.ceo.salary, rnd = rev * sub.rndPct / 100;
+      const cogs = rev * s.cogs * (1.05 - sub.quality / 400), fixed = s.fix * Math.pow(sub.lvl, 0.8) * inf * Math.pow(sc, 0.8) + (SE.subStaffCost ? SE.subStaffCost(sub, rev) : 0), ceoPay = sub.ceo.salary, rnd = rev * sub.rndPct / 100 + (SE.subRdCash ? SE.subRdCash(sub) : 0);   // + any amount from its own cash (suborg.js)
       const pre = rev - cogs - fixed - ceoPay - rnd - (sub.mOther || 0);
       let tax = 0; if (pre > 0) { const tx = Math.max(0, pre - (sub.lossCF || 0)); sub.lossCF = Math.max(0, (sub.lossCF || 0) - pre); tax = tx * SE.taxRate(); } else sub.lossCF = (sub.lossCF || 0) - pre;
       const net = pre - tax; sub.cash += net;

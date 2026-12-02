@@ -71,10 +71,9 @@
   };
   const prevAfter = SE.afterMonth;
   SE.afterMonth = function () { const r = prevAfter ? prevAfter.apply(this, arguments) : undefined; SE.rebinAll(); return r; };
-  const prevRestore = SE.restore;
-  SE.restore = function (j) { const s = prevRestore(j); try { SE.rebinAll(); } catch (e) {} return s; };
+  // (no re-grading on load: loading a save must never change it; month end does it)
   const baseUpgrade = SE.upgrade;
-  SE.upgrade = function (what) { const r = baseUpgrade.apply(this, arguments); if (what === 'tapeout' && !r) SE.binMain(); return r; };
+  SE.upgrade = function (what) { const r = baseUpgrade.apply(this, arguments); if ((what === 'tapeout' || what === 'crystal') && !r) SE.binMain(); return r; };
   const baseCheck = SE.upgradeCheck;
   SE.upgradeCheck = function (what) {
     const why = baseCheck(what); if (why || what !== 'crystal' || !hist() || !SE.S.production) return why;
