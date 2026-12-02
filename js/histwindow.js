@@ -27,7 +27,11 @@
   SE.catchUpBehind = () => { const S = SE.S; if (!SE.catchUpOn()) return false; if (behindDay !== S.day) { behindDay = S.day; behindVal = SE.catchUpThreat ? !!SE.catchUpThreat() : true; } return behindVal; };
   SE.preWin = () => { if (!SE.catchUpBehind()) return SE.PRE_WINDOW; const gap = SE.nextGenYear() - SE.yearFrac() + 1 / 12; return Math.max(1.5, isFinite(gap) ? gap : 0); };
   SE.preOpen = (r) => hist() && SE.yearFrac() >= r.year - SE.preWin() && SE.yearFrac() < r.year;   // inside the early window
-  SE.readyFrom = (r) => SE.catchUpBehind() ? r.year - 5 : r.year + SE.FOLLOW_LAG;                                                      // earliest finish (fractional year)
+  // earliest finish (fractional year). Even a catch-up programme can only beat the real inventor by
+  // 6 months (SE.CATCHUP_LEAD): you may START the next generation early, but not finish it years ahead
+  // (a test without this cap finished the 1989 pipeline in 1987 and scored 7x the Intel 386).
+  SE.CATCHUP_LEAD = 0.5;
+  SE.readyFrom = (r) => SE.catchUpBehind() ? r.year - SE.CATCHUP_LEAD : r.year + SE.FOLLOW_LAG;
   SE.readyFromDay = (r) => { const y = Math.floor(SE.readyFrom(r)), m = Math.round((SE.readyFrom(r) - y) * 12); return SE.dayOf(y + '-' + String(m + 1).padStart(2, '0') + '-01'); };
   SE.openFromDay = (r) => { const t = r.year - SE.preWin(), y = Math.floor(t), m = Math.round((t - y) * 12); return SE.dayOf(y + '-' + String(m + 1).padStart(2, '0') + '-01'); };
 

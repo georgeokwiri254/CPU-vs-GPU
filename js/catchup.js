@@ -32,7 +32,7 @@
     S.cash -= c; S.month.exp = (S.month.exp || 0) + c; S.month.rnd = (S.month.rnd || 0) + c; S.totalResearch = (S.totalResearch || 0) + c;
     S.catchUp = { from: S.day, until: S.day + 365, rival: t.r.name, cost: c, by: by || 'you' };
     SE.refreshResearch();
-    SE.news('🚀 CATCH-UP PROGRAMME: ' + (by ? 'CEO ' + by : S.company) + ' put ' + fmt$(c) + ' behind beating the ' + t.r.name + ' (score ' + Math.round(t.s).toLocaleString() + ' vs our ' + Math.round(t.mine).toLocaleString() + '). For 12 months research finishes as soon as it is done, and new technology can start up to 18 months early (always including the next generation).', 'research');
+    SE.news('🚀 CATCH-UP PROGRAMME: ' + (by ? 'CEO ' + by : S.company) + ' put ' + fmt$(c) + ' behind beating the ' + t.r.name + ' (score ' + Math.round(t.s).toLocaleString() + ' vs our ' + Math.round(t.mine).toLocaleString() + '). For 12 months research can finish up to 6 months before the real inventor, and new technology can start up to 18 months early (always including the next generation).', 'research');
     return '';
   };
   // a CEO with power to act launches it himself when a rival is clearly ahead and the money is easily there
@@ -51,7 +51,7 @@
   SE.advice = function () {
     const out = baseAdvice(), S = SE.S; if (!S || !S.execs || SE.catchUpCheck()) return out;
     const t = SE.catchUpThreat();
-    out.push({ role: 'ceo', pri: 86, title: 'Launch a ' + fmt$(SE.CATCHUP_COST) + ' catch-up programme to beat the ' + t.r.name, reason: 'The ' + t.r.name + ' scores ' + Math.round(t.s).toLocaleString() + ' vs our ' + Math.round(t.mine).toLocaleString() + '. Following history we stay behind; for 12 months this lifts the history lock: research finishes as soon as it is done and can start 18 months early.', cost: SE.CATCHUP_COST, act: { t: 'catchup' }, afford: S.cash >= SE.CATCHUP_COST, within: S.cash >= SE.CATCHUP_COST * 2 });
+    out.push({ role: 'ceo', pri: 86, title: 'Launch a ' + fmt$(SE.CATCHUP_COST) + ' catch-up programme to beat the ' + t.r.name, reason: 'The ' + t.r.name + ' scores ' + Math.round(t.s).toLocaleString() + ' vs our ' + Math.round(t.mine).toLocaleString() + '. Following history we stay behind; for 12 months this lifts the history lock: research can finish up to 6 months before the real inventor and can start 18 months early.', cost: SE.CATCHUP_COST, act: { t: 'catchup' }, afford: S.cash >= SE.CATCHUP_COST, within: S.cash >= SE.CATCHUP_COST * 2 });
     return out.sort((a, b) => b.pri - a.pri);
   };
   const baseDo = SE.doAdvice;
@@ -66,7 +66,7 @@
   U.researchTop = function () {
     const S = SE.S; let b = '';
     if (S && S.mode !== 'alt') {
-      if (SE.catchUpOn()) b = `<div class="panel cu on">🚀 <b>Catch-up programme active</b> until <b class="g">${SE.fmtDate(S.catchUp.until)}</b> (aimed at the ${esc(S.catchUp.rival)}): research finishes as soon as your engineers are done, and new technology can start up to 18 months before its real date (always including the next generation).</div>`;
+      if (SE.catchUpOn()) b = `<div class="panel cu on">🚀 <b>Catch-up programme active</b> until <b class="g">${SE.fmtDate(S.catchUp.until)}</b> (aimed at the ${esc(S.catchUp.rival)}): research can finish up to 6 months before the real inventor, and new technology can start up to 18 months before its real date (always including the next generation).</div>`;
       else { const t = SE.catchUpThreat(); if (t) { const why = SE.catchUpCheck(); b = `<div class="panel cu">⚠️ <b>The ${esc(t.r.name)} beats your chip</b> (score ${Math.round(t.s).toLocaleString()} vs ${Math.round(t.mine).toLocaleString()}). History says you catch up months later. A crash programme lifts the history lock for 12 months.<div class="row-btns" style="margin-top:6px"><button class="btn gold" data-act="catchUp" ${why ? 'disabled' : ''}>🚀 Catch-up programme · ${fm(SE.CATCHUP_COST)}</button>${why ? `<span class="muted" style="font-size:12px">${esc(why)}</span>` : ''}</div></div>`; } }
     }
     return b + (base ? base() : '');
