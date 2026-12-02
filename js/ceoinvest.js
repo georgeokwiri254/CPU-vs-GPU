@@ -55,7 +55,7 @@
     }
     return '';
   };
-  SE.ceoInvSet = function (k, v) { const I = SE.ceoInv(); if (k === 'on') I.on = !!v; if (k === 'pct') I.pct = clamp(Math.round(+v || 0), 0, 90); if (k === 'maxPer') I.maxPer = clamp(Math.round(+v || 0), 10, 100); if (k === 'picks') I.picks = clamp(Math.round(+v || 0), 1, 8); };
+  SE.ceoInvSet = function (k, v) { const I = SE.ceoInv(); if (k === 'on') I.on = !!v; if (k === 'pct') I.pct = clamp(Math.round(+v || 0), 0, 90); if (k === 'maxPer') I.maxPer = clamp(Math.round(+v || 0), 2, 100); if (k === 'picks') I.picks = clamp(Math.round(+v || 0), 1, Math.max(8, SE.COMPANIES.length)); };
   // monthly: after the month closes
   const prev = SE.afterMonth;
   SE.afterMonth = function () { if (prev) prev(); const S = SE.S; if (S.execs && S.execs.ceo && SE.ceoInv().on) SE.ceoRebalance(false); };
