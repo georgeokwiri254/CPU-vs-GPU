@@ -203,6 +203,19 @@ window.UI = (function () {
   const sig = (v) => v >= 100 ? Math.round(v).toString() : v >= 10 ? v.toFixed(1) : v.toFixed(2);
   const tF = (s) => s >= 1 ? sig(s) + ' s' : s >= 1e-3 ? sig(s * 1e3) + ' ms' : s >= 1e-6 ? sig(s * 1e6) + ' µs' : s >= 1e-9 ? sig(s * 1e9) + ' ns' : sig(s * 1e12) + ' ps';
   const ipsF = (v) => v >= 1e12 ? sig(v / 1e12) + ' T' : v >= 1e9 ? sig(v / 1e9) + ' G' : v >= 1e6 ? sig(v / 1e6) + ' M' : v >= 1e3 ? sig(v / 1e3) + ' k' : sig(v);
+  // sortable benchmark columns: [key, heading, numeric, value(r, S)]; empty values always go last
+  const BCOLS = [
+    ['name', 'Processor', 0, r => r.name.replace(/^[^A-Za-z0-9]+/, '').toLowerCase()], ['type', 'Type', 0, r => U.chipType(r)], ['yr', 'Year', 0, r => +r.yr || null],
+    ['bits', 'Bits', 1, r => r.c.bits], ['clock', 'Clock', 1, r => r.k], ['ips', 'Instructions / s', 1, r => r.b.ips],
+    ['add', '8-digit add', 1, r => r.b.add], ['mul', 'Multiply', 1, r => r.b.mul], ['mem', 'Mem scan', 1, r => r.b.mem],
+    ['score', 'Score', 1, r => r.score], ['price', 'Price', 1, (r, S) => r.me && !r.prod ? S.price : r.price || null]];
+  U.benchSortClick = function (k) {
+    const c = BCOLS.find(x => x[0] === k), s = U.benchSort;
+    if (!c) U.benchSort = null;
+    else if (!s || s.k !== k) U.benchSort = { k, d: c[2] && !['add', 'mul', 'mem'].includes(k) ? -1 : 1 };   // numbers: best first (big, or fast times)
+    else if (s.n) U.benchSort = null; else U.benchSort = { k, d: -s.d, n: 1 };
+    page();
+  };
   function pBench() {
     const S = SE.S, mine = SE.myBench(), rows = [];
     rows.push({ name: S.cpu.name + ' rev ' + S.cpu.rev + ' (yours)', yr: SE.year(), c: S.cpu, b: mine, me: true, k: SE.clockKHz() });
@@ -212,15 +225,18 @@ window.UI = (function () {
     const max = Math.max(...rows.map(r => r.score));
     const running = U.benchRun && performance.now() - U.benchRun < 1400;
     const last = S.bench;
+    const bs = U.benchSort && U.benchSort.k ? U.benchSort : null, col = bs && BCOLS.find(c => c[0] === bs.k), view = rows.slice();
+    if (col) { const val = (r) => col[3](r, S); view.sort((a, b) => { const x = val(a), y = val(b); if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * bs.d; }); }
     return `<h2>Benchmark <em>lab</em> <span class="badge-model">MODELED ESTIMATE · NOT MANUFACTURER DATA</span></h2>
       <p class="lead">Every chip is run through the same four test programs in a simplified engineering model. Score 100 = Intel 4004. Only processors that exist in ${SE.year()} are shown.</p>
       <div class="toolbar"><button class="btn big cyan" data-act="bench" ${running ? 'disabled' : ''}>${running ? 'Running test programs…' : '▶ Run benchmark on your board'}</button>
         ${last ? `<span class="stat">Last run ${SE.fmtDate(last.d)}: score <b class="c">${num(last.score)}</b></span>` : '<span class="muted">Not run yet.</span>'}</div>
       ${running ? `<div class="panel">${SE.TASKS.map((t, i) => `<div class="hbar"><span>${t.name}</span><div class="b"><i style="width:0;animation:fillbar 1.2s ${i * 0.15}s ease-out forwards"></i></div></div>`).join('')}<style>@keyframes fillbar{to{width:100%}}</style></div>` : ''}
       <h3>Results</h3>
-      <table class="t"><tr><th>Processor</th><th>Type</th><th>Year</th><th class="n">Bits</th><th class="n">Clock</th><th class="n">Instructions / s</th><th class="n">8-digit add</th><th class="n">Multiply</th><th class="n">Mem scan</th><th class="n">Score</th><th class="n">Price</th></tr>
-        ${rows.map(r => `<tr class="${r.me ? 'me' : ''}"><td>${esc(r.name)}${r.prov ? ' ' + tag(r.prov.split(' ')[0]) : ''}</td><td class="ctype">${esc(U.chipType(r))}</td><td>${r.yr}</td><td class="n">${r.c.bits}</td><td class="n">${SE.fmtHz(r.k)}</td><td class="n">${ipsF(r.b.ips)}</td><td class="n">${tF(r.b.add / 1e6)}</td><td class="n">${tF(r.b.mul / 1e3)}</td><td class="n">${tF(r.b.mem / 1e3)}</td><td class="n"><b>${num(r.score)}</b></td><td class="n">${r.me && !r.prod ? fm(S.price) : r.price ? fm(r.price) : '—'}</td></tr>`).join('')}</table>
-      <div class="panel" style="margin-top:10px">${rows.map(r => `<div class="hbar ${r.me ? 'me' : ''}"><span>${esc(r.name)}</span><div class="b"><i style="width:${r.score / max * 100}%"></i></div><em>${num(r.score)}</em></div>`).join('')}</div>
+      <p class="muted" style="font-size:11px;margin:0 0 4px">Click a column heading to sort (click again to reverse, a third time to reset).${bs ? ' <button class="btn sm" data-act="bsort" data-k="">Reset order</button>' : ''}</p>
+      <table class="t bsort"><tr>${BCOLS.map(c => `<th class="${c[2] ? 'n' : ''}${bs && bs.k === c[0] ? ' on' : ''}" data-act="bsort" data-k="${c[0]}" title="Sort by ${c[1]}">${c[1]}${bs && bs.k === c[0] ? (bs.d > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr>
+        ${view.map(r => `<tr class="${r.me ? 'me' : ''}"><td>${esc(r.name)}${r.prov ? ' ' + tag(r.prov.split(' ')[0]) : ''}</td><td class="ctype">${esc(U.chipType(r))}</td><td>${r.yr}</td><td class="n">${r.c.bits}</td><td class="n">${SE.fmtHz(r.k)}</td><td class="n">${ipsF(r.b.ips)}</td><td class="n">${tF(r.b.add / 1e6)}</td><td class="n">${tF(r.b.mul / 1e3)}</td><td class="n">${tF(r.b.mem / 1e3)}</td><td class="n"><b>${num(r.score)}</b></td><td class="n">${r.me && !r.prod ? fm(S.price) : r.price ? fm(r.price) : '—'}</td></tr>`).join('')}</table>
+      <div class="panel" style="margin-top:10px">${view.map(r => `<div class="hbar ${r.me ? 'me' : ''}"><span>${esc(r.name)}</span><div class="b"><i style="width:${r.score / max * 100}%"></i></div><em>${num(r.score)}</em></div>`).join('')}</div>
       ${U.benchExplain ? U.benchExplain(rows) : ''}
       <h3>How the numbers are worked out</h3>
       <div class="grid2"><div>
@@ -370,6 +386,7 @@ window.UI = (function () {
 
   /* ---------------------------------------------------------------- actions */
   const ACT = {
+    bsort: (el) => U.benchSortClick(el.dataset.k),
     newco: () => { closeModal(); screen('newco'); }, toTitle: () => screen('title'), startGame, loadMenu, prologue: () => { U.proIdx = 0; prologue(); }, proNext: () => { U.proIdx++; prologue(); }, proPrev: () => { U.proIdx--; prologue(); },
     previewModern, closeModal, menu, newsLog,
     inject: (el) => { const v = Math.floor(+(el.dataset.v || $('injAmt').value)); if (!(v > 0)) return toast('Enter an amount above $0.', 'bad'); SE.addCash(v); toast('Injected ' + fm(v) + ' into ' + SE.S.company + '.', 'good'); hud(); side(); if (U.tab !== 'board') page(); menu(); },
