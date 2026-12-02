@@ -428,7 +428,7 @@ table.fin tr.tot td { border-top: 1px solid #2a3646; background: rgba(255, 255, 
 .decrow .dd { margin-top: 3px; font-family: var(--f-mono); font-size: 11px; }
 
 /* benchmark: chip type column */
-.t td.ctype { color: var(--muted, #8a97a8); font-size: 12.5px; white-space: nowrap; }
+.t td.ctype { color: var(--muted, #8a97a8); font-size: 12.5px; white-space: normal; min-width: 110px; max-width: 190px; }
 
 table.t.bsort th[data-act] { cursor: pointer; user-select: none; white-space: nowrap; } table.t.bsort th[data-act]:hover { color: #fff; } table.t.bsort th.on { color: var(--cyan, #00E5FF); }
 table.t.bsort td, table.t.bsort th { padding-left: 4px; padding-right: 4px; } .seg.bgrp button small { opacity: .7; }
