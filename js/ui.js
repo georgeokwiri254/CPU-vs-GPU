@@ -221,6 +221,7 @@ window.UI = (function () {
       <table class="t"><tr><th>Processor</th><th>Type</th><th>Year</th><th class="n">Bits</th><th class="n">Clock</th><th class="n">Instructions / s</th><th class="n">8-digit add</th><th class="n">Multiply</th><th class="n">Mem scan</th><th class="n">Score</th><th class="n">Price</th></tr>
         ${rows.map(r => `<tr class="${r.me ? 'me' : ''}"><td>${esc(r.name)}${r.prov ? ' ' + tag(r.prov.split(' ')[0]) : ''}</td><td class="ctype">${esc(U.chipType(r))}</td><td>${r.yr}</td><td class="n">${r.c.bits}</td><td class="n">${SE.fmtHz(r.k)}</td><td class="n">${ipsF(r.b.ips)}</td><td class="n">${tF(r.b.add / 1e6)}</td><td class="n">${tF(r.b.mul / 1e3)}</td><td class="n">${tF(r.b.mem / 1e3)}</td><td class="n"><b>${num(r.score)}</b></td><td class="n">${r.me && !r.prod ? fm(S.price) : r.price ? fm(r.price) : '—'}</td></tr>`).join('')}</table>
       <div class="panel" style="margin-top:10px">${rows.map(r => `<div class="hbar ${r.me ? 'me' : ''}"><span>${esc(r.name)}</span><div class="b"><i style="width:${r.score / max * 100}%"></i></div><em>${num(r.score)}</em></div>`).join('')}</div>
+      ${U.benchExplain ? U.benchExplain(rows) : ''}
       <h3>How the numbers are worked out</h3>
       <div class="grid2"><div>
         <div class="formula">CPU time = Instructions × CPI / f<small>Instructions = how many steps the program needs · CPI = clock ticks per instruction (${(S.cpu.clocksPerCycle * S.cpu.avgCycles).toFixed(1)} for your chip) · f = clock frequency in Hz (${num(SE.clockKHz() * 1000)} Hz)</small></div>
