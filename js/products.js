@@ -87,7 +87,7 @@
     S.cash -= cost; S.month.exp += cost; S.month.capex = (S.month.capex || 0) + cost;
     const old = p.d.score; p.d = nd; p.gen++; p.refreshed = S.day; p.name = p.name.replace(/ [0-9]+$/, '') + ' ' + p.gen;
     SE.logUp('prod:' + p.type, 'New generation ' + p.name + ': score ' + Math.round(old) + ' → ' + Math.round(nd.score), 'up');
-    SE.news('NEW GENERATION: ' + p.name + ' (score ' + Math.round(old) + ' → ' + Math.round(nd.score) + ').', 'good');
+    { const sg = SE.binDesign && SE.S.mode !== 'alt' ? SE.binDesign(nd, p.type).score : nd.score; SE.news('NEW GENERATION: ' + p.name + ' (score ' + Math.round(old) + ' → ' + Math.round(sg) + (sg < nd.score * 0.99 ? ', speed grade 15% above its market' : '') + ').', 'good'); }
     return '';
   };
   SE.prodExpand = function (id) {

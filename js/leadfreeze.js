@@ -42,7 +42,13 @@
     const f = SE.leadFreeze(); if (f) return msg(f);
     const p = SE.prods().find(x => x.id === id);
     if (p && hist()) { const nd = SE.binDesign(SE.prodDesign(SE.ptype(p.type)), p.type); if (nd.score <= p.d.score * 1.05) return 'Our chips already sell at the fastest speed grade the market needs (about ' + Math.round(((SE.LEAD_CAP || 1.15) - 1) * 100) + '% above the best rival). A faster grade comes when a rival catches up.'; }
-    const why = baseRefresh(id); if (!why && p) p.d = SE.binDesign(p.d, p.type); return why;
+    const why = baseRefresh(id);
+    if (!why && p) {
+      const full = p.d.score; p.d = SE.binDesign(p.d, p.type);
+      // the news was written before the speed grade: show the score it really ships at
+      const n = SE.S.news && SE.S.news[0]; if (n && p.d.score < full * 0.99 && n.t.indexOf('NEW GENERATION: ' + p.name) === 0) n.t = n.t.replace(Math.round(full) + ').', Math.round(p.d.score) + ' speed grade, 15% above its market; full technology ' + Math.round(full) + ').');
+    }
+    return why;
   };
   const baseLaunch = SE.prodLaunch;
   if (baseLaunch) SE.prodLaunch = function (typeId, name) {
