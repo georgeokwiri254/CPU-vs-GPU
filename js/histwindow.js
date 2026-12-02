@@ -40,7 +40,35 @@
   SE.refreshResearch = function () {
     baseRefresh();
     if (!hist()) return;
-    SE.RESEARCH.forEach(r => { const st = SE.S.research[r.id]; if (st && st.state === 'locked' && SE.reqMet(r) && SE.yearFrac() >= r.year - SE.preWin()) { st.state = 'open'; st.pre = 1; } });
+    SE.RESEARCH.forEach(r => { const st = SE.S.research[r.id]; if (st && st.state === 'locked' && SE.reqMet(r) && SE.yearFrac() >= r.year - SE.preWin()) { st.state = 'open'; st.pre = 1; if (SE.outsideNormal(r)) st.cu = 1; } });
+    // not (or no longer) behind: projects only the catch-up programme had opened close again unless started
+    if (!SE.catchUpBehind()) SE.RESEARCH.forEach(r => { const st = SE.S.research[r.id]; if (st && st.state === 'open' && st.cu && SE.outsideNormal(r) && !SE.S.active.some(a => a.id === r.id)) { st.state = 'locked'; st.cu = 0; } });
+  };
+  // a project beyond the normal 6-month window (only the catch-up programme can open it)
+  SE.outsideNormal = (r) => r.year - SE.yearFrac() > SE.PRE_WINDOW;
+  // catch-up: ONE early project at a time - the one meant to get us past the rival
+  SE.catchUpProject = () => (SE.S.active || []).find(a => a.cu);
+  const baseCanStart = SE.canStart;
+  SE.canStart = function (id, fund) {
+    const why = baseCanStart(id, fund); if (why || !hist()) return why;
+    const r = SE.RESEARCH.find(x => x.id === id), cur = SE.catchUpProject();
+    if (r && SE.outsideNormal(r) && cur && cur.id !== id) { const c = SE.RESEARCH.find(x => x.id === cur.id); return 'Catch-up runs one early project at a time (' + (c ? c.name : cur.id) + ' is under way)'; }
+    return '';
+  };
+  const baseStart = SE.startResearch;
+  SE.startResearch = function (id, fund) {
+    const r = SE.RESEARCH.find(x => x.id === id), early = hist() && r && SE.outsideNormal(r);
+    const why = baseStart(id, fund);
+    if (!why && early) { const a = SE.S.active.find(x => x.id === id); if (a) a.cu = 1; }
+    return why;
+  };
+  // the moment our chip beats the best rival, the programme has done its job: it ends, and
+  // the normal history rules apply again (only a small lead, no run of early projects)
+  SE.catchUpDoneCheck = function () {
+    const S = SE.S; if (!SE.catchUpOn() || !SE.catchUpThreat || SE.catchUpThreat()) return;
+    S.catchUp.until = S.day; S.catchUp.won = S.day; behindDay = -1;
+    SE.news('🏁 CATCH-UP DONE: our chip now beats the best rival (score ' + Math.round(Math.max(SE.myScore(), SE.flagScore ? SE.flagScore() : 0)).toLocaleString() + '). The programme ends; research follows history again.', 'good');
+    SE.refreshResearch();
   };
   // small premium and risk for starting before the real date
   const baseQuote = SE.quote;
@@ -60,6 +88,7 @@
   SE.tick = function () {
     const S = SE.S;
     if (S && !S.over && S.active) {
+      if (S.catchUp && SE.catchUpOn()) SE.catchUpDoneCheck();
       const extra = SE.researchSpeed ? SE.researchSpeed() : 0;
       S.active.forEach(a => { const r = held(a); if (r && a.left - 1 - extra <= 0.999) { a.left = Math.round((2 + extra) * 100) / 100; if (!a.wait) { a.wait = 1; SE.news('R&D: ' + r.name + ' is ready on our side, but the industry breakthrough has not happened yet. We can finish it from ' + SE.fmtDate(SE.readyFromDay(r)) + ' (the real inventor ships first, in ' + r.year + ').', 'research'); } } else if (!r && a.wait) a.wait = 0; });
     }

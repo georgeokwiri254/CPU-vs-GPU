@@ -18,4 +18,8 @@
   // the 1989 projects now build on these steps
   const add = (id, req) => { const r = SE.RESEARCH.find(x => x.id === id); if (r && !r.req.includes(req)) r.req = r.req.concat(req); };
   add('submicron', 'chmos4');
+  // the clock gain of these two steps (×1.25 × ×1.4 = ×1.75) used to be inside Pipelining's ×2;
+  // keep the 1989 total the same, or the player ends up at 35 MHz vs the real 486's 25 MHz
+  const pl = SE.RESEARCH.find(x => x.id === 'pipeline');
+  if (pl && pl.eff.maxKHzMult === 2) { pl.eff = Object.assign({}, pl.eff, { maxKHzMult: 1.15 }); pl.gain = pl.gain.replace('clock rating ×2', 'clock rating ×1.15 (most of the 1980s clock gain now comes from the 1 µm process and new steppings)'); }
 })(window.SE);
