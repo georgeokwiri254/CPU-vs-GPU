@@ -38,14 +38,16 @@
     return out;
   };
   SE.subAllocPlan = function () {
-    const S = SE.S, A = SE.subAlloc(), subs = SE.subs(), reserve = (SE.fixedMonthly ? SE.fixedMonthly() : 0) * 3;
+    const S = SE.S, A = SE.subAlloc(), subs = SE.subs(), lastRev = (S.hist[S.hist.length - 1] || {}).rev || 0;
+    const reserve = Math.max((SE.fixedMonthly ? SE.fixedMonthly() : 0) * 6, lastRev * 0.5);   // parent keeps 6 months of fixed costs (or half a month of sales) for its own R&D and plants
     const inSubs = subs.reduce((a, s) => a + Math.max(0, s.cash), 0), total = Math.max(0, S.cash) + inSubs;
     const target = Math.max(0, Math.min(total * A.pct / 100, total - reserve)), W = SE.subAllocWeights();
     const rows = subs.map(s => {
       const t = target * (W[s.id] || 0), l = s.hist[s.hist.length - 1] || {};
       const keep = l.util > 0.9 && s.lvl < 10 ? SE.lvlCost(s) * 1.5 : 0;      // saving up to expand: do not take it away
       const hi = Math.max(t * 1.25, t + keep);
-      return { s, w: W[s.id] || 0, t, hi, move: s.cash < t ? t - s.cash : 0 };   // top-ups only: surplus stays in the subsidiary
+      const cap = Math.min(t, SE.subNeedCash ? SE.subNeedCash(s) : t);   // never more than it can put to work (plants + reserve)
+      return { s, w: W[s.id] || 0, t, hi, need: cap, move: s.cash < cap ? cap - s.cash : 0 };   // top-ups only: surplus stays in the subsidiary
     });
     return { reserve, inSubs, total, target, rows };
   };
