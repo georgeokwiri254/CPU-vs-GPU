@@ -22,7 +22,21 @@
   const dev = () => C.device || (window.desktop ? 'PC' : 'Phone');
   const b64e = (s) => btoa(unescape(encodeURIComponent(s)));
   const b64d = (s) => decodeURIComponent(escape(atob(String(s).replace(/\s/g, ''))));
-  const api = (path, opt) => fetch('https://api.github.com/repos/' + C.repo + '/contents/' + path, Object.assign({ cache: 'no-store' }, opt, { headers: Object.assign({ Authorization: 'Bearer ' + C.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, (opt && opt.headers) || {}) }));
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  const api0 = (path, opt) => fetch('https://api.github.com/repos/' + C.repo + '/contents/' + path, Object.assign({ cache: 'no-store' }, opt, { headers: Object.assign({ Authorization: 'Bearer ' + C.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, (opt && opt.headers) || {}) }));
+  // retry network failures (no answer at all) up to 3 times; GitHub's own errors (401/403/404/409…) are returned as they are
+  async function api(path, opt) {
+    for (let i = 0; ; i++) {
+      try { return await api0(path, opt); }
+      catch (e) { if (i >= 3) throw new Error('no connection to GitHub (' + (e && e.message || 'network error') + '). Check the internet connection; it will try again'); await wait([1500, 4000, 9000][i]); }
+    }
+  }
+  // the save is packed with gzip (about 10x smaller: faster and safer on a phone connection)
+  const canZip = typeof CompressionStream !== 'undefined' && typeof DecompressionStream !== 'undefined';
+  const u8b64 = (u) => { let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(b); };
+  async function zip(text) { const st = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip')); return u8b64(new Uint8Array(await new Response(st).arrayBuffer())); }
+  async function unzip(b64) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+  async function saveOf(env) { if (env.save != null) return env.save; if (env.savez) { if (!canZip) throw new Error('this browser cannot unpack the synced save (update it)'); return await unzip(env.savez); } throw new Error('the synced file has no save in it'); }
   async function getFile(path) {
     const r = await api(path); if (r.status === 404) return null;
     if (!r.ok) throw new Error(r.status === 401 ? 'token refused (check it)' : r.status === 403 ? 'no permission (token needs Contents: read & write on this repo)' : 'GitHub error ' + r.status);
@@ -49,7 +63,8 @@
       const path = 'games/' + gid + '.json';
       if (cloudDay[gid] == null) { const f = await getFile(path); if (f) { shas[path] = f.sha; try { cloudDay[gid] = JSON.parse(f.text).meta.day || 0; } catch (e) { cloudDay[gid] = 0; } } else cloudDay[gid] = -1; }
       if (cloudDay[gid] > S.day) { U.syncState.msg = 'GitHub has a newer copy of ' + S.company + ' (further in time): not uploaded. Use ☁️ Load synced game.'; if (!quiet) H.toast(U.syncState.msg, 'bad'); return false; }
-      const meta = JSON.parse(SE.saveMeta()), env = JSON.stringify({ app: 'silicon-empire', v: 1, exported: new Date().toISOString(), from: dev(), meta, save: SE.serialize() });
+      const meta = JSON.parse(SE.saveMeta()), env0 = ({ app: 'silicon-empire', v: 1, exported: new Date().toISOString(), from: dev(), meta, save: SE.serialize() }); if (canZip) { try { env0.savez = await zip(env0.save); delete env0.save; } catch (e) { } }
+      const env = JSON.stringify(env0);
       shas[path] = await putFile(path, env, S.company + ' · ' + meta.date + ' (' + dev() + ')', shas[path]);
       cloudDay[gid] = S.day;
       const ptr = JSON.stringify({ gid, company: S.company, date: meta.date, day: S.day, cash: meta.cash, savedAt: Date.now(), device: dev() });
@@ -75,7 +90,8 @@
       }
       const f = await getFile('games/' + p.gid + '.json'); if (!f) return H.toast('The synced game file is missing on GitHub.', 'bad');
       const env = JSON.parse(f.text); shas['games/' + p.gid + '.json'] = f.sha; cloudDay[p.gid] = p.day;
-      if (STORE.save(SLOT, env.save, JSON.stringify(Object.assign({}, env.meta, { saved: Date.now() }))) === false) return H.toast('Could not store the synced game (storage full?).', 'bad');
+      const saveText = await saveOf(env);
+      if (STORE.save(SLOT, saveText, JSON.stringify(Object.assign({}, env.meta, { saved: Date.now() }))) === false) return H.toast('Could not store the synced game (storage full?).', 'bad');
       H.closeModal(); H.toast('☁️ Loaded ' + p.company + ' · ' + p.date + ' (synced from ' + p.device + ').', 'good');
       U.ACT.loadSlot({ dataset: { slot: SLOT } });
     } catch (e) { H.toast('Could not load from GitHub: ' + e.message, 'bad'); }
@@ -107,7 +123,7 @@
   }
   /* ---------------------------------------------------------------- automatic uploads */
   setInterval(() => { if (ready() && U.running && SE.S && !SE.S.over && Date.now() - lastUp > 180000) upload('timer', true); }, 30000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && ready() && U.running && Date.now() - lastUp > 20000) upload('hidden', true); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ready() && U.running && /^Sync failed/.test(U.syncState.msg || '')) setTimeout(() => upload('retry', true), 2000); if (document.visibilityState === 'hidden' && ready() && U.running && Date.now() - lastUp > 20000) upload('hidden', true); });
   const baseQuit = U.ACT.quitTitle; if (baseQuit) U.ACT.quitTitle = function () { if (ready() && U.running) upload('exit', true); return baseQuit.apply(this, arguments); };
   /* ---------------------------------------------------------------- buttons */
   Object.assign(U.ACT, { syncNow: () => ready() ? upload('manual') : setup(), syncLoad: () => loadSynced(false), syncLoadForce: () => loadSynced(true), syncSetup: () => setup(), syncSave: () => connect(),
