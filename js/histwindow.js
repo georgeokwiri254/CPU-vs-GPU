@@ -64,6 +64,22 @@
     if (!why && early) { const a = SE.S.active.find(x => x.id === id); if (a) a.cu = 1; }
     return why;
   };
+  // once we are no longer behind, projects that only the catch-up programme could start (still more than
+  // 6 months before their real date) are wound down: money and RP back in full, engineers freed. They open
+  // again in the normal window. (Only catch-up can start a project that early, so this never hits normal work.)
+  SE.windDownEarly = function () {
+    const S = SE.S, early = S.active.filter(a => { const r = SE.RESEARCH.find(x => x.id === a.id); return r && SE.outsideNormal(r); });
+    early.forEach(a => {
+      const r = SE.RESEARCH.find(x => x.id === a.id), st = S.research[a.id];
+      S.active.splice(S.active.indexOf(a), 1);
+      S.cash += a.cost || 0; S.rp += a.rp || 0;
+      if (S.month) { S.month.rnd = Math.max(0, (S.month.rnd || 0) - (a.cost || 0)); S.month.exp = Math.max(0, (S.month.exp || 0) - (a.cost || 0)); }
+      S.totalResearch = Math.max(0, (S.totalResearch || 0) - (a.cost || 0));
+      st.state = 'locked'; st.cu = 0;
+      SE.news('R&D: ' + r.name + ' paused - our chip already beats every rival, so we follow history again. ' + SE.fmt$(a.cost || 0) + ' and ' + (a.rp || 0).toLocaleString() + ' RP returned; it reopens from ' + SE.fmtDate(SE.openFromDay(r)) + '.', 'research');
+    });
+    if (early.length) SE.refreshResearch();
+  };
   // the moment our chip beats the best rival, the programme has done its job: it ends, and
   // the normal history rules apply again (only a small lead, no run of early projects)
   SE.catchUpDoneCheck = function () {
@@ -91,6 +107,7 @@
     const S = SE.S;
     if (S && !S.over && S.active) {
       if (S.catchUp && SE.catchUpOn()) SE.catchUpDoneCheck();
+      if (hist() && !SE.catchUpBehind()) SE.windDownEarly();
       const extra = SE.researchSpeed ? SE.researchSpeed() : 0;
       S.active.forEach(a => { const r = held(a); if (r && a.left - 1 - extra <= 0.999) { a.left = Math.round((2 + extra) * 100) / 100; if (!a.wait) { a.wait = 1; SE.news('R&D: ' + r.name + ' is ready on our side, but the industry breakthrough has not happened yet. We can finish it from ' + SE.fmtDate(SE.readyFromDay(r)) + ' (the real inventor ships first, in ' + r.year + ').', 'research'); } } else if (!r && a.wait) a.wait = 0; });
     }
