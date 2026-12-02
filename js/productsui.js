@@ -50,7 +50,7 @@
 
   /* ---------------------------------------------------------------- layout per product type */
   function layout(p) {
-    const t = p.type, d = p.d, L = [];
+    const t = (SE.ptype(p.type) || {}).look || p.type, d = p.d, L = [];   // look: new lines reuse a layout (moretypes.js)
     const box = (id, x, y, w, h, label, i) => L.push({ id, x, y, w, h, label, i });
     const grid = (id, x, y, w, h, cols, rows, n, label) => { const cw = w / cols, ch = h / rows; for (let k = 0; k < Math.min(n, cols * rows); k++) box(id, x + (k % cols) * cw + 4, y + Math.floor(k / cols) * ch + 4, cw - 8, ch - 8, label + ' ' + (k + 1), k); };
     if (t === 'mcu') {

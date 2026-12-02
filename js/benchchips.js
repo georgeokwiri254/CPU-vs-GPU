@@ -99,7 +99,7 @@
   // chip family for the Benchmark filter buttons
   SE.BENCH_GROUPS = [['all', 'All chips'], ['mine', 'Yours'], ['pc', 'Desktop & laptop'], ['ws', 'Workstation & server'], ['home', 'Home & consoles'], ['mobile', 'Phone & embedded'], ['mcu', 'Microcontrollers']];
   const OLD = { ttl: 'mcu', i4004: 'mcu', i8008: 'mcu', tms1000: 'mcu', i8080: 'home pc', m6800: 'home', m6502: 'home', z80: 'home', m68000: 'ws home', ppro: 'ws', m1: 'pc mobile' };
-  const PT = { mcu: 'mcu', pc: 'pc', laptop: 'pc', work: 'ws', dc: 'ws', phone: 'mobile', gpu: 'pc', tpu: 'ws' };
+  const PT = { mcu: 'mcu', pc: 'pc', laptop: 'pc', work: 'ws', dc: 'ws', phone: 'mobile', gpu: 'pc', tpu: 'ws', console: 'home', handheld: 'mobile' };
   SE.benchGroupsOf = function (r) {
     if (r.grp) return r.grp;
     if (r.prod && r.ptype) return (PT[r.ptype] || 'pc').split(' ');

@@ -77,7 +77,7 @@
     const p = { id: 'P' + (S.nextId = (S.nextId || 0) + 1), type: typeId, name: name || (S.cpu.name.split('-')[0] + '-' + typeId.toUpperCase() + ' 1'), gen: 1, d: design(t), launched: S.day, refreshed: S.day, price: t.price, wafers: 40, share: 0, hist: [] };
     p.price = SE.prodBestPrice(p).p; S.products.push(p);
     SE.logUp('prod:' + p.type, 'Launched ' + p.name + ' (' + t.name + ')', 'up');
-    SE.news('PRODUCT LAUNCH: ' + p.name + ' - ' + t.name + ' (modeled score ' + Math.round(p.d.score) + ', ' + fmt$(p.price) + ').', 'good');
+    { const sg = SE.binDesign && SE.S.mode !== 'alt' ? SE.binDesign(p.d, p.type).score : p.d.score; SE.news('PRODUCT LAUNCH: ' + p.name + ' - ' + t.name + ' (modeled score ' + Math.round(sg) + (sg < p.d.score * 0.99 ? ', speed grade 15% above its market' : '') + ', ' + fmt$(p.price) + ').', 'good'); }
     return '';
   };
   SE.prodRefresh = function (id) {

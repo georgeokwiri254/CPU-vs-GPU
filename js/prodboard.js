@@ -116,7 +116,7 @@
   /* ---------------------------------------------------------------- board layouts per product type
    * each part: [id, kind, x, y, w, h]; each bus: [from, to, colour, label] */
   function layout(p) {
-    const t = p.type, c = SE.pcfg(p), parts = [], bus = [], art = [];
+    const t = (SE.ptype(p.type) || {}).look || p.type, c = SE.pcfg(p), parts = [], bus = [], art = [];
     const add = (id, kind, x, y, w, h, draw) => parts.push({ id, kind, x, y, w, h, draw });
     if (t === 'pc' || t === 'work' || t === 'dc') {
       const dual = t === 'dc', fill = t === 'pc' ? 'qPcbBlack' : 'qPcb';
