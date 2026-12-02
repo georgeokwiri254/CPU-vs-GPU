@@ -18,9 +18,16 @@
   const hist = () => SE.S && SE.S.mode !== 'alt';
   // 🚀 catch-up programme (catchup.js): for 12 months the window is 18 months and nothing is held back
   SE.catchUpOn = () => !!(SE.S && SE.S.catchUp && SE.S.catchUp.until > SE.S.day);
-  SE.preWin = () => SE.catchUpOn() ? 1.5 : SE.PRE_WINDOW;
+  // during catch-up the window reaches at least 18 months AND always the next generation (the earliest
+  // technology not researched yet), so there is always something to work on; the early premium still applies
+  SE.nextGenYear = () => { const S = SE.S; let y = Infinity; SE.RESEARCH.forEach(r => { const st = S.research[r.id]; if (st && st.state !== 'done' && r.cat !== 'Quantum' && r.year < y) y = r.year; }); return y; };
+  // ... but only while a rival chip still beats ours: the programme lets you CATCH UP, not leapfrog history.
+  // Once level or ahead, the normal window and the "real inventor first" rule apply again (checked once a day).
+  let behindDay = -1, behindVal = false;
+  SE.catchUpBehind = () => { const S = SE.S; if (!SE.catchUpOn()) return false; if (behindDay !== S.day) { behindDay = S.day; behindVal = SE.catchUpThreat ? !!SE.catchUpThreat() : true; } return behindVal; };
+  SE.preWin = () => { if (!SE.catchUpBehind()) return SE.PRE_WINDOW; const gap = SE.nextGenYear() - SE.yearFrac() + 1 / 12; return Math.max(1.5, isFinite(gap) ? gap : 0); };
   SE.preOpen = (r) => hist() && SE.yearFrac() >= r.year - SE.preWin() && SE.yearFrac() < r.year;   // inside the early window
-  SE.readyFrom = (r) => SE.catchUpOn() ? r.year - 5 : r.year + SE.FOLLOW_LAG;                                                      // earliest finish (fractional year)
+  SE.readyFrom = (r) => SE.catchUpBehind() ? r.year - 5 : r.year + SE.FOLLOW_LAG;                                                      // earliest finish (fractional year)
   SE.readyFromDay = (r) => { const y = Math.floor(SE.readyFrom(r)), m = Math.round((SE.readyFrom(r) - y) * 12); return SE.dayOf(y + '-' + String(m + 1).padStart(2, '0') + '-01'); };
   SE.openFromDay = (r) => { const t = r.year - SE.preWin(), y = Math.floor(t), m = Math.round((t - y) * 12); return SE.dayOf(y + '-' + String(m + 1).padStart(2, '0') + '-01'); };
 
@@ -57,5 +64,6 @@
   SE.researchHeld = (a) => !!held(a);
   // restore: apply the window to saves at once
   const baseRestore = SE.restore;
-  SE.restore = function (j) { const s = baseRestore(j); SE.refreshResearch(); return s; };
+  // (new research added since the save was made gets its entry first, or refreshResearch would crash)
+  SE.restore = function (j) { const s = baseRestore(j); SE.RESEARCH.forEach(r => { if (!s.research[r.id]) s.research[r.id] = { state: 'locked', tries: 0 }; }); SE.refreshResearch(); return s; };
 })(window.SE);
