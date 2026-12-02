@@ -27,7 +27,8 @@
     const r = await api(path); if (r.status === 404) return null;
     if (!r.ok) throw new Error(r.status === 401 ? 'token refused (check it)' : r.status === 403 ? 'no permission (token needs Contents: read & write on this repo)' : 'GitHub error ' + r.status);
     const j = await r.json(); let text = j.content ? b64d(j.content) : null;
-    if (!text && j.download_url) text = await (await fetch(j.download_url, { cache: 'no-store' })).text();
+    // files over 1 MB come without content: ask api.github.com for the raw file (works up to 100 MB; raw.githubusercontent.com is blocked by the page's security policy)
+    if (!text) { const rr = await api(path, { headers: { Accept: 'application/vnd.github.raw' } }); if (!rr.ok) throw new Error('GitHub error ' + rr.status + ' reading ' + path); text = await rr.text(); }
     return { sha: j.sha, text };
   }
   async function putFile(path, text, msg, sha) {
