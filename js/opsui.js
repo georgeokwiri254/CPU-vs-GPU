@@ -239,7 +239,7 @@
     const S = SE.S; if (!S.production && rows[0]) rows[0].name += ' · retired';
     SE.prods().forEach(p => {
       const t = SE.ptype(p.type), c = p.d.cpu || Object.assign({}, S.cpu, { bits: p.d.bits, transistors: p.d.transistors, featureUm: p.d.featureUm, maxKHz: p.d.kHz });
-      rows.splice(1, 0, { name: t.icon + ' ' + p.name + ' (yours' + (S.flagship === p.id ? ', ★ flagship' : '') + ')', yr: SE.dateOf(p.refreshed).getUTCFullYear(), c, b: SE.benchOf(c, S.board, p.d.kHz), k: p.d.kHz, me: true, prod: true, ctype: t.name, price: p.price, score0: p.d.score });
+      rows.splice(1, 0, { name: t.icon + ' ' + p.name + ' (yours' + (S.flagship === p.id ? ', ★ flagship' : '') + ')', yr: SE.dateOf(p.refreshed).getUTCFullYear(), c, b: SE.benchOf(c, S.board, p.d.kHz), k: p.d.kHz, me: true, prod: true, ptype: p.type, ctype: t.name, price: p.price, score0: p.d.score });
     });
   };
   U.hudScore = () => SE.flagScore();

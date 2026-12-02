@@ -221,11 +221,18 @@ window.UI = (function () {
     rows.push({ name: S.cpu.name + ' rev ' + S.cpu.rev + ' (yours)', yr: SE.year(), c: S.cpu, b: mine, me: true, k: SE.clockKHz() });
     if (S.pending.length) { const nk = S.next.maxKHz; rows.push({ name: 'Next revision (tape-out' + (nk > S.board.crystalKHz ? ' + faster crystal)' : ')'), yr: SE.year(), c: S.next, b: SE.benchOf(S.next, S.board, nk), next: true, k: nk }); }
     SE.rivalsNow().forEach(r => rows.push({ id: r.id, name: r.name, maker: r.maker, yr: r.date ? r.date.slice(0, 4) : r.from, c: r, b: SE.benchOf(r), k: r.kHz, price: SE.rivalPrice(r), prov: r.prov }));
-    if (U.benchExtra) U.benchExtra(rows); rows.forEach(r => r.score = r.score0 || SE.scoreFrom(r.b));
-    const max = Math.max(...rows.map(r => r.score));
+    if (U.benchExtra) U.benchExtra(rows);
+    const mkt = rows.slice();   // market rivals only: the explainer keeps comparing against these
+    if (SE.benchChipsNow) SE.benchChipsNow().forEach(r => rows.push({ id: r.id, name: r.name, maker: r.maker, yr: r.date.slice(0, 4), c: r, b: SE.benchOf(r), k: r.kHz, price: r.price ? SE.rivalPrice(r) : null, prov: r.prov, ctype: r.ctype, grp: r.grp, bonly: 1 }));
+    rows.forEach(r => r.score = r.score0 || SE.scoreFrom(r.b));
+    const G = SE.BENCH_GROUPS || [['all', 'All chips']], grp = G.some(g => g[0] === U.benchGrp) ? U.benchGrp : 'all';
+    const inGrp = (r, g) => { const mine = !!(r.me || r.next); if (g === 'all') return true; if (g === 'mine') return mine; if (mine) return U.benchMineAlways !== false; return (SE.benchGroupsOf ? SE.benchGroupsOf(r) : ['pc']).includes(g); };
+    const cnt = (g) => rows.filter(r => !(r.me || r.next) || g === 'mine').filter(r => inGrp(r, g)).length;
+    const shown = rows.filter(r => inGrp(r, grp));
+    const max = Math.max(...shown.map(r => r.score));
     const running = U.benchRun && performance.now() - U.benchRun < 1400;
     const last = S.bench;
-    const bs = U.benchSort && U.benchSort.k ? U.benchSort : null, col = bs && BCOLS.find(c => c[0] === bs.k), view = rows.slice();
+    const bs = U.benchSort && U.benchSort.k ? U.benchSort : null, col = bs && BCOLS.find(c => c[0] === bs.k), view = shown.slice();
     if (col) { const val = (r) => col[3](r, S); view.sort((a, b) => { const x = val(a), y = val(b); if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * bs.d; }); }
     return `<h2>Benchmark <em>lab</em> <span class="badge-model">MODELED ESTIMATE · NOT MANUFACTURER DATA</span></h2>
       <p class="lead">Every chip is run through the same four test programs in a simplified engineering model. Score 100 = Intel 4004. Only processors that exist in ${SE.year()} are shown.</p>
@@ -233,11 +240,13 @@ window.UI = (function () {
         ${last ? `<span class="stat">Last run ${SE.fmtDate(last.d)}: score <b class="c">${num(last.score)}</b></span>` : '<span class="muted">Not run yet.</span>'}</div>
       ${running ? `<div class="panel">${SE.TASKS.map((t, i) => `<div class="hbar"><span>${t.name}</span><div class="b"><i style="width:0;animation:fillbar 1.2s ${i * 0.15}s ease-out forwards"></i></div></div>`).join('')}<style>@keyframes fillbar{to{width:100%}}</style></div>` : ''}
       <h3>Results</h3>
-      <p class="muted" style="font-size:11px;margin:0 0 4px">Click a column heading to sort (click again to reverse, a third time to reset).${bs ? ' <button class="btn sm" data-act="bsort" data-k="">Reset order</button>' : ''}</p>
+      <div class="seg bgrp" style="flex-wrap:wrap;margin:0 0 6px">${G.map(g => `<button data-act="bgrp" data-g="${g[0]}" class="${grp === g[0] ? 'on' : ''}">${g[1]} <small class="muted">${cnt(g[0])}</small></button>`).join('')}</div>
+      ${grp !== 'all' && grp !== 'mine' ? `<div style="margin:0 0 4px"><button class="btn sm ${U.benchMineAlways !== false ? 'acid' : ''}" data-act="bmine">${U.benchMineAlways !== false ? '✓ Your chips shown to compare' : '○ Your chips hidden'}</button></div>` : ''}
+      <p class="muted" style="font-size:11px;margin:0 0 4px">Chips marked <b>bench only</b> (workstations, servers, consoles, phones, microcontrollers…) are here to compare speed; they do not compete with your chipset for customers. Click a column heading to sort (click again to reverse, a third time to reset).${bs ? ' <button class="btn sm" data-act="bsort" data-k="">Reset order</button>' : ''}</p>
       <table class="t bsort"><tr>${BCOLS.map(c => `<th class="${c[2] ? 'n' : ''}${bs && bs.k === c[0] ? ' on' : ''}" data-act="bsort" data-k="${c[0]}" title="Sort by ${c[1]}">${c[1]}${bs && bs.k === c[0] ? (bs.d > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr>
-        ${view.map(r => `<tr class="${r.me ? 'me' : ''}"><td>${esc(r.name)}${r.prov ? ' ' + tag(r.prov.split(' ')[0]) : ''}</td><td class="ctype">${esc(U.chipType(r))}</td><td>${r.yr}</td><td class="n">${r.c.bits}</td><td class="n">${SE.fmtHz(r.k)}</td><td class="n">${ipsF(r.b.ips)}</td><td class="n">${tF(r.b.add / 1e6)}</td><td class="n">${tF(r.b.mul / 1e3)}</td><td class="n">${tF(r.b.mem / 1e3)}</td><td class="n"><b>${num(r.score)}</b></td><td class="n">${r.me && !r.prod ? fm(S.price) : r.price ? fm(r.price) : '—'}</td></tr>`).join('')}</table>
+        ${view.map(r => `<tr class="${r.me ? 'me' : ''}"><td>${esc(r.name)}${r.prov ? ' ' + tag(r.prov.split(' ')[0]) : ''}</td><td class="ctype">${esc(U.chipType(r))}${r.bonly ? '<br><small class="muted" title="Shown for speed comparison only: not a rival in your chipset market">bench only</small>' : ''}</td><td>${r.yr}</td><td class="n">${r.c.bits}</td><td class="n">${SE.fmtHz(r.k)}</td><td class="n">${ipsF(r.b.ips)}</td><td class="n">${tF(r.b.add / 1e6)}</td><td class="n">${tF(r.b.mul / 1e3)}</td><td class="n">${tF(r.b.mem / 1e3)}</td><td class="n"><b>${num(r.score)}</b></td><td class="n">${r.me && !r.prod ? fm(S.price) : r.price ? fm(r.price) : '—'}</td></tr>`).join('')}</table>
       <div class="panel" style="margin-top:10px">${view.map(r => `<div class="hbar ${r.me ? 'me' : ''}"><span>${esc(r.name)}</span><div class="b"><i style="width:${r.score / max * 100}%"></i></div><em>${num(r.score)}</em></div>`).join('')}</div>
-      ${U.benchExplain ? U.benchExplain(rows) : ''}
+      ${U.benchExplain ? U.benchExplain(mkt) : ''}
       <h3>How the numbers are worked out</h3>
       <div class="grid2"><div>
         <div class="formula">CPU time = Instructions × CPI / f<small>Instructions = how many steps the program needs · CPI = clock ticks per instruction (${(S.cpu.clocksPerCycle * S.cpu.avgCycles).toFixed(1)} for your chip) · f = clock frequency in Hz (${num(SE.clockKHz() * 1000)} Hz)</small></div>
@@ -387,6 +396,8 @@ window.UI = (function () {
   /* ---------------------------------------------------------------- actions */
   const ACT = {
     bsort: (el) => U.benchSortClick(el.dataset.k),
+    bgrp: (el) => { U.benchGrp = el.dataset.g; page(); },
+    bmine: () => { U.benchMineAlways = U.benchMineAlways === false; page(); },
     newco: () => { closeModal(); screen('newco'); }, toTitle: () => screen('title'), startGame, loadMenu, prologue: () => { U.proIdx = 0; prologue(); }, proNext: () => { U.proIdx++; prologue(); }, proPrev: () => { U.proIdx--; prologue(); },
     previewModern, closeModal, menu, newsLog,
     inject: (el) => { const v = Math.floor(+(el.dataset.v || $('injAmt').value)); if (!(v > 0)) return toast('Enter an amount above $0.', 'bad'); SE.addCash(v); toast('Injected ' + fm(v) + ' into ' + SE.S.company + '.', 'good'); hud(); side(); if (U.tab !== 'board') page(); menu(); },
