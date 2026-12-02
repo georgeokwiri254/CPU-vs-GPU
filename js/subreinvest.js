@@ -31,7 +31,8 @@
       if (sub.power !== 'act') return;
       expand(sub);                                          // expansion first: it is the best use of money
       const l = sub.hist[sub.hist.length - 1] || {}, spare = SE.subSpare(sub), rev = l.rev || 0;
-      const policy = spare <= 0 ? Math.min(sub.rndPct, 5) : spare > rev * 6 ? 20 : 10;
+      let policy = spare <= 0 ? Math.min(sub.rndPct, 5) : spare > rev * 6 ? 20 : 10;
+      if (sub.quality >= 99 && rev > 0) policy = Math.min(policy, Math.max(2, Math.ceil(0.4 * qCost(sub) / (1 + Math.pow(sub.quality / 70, 3)) / rev * 100 * 1.3)));   // at the top: only upkeep (quality fades 0.35/mo)
       let extraPct = 0;
       if (spare > 0 && sub.quality < 98 && rev > 0) {
         const spend = Math.min(spare * 0.1, qCost(sub));     // at most about +1 quality point a month

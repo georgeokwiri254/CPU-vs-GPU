@@ -107,7 +107,7 @@
     return '';
   };
   const subOf = (id) => SE.subs().find(x => x.id === id);
-  SE.lvlCost = (sub) => Math.round(SE.seg(sub.seg).lvl * Math.pow(sub.lvl, 1.25) * SE.infl() / 100) * 100;
+  SE.lvlCost = (sub) => Math.round(SE.seg(sub.seg).lvl * Math.pow(sub.lvl, 1.25) * SE.infl() * (SE.subScale ? SE.subScale(sub) : 1) / 100) * 100;   // bigger plants (subscale.js) cost more per level
   SE.subUpgrade = function (id) {
     const sub = subOf(id); if (!sub) return 'Not found.'; if (sub.lvl >= 10) return 'Already at the top capacity level.';
     const c = SE.lvlCost(sub); if (sub.cash < c) return sub.name + ' needs ' + fmt$(c) + ' in its own cash. Inject capital first.';
@@ -164,8 +164,8 @@
       const s = SE.seg(sub.seg), P = SE.SUB_PRICE[sub.price], inf = SE.infl(), market = SE.segMarket(s);
       // the CEO runs it: with power, they add capacity when it is nearly full and the money is there
       sub.share += (SE.subTarget(sub) - sub.share) * 0.3;
-      const capRev = sub.lvl * s.cap * inf, want = market * sub.share * P.price, rev = Math.min(want, capRev), util = capRev ? rev / capRev : 0;
-      const cogs = rev * s.cogs * (1.05 - sub.quality / 400), fixed = s.fix * Math.pow(sub.lvl, 0.8) * inf, ceoPay = sub.ceo.salary, rnd = rev * sub.rndPct / 100;
+      const sc = SE.subScale ? SE.subScale(sub) : 1, capRev = sub.lvl * s.cap * inf * sc, want = market * sub.share * P.price, rev = Math.min(want, capRev), util = capRev ? rev / capRev : 0;
+      const cogs = rev * s.cogs * (1.05 - sub.quality / 400), fixed = s.fix * Math.pow(sub.lvl, 0.8) * inf * Math.pow(sc, 0.8), ceoPay = sub.ceo.salary, rnd = rev * sub.rndPct / 100;
       const pre = rev - cogs - fixed - ceoPay - rnd - (sub.mOther || 0);
       let tax = 0; if (pre > 0) { const tx = Math.max(0, pre - (sub.lossCF || 0)); sub.lossCF = Math.max(0, (sub.lossCF || 0) - pre); tax = tx * SE.taxRate(); } else sub.lossCF = (sub.lossCF || 0) - pre;
       const net = pre - tax; sub.cash += net;

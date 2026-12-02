@@ -16,7 +16,7 @@
   // section for the inspector of one part
   U.upHistory = function (part) {
     const all = log(part), ups = all.filter(isUpgrade), mine = ups.filter(e => e.role === 'founder').length, lead = ups.length - mine;
-    const rows = all.slice(0, 25).map(e => `<div class="uh ${e.k}"><span class="uh-i" data-tip="${KIND[e.k][1]}">${KIND[e.k][0]}</span><div><div>${esc(e.t)}</div><small class="mono muted">${SE.fmtDate(e.d)}</small> · ${whoTxt(e)}</div></div>`).join('');
+    const rows = all.slice(0, 25).map(e => `<div class="uh ${e.k}"><span class="uh-i" data-tip="${(KIND[e.k] || KIND.up || ['🔧', ''])[1]}">${(KIND[e.k] || KIND.up || ['🔧', ''])[0]}</span><div><div>${esc(e.t)}</div><small class="mono muted">${SE.fmtDate(e.d)}</small> · ${whoTxt(e)}</div></div>`).join('');
     const old = SE.S.upLogFrom > 0 ? `<div class="muted" style="font-size:11px;margin-top:4px">History is recorded from ${SE.fmtDate(SE.S.upLogFrom)} (this save is older than the feature).</div>` : '';
     return `<div class="sec"><h4>Upgrade history · who did it <span class="tag est">${ups.length}</span></h4>
       ${ups.length ? `<div class="uh-sum"><span>⭐ You: <b class="a">${mine}</b></span><span>👔 Leaders: <b class="g">${lead}</b></span>${ups[0] ? `<span>Last: ${SE.fmtDate(ups[0].d)}</span>` : ''}</div>` : ''}
@@ -25,7 +25,7 @@
   // recent upgrades on the whole board, for the lab overview
   U.upRecent = function () {
     const all = log().filter(e => e.k !== 'rstart').slice(0, 6); if (!all.length) return '';
-    return `<div class="sec"><h4>🔧 Recent upgrades on the board</h4>${all.map(e => `<div class="uh ${e.k}"><span class="uh-i">${KIND[e.k][0]}</span><div><div>${esc(e.t)}</div><small class="mono muted">${SE.fmtDate(e.d)}</small> · ${whoTxt(e)} <small class="muted">· ${esc((SE.COMPONENTS[e.part] || {}).short || e.part)}</small></div></div>`).join('')}<div class="muted" style="font-size:11px">Click a part to see its full history.</div></div>`;
+    return `<div class="sec"><h4>🔧 Recent upgrades on the board</h4>${all.map(e => `<div class="uh ${e.k}"><span class="uh-i">${(KIND[e.k] || KIND.up || ['🔧', ''])[0]}</span><div><div>${esc(e.t)}</div><small class="mono muted">${SE.fmtDate(e.d)}</small> · ${whoTxt(e)} <small class="muted">· ${esc((SE.COMPONENTS[e.part] || {}).short || e.part)}</small></div></div>`).join('')}<div class="muted" style="font-size:11px">Click a part to see its full history.</div></div>`;
   };
 
   // board badges: number of upgrades per part, at the top-right of the part
