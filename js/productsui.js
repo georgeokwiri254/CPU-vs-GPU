@@ -164,7 +164,7 @@
   // right panel: explain a block of a product design
   U.blockCard = function (sid) {
     const [bid, pid] = sid.slice(2).split(':'), info = B[bid], p = SE.prods().find(x => x.id === pid); if (!info || !p) return '';
-    const t = SE.ptype(p.type), d = p.d, l = p.hist[p.hist.length - 1] || {}, rel = d.score / SE.rivalTop(), col = info[1];
+    const t = SE.ptype(p.type), d = p.d, l = p.hist[p.hist.length - 1] || {}, rel = d.score / SE.rivalTop(p.type), col = info[1];
     const extra = { core: `This design has <b>${d.cores}</b> core${d.cores > 1 ? 's' : ''}, ${d.bits}-bit${d.fpu ? ', with an FPU' : ''}${d.simd ? ' and SIMD' : ''}${d.x64 ? ', 64-bit' : ''}.`, cache: d.cache ? 'On-chip cache researched.' : '🔒 Research "On-chip cache memory" to add it.', igpu: d.igpu ? 'Graphics researched.' : '🔒 Needs "3D graphics accelerator" research.', npu: d.npu ? 'AI engine researched.' : '🔒 Needs "AI accelerator" research.', hbm: d.hbm ? 'HBM researched.' : '🔒 Needs "HBM" research; for now slower memory is used.' }[bid] || '';
     const refreshCost = Math.round(SE.prodLaunchCost(t) * 0.5 / 1000) * 1000;
     return `<div class="side-h"><h3 class="${col}">${esc(info[0])}</h3><button class="btn sm" data-act="deselect">✕</button></div>
@@ -172,7 +172,7 @@
       <div class="sec"><h4>1 · What it is</h4>${esc(info[2])}</div>
       <div class="sec"><h4>Signals: input → process → output</h4><div class="formula">${esc(info[3])}</div></div>
       ${extra ? `<div class="sec"><h4>In this design</h4>${extra}</div>` : ''}
-      <div class="sec"><h4>The product</h4><table class="kv"><tr><td>Score vs best rival</td><td class="${rel >= 1 ? 'a' : 'r'}">${num(d.score)} / ${num(SE.rivalTop())} (${Math.round(rel * 100)}%)</td></tr><tr><td>Price</td><td>${fm(p.price)}</td></tr><tr><td>Unit cost</td><td>${fm(SE.prodUnitCost(p))}</td></tr><tr><td>Sold last month</td><td>${num(l.units || 0)} (${pct(p.share || 0, 1)} share)</td></tr><tr><td>Capacity</td><td>${num(SE.prodCapacity(p))} / month (${p.wafers} wafers)</td></tr><tr><td>Revenue last month</td><td>${fm(l.rev || 0)}</td></tr></table>
+      <div class="sec"><h4>The product</h4><table class="kv"><tr><td>Score vs best rival</td><td class="${rel >= 1 ? 'a' : 'r'}">${num(d.score)} / ${num(SE.rivalTop(p.type))} (${Math.round(rel * 100)}%)</td></tr><tr><td>Price</td><td>${fm(p.price)}</td></tr><tr><td>Unit cost</td><td>${fm(SE.prodUnitCost(p))}</td></tr><tr><td>Sold last month</td><td>${num(l.units || 0)} (${pct(p.share || 0, 1)} share)</td></tr><tr><td>Capacity</td><td>${num(SE.prodCapacity(p))} / month (${p.wafers} wafers)</td></tr><tr><td>Revenue last month</td><td>${fm(l.rev || 0)}</td></tr></table>
         <div class="row-btns" style="margin-top:6px"><button class="btn sm acid" data-act="pRefresh" data-id="${p.id}">New generation (${fm(refreshCost)})</button><button class="btn sm gold" data-act="pExpand" data-id="${p.id}">+${SE.prodExpandAdd(p)} wafers (${fm(SE.prodExpandCost(p))})</button></div></div>
       <div class="sec"><h4>Where it is used</h4><div class="muted">${esc(t.desc)}<br><b style="color:#fff">Real examples:</b> ${esc(t.real)}</div></div>
       ${U.upHistory ? U.upHistory('prod:' + p.type) : ''}`;
@@ -189,7 +189,7 @@
         ${mine ? `<div class="act"><button class="btn sm cyan" data-act="pShow" data-id="${mine.id}">View design on board</button></div>` : open ? `<div class="act"><button class="btn ${S.cash >= cost ? 'acid' : ''}" data-act="pLaunch" data-type="${t.id}" ${S.cash >= cost ? '' : 'disabled'}>🚀 Launch</button></div>` : `<div class="why" style="color:var(--muted)">Research "${esc(r ? r.name : '?')}" to unlock.</div>`}</div>`;
     };
     const row = (p) => {
-      const t = SE.ptype(p.type), l = p.hist[p.hist.length - 1] || {}, rel = p.d.score / SE.rivalTop(), refreshCost = Math.round(SE.prodLaunchCost(t) * 0.5 / 1000) * 1000;
+      const t = SE.ptype(p.type), l = p.hist[p.hist.length - 1] || {}, rel = p.d.score / SE.rivalTop(p.type), refreshCost = Math.round(SE.prodLaunchCost(t) * 0.5 / 1000) * 1000;
       return `<div class="panel prod ${U.sel && U.sel.id === 'f_prod:' + p.id ? 'picked' : ''}"><div class="seat-h"><span class="role c clickable" data-act="opsSel" data-id="f_prod:${p.id}" title="Show quality, brand, price rating and competitors">${t.icon} ${esc(p.name)} ›</span><span class="tag est">GEN ${p.gen}</span>${SE.S.flagship === p.id ? '<span class="tag real">★ FLAGSHIP</span>' : ''}</div>${U.prodStrip ? U.prodStrip(p) : ''}
         <div class="tiles" style="margin:6px 0"><div class="tile"><small>Score vs rival</small><b class="${rel >= 1 ? 'a' : 'r'}">${Math.round(rel * 100)}%</b></div><div class="tile"><small>Share</small><b class="c">${pct(p.share || 0, 1)}</b></div><div class="tile"><small>Sold / capacity</small><b>${num(l.units || 0)} / ${num(SE.prodCapacity(p))}</b></div>
           <div class="tile"><small>Revenue / mo</small><b class="g">${fm(l.rev || 0)}</b></div><div class="tile"><small>Gross / mo</small><b class="${(l.gross || 0) < 0 ? 'r' : 'a'}">${fm(l.gross || 0)}</b></div><div class="tile"><small>Unit cost</small><b>${fm(SE.prodUnitCost(p))}</b></div></div>

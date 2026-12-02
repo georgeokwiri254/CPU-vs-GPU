@@ -16,7 +16,7 @@
   SE.LEAD_CAP = 1.15;
   const tempAt = (k) => 25 + SE.cpuPower(SE.S.cpu, k) * (SE.S.board.theta || 90);
   const scoreAt = (k) => SE.scoreFrom(SE.benchOf(SE.S.cpu, SE.S.board, k * (tempAt(k) > SE.SAFE_TEMP ? 0.8 : 1)));
-  const bestRival = () => Math.max(0, ...SE.rivalsNow().map(r => SE.rivalScore(r)));
+  const bestRival = () => SE.bestRivalScore ? SE.bestRivalScore() : Math.max(0, ...SE.rivalsNow().map(r => SE.rivalScore(r)));   // desktop market (permarket.js)
   // the clock the CTO wants: safe temperature, and only a modest lead when ahead
   SE.coolPlan = function () {
     const S = SE.S, max = S.cpu.maxKHz, now = SE.clockKHz(), riv = bestRival();

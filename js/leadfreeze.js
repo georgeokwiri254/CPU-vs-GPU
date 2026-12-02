@@ -17,7 +17,7 @@
   SE.leadFreeze = function () {
     const S = SE.S; if (!hist() || !S) return null;
     if (fDay === S.day && fVal !== undefined) return fVal;
-    fDay = S.day; const me = SE.ourBest(), riv = SE.bestRivalScore(), top = SE.rivalsNow().sort((a, b) => SE.rivalScore(b) - SE.rivalScore(a))[0];
+    fDay = S.day; const me = SE.ourBest(), riv = SE.bestRivalAll ? SE.bestRivalAll() : SE.bestRivalScore(), top = (SE.rivalsAll ? SE.rivalsAll() : SE.rivalsNow()).sort((a, b) => SE.rivalScore(b) - SE.rivalScore(a))[0];
     fVal = riv > 0 && me > riv * SE.LEAD_FREEZE ? { me, riv, lead: me / riv, rival: top ? top.name : 'the best rival' } : null;
     return fVal;
   };
@@ -30,8 +30,8 @@
   // speed grade: a new product chip ships at a clock that keeps it at most ~15% above the best
   // rival (SE.LEAD_CAP, cooling.js), like Intel shipping a slower grade first. Faster grades follow
   // with later generations once rivals catch up.
-  SE.binDesign = function (d) {
-    const riv = SE.bestRivalScore(), cap = riv * (SE.LEAD_CAP || 1.15);
+  SE.binDesign = function (d, type) {   // type: the product line, so each market is capped against ITS best rival (permarket.js)
+    const riv = SE.bestRivalScore(type), cap = riv * (SE.LEAD_CAP || 1.15);
     if (!hist() || !riv || !d || d.score <= cap) return d;
     let k = d.kHz;
     for (let i = 0; i < 4; i++) { const s = SE.scoreOf(d.cpu || SE.S.cpu, SE.S.board, k); if (s <= cap * 1.005) break; k = Math.max(1, Math.floor(k * cap / s)); }
@@ -41,13 +41,13 @@
   if (baseRefresh) SE.prodRefresh = function (id) {
     const f = SE.leadFreeze(); if (f) return msg(f);
     const p = SE.prods().find(x => x.id === id);
-    if (p && hist()) { const nd = SE.binDesign(SE.prodDesign(SE.ptype(p.type))); if (nd.score <= p.d.score * 1.05) return 'Our chips already sell at the fastest speed grade the market needs (about ' + Math.round(((SE.LEAD_CAP || 1.15) - 1) * 100) + '% above the best rival). A faster grade comes when a rival catches up.'; }
-    const why = baseRefresh(id); if (!why && p) p.d = SE.binDesign(p.d); return why;
+    if (p && hist()) { const nd = SE.binDesign(SE.prodDesign(SE.ptype(p.type)), p.type); if (nd.score <= p.d.score * 1.05) return 'Our chips already sell at the fastest speed grade the market needs (about ' + Math.round(((SE.LEAD_CAP || 1.15) - 1) * 100) + '% above the best rival). A faster grade comes when a rival catches up.'; }
+    const why = baseRefresh(id); if (!why && p) p.d = SE.binDesign(p.d, p.type); return why;
   };
   const baseLaunch = SE.prodLaunch;
   if (baseLaunch) SE.prodLaunch = function (typeId, name) {
     const before = SE.prods().map(p => p.id), why = baseLaunch(typeId, name);
-    if (!why) SE.prods().filter(p => !before.includes(p.id)).forEach(p => { p.d = SE.binDesign(p.d); });
+    if (!why) SE.prods().filter(p => !before.includes(p.id)).forEach(p => { p.d = SE.binDesign(p.d, p.type); });
     return why;
   };
 
@@ -67,7 +67,7 @@
   const baseAdvice = SE.advice;
   SE.advice = function () {
     let out = baseAdvice(); const f = SE.leadFreeze();
-    if (hist()) out = out.filter(a => { if (!(a.act && a.act.t === 'prefresh')) return true; const p = SE.prods().find(x => x.id === a.act.id); return !p || SE.binDesign(SE.prodDesign(SE.ptype(p.type))).score > p.d.score * 1.05; });
+    if (hist()) out = out.filter(a => { if (!(a.act && a.act.t === 'prefresh')) return true; const p = SE.prods().find(x => x.id === a.act.id); return !p || SE.binDesign(SE.prodDesign(SE.ptype(p.type)), p.type).score > p.d.score * 1.05; });
     if (!f) return out;
     out = out.filter(a => !(a.act && (a.act.t === 'research' || a.act.t === 'prefresh' || a.act.t === 'cool' || (a.act.t === 'upgrade' && (a.act.what === 'tapeout' || a.act.what === 'crystal')))));
     out.unshift({ role: 'cto', pri: 50, title: 'R&D paused: we lead by ' + Math.round((f.lead - 1) * 100) + '%', reason: msg(f) + ' Meanwhile: build capacity, set prices, grow the brand and open new markets.', cost: 0, act: null });

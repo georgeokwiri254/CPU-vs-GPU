@@ -98,7 +98,7 @@
   SE.benchChipsNow = () => SE.BENCH_CPUS.filter(r => SE.dayOf(r.date) <= SE.S.day && (!r.to || SE.year() <= r.to));
   // chip family for the Benchmark filter buttons
   SE.BENCH_GROUPS = [['all', 'All chips'], ['mine', 'Yours'], ['pc', 'Desktop & laptop'], ['ws', 'Workstation & server'], ['home', 'Home & consoles'], ['mobile', 'Phone & embedded'], ['mcu', 'Microcontrollers']];
-  const OLD = { ttl: 'mcu', i4004: 'mcu', i8008: 'mcu', tms1000: 'mcu', i8080: 'home pc', m6800: 'home', m6502: 'home', z80: 'home', m68000: 'ws home', ppro: 'ws pc', m1: 'pc mobile' };
+  const OLD = { ttl: 'mcu', i4004: 'mcu', i8008: 'mcu', tms1000: 'mcu', i8080: 'home pc', m6800: 'home', m6502: 'home', z80: 'home', m68000: 'ws home', ppro: 'ws', m1: 'pc mobile' };
   const PT = { mcu: 'mcu', pc: 'pc', laptop: 'pc', work: 'ws', dc: 'ws', phone: 'mobile', gpu: 'pc', tpu: 'ws' };
   SE.benchGroupsOf = function (r) {
     if (r.grp) return r.grp;

@@ -24,7 +24,7 @@
     const S = SE.S, o = SE.ops(), rev = lastRev(), ps = SE.prods();
     const history = 5 + 9 * Math.log10(1 + (o.cumRev || 0) / 1e5);
     const mshare = rev > 0 ? (S.mktSpend || 0) / rev : 0, marketing = 22 * (1 - Math.exp(-mshare / 0.025)) * (0.7 + SE.execSkill('cmo', 'mkt') / 300);
-    const rels = ps.map(p => Math.min(1.3, p.d.score / SE.rivalTop())).concat(S.production ? [Math.min(1.3, SE.myScore() / Math.max(1, ...SE.rivalsNow().map(r => SE.rivalScore(r)), 1))] : []);
+    const rels = ps.map(p => Math.min(1.3, p.d.score / SE.rivalTop(p.type))).concat(S.production ? [Math.min(1.3, SE.myScore() / Math.max(1, ...SE.rivalsNow().map(r => SE.rivalScore(r)), 1))] : []);
     const q = rels.length ? rels.reduce((a, x) => a + x, 0) / rels.length : 0.5, quality = 26 * (q - 0.5);
     const ratios = ps.map(p => p.price / SE.ptype(p.type).price), pr = ratios.length ? ratios.reduce((a, x) => a + x, 0) / ratios.length : 1;
     const price = pr < 0.55 ? -40 * (0.55 - pr) : pr > 1.6 ? -12 * (pr - 1.6) : 0;

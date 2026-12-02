@@ -330,7 +330,7 @@
       return finish(SE.marketShares().map(x => ({ name: x.name, maker: x.me ? S.company : x.maker, me: !!x.me, q: x.score, price: x.price, share: x.share, brand: x.me ? my : brandOf(x.maker) })));
     }
     if (mid.startsWith('p:')) {
-      const t = SE.ptype(mid.slice(2)), p = SE.prods().find(x => x.type === t.id), top = SE.rivalTop(), rows = [];
+      const t = SE.ptype(mid.slice(2)), p = SE.prods().find(x => x.type === t.id), top = SE.rivalTop(t.id), rows = [];
       let riv = (SE.RIV[t.id] || []).filter(r => yr() >= r[2] && yr() < r[3]);
       if (!riv.length) riv = [['Other chip makers', t.name + 's', 0, 9999, 0.85]];
       const myShare = p ? p.share || 0 : 0, w = riv.map(r => Math.pow(r[4], 1.3) * brandOf(r[0]) / 60), ws = w.reduce((a, x) => a + x, 0);

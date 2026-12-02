@@ -51,7 +51,7 @@
   SE.prodUnitCost = (p) => { const t = SE.ptype(p.type); return SE.waferCost() / SE.goodDies(p.d) + SE.packCost() * t.pack; };
   SE.prodCapacity = (p) => p.wafers * SE.goodDies(p.d);
   SE.prodAppeal = function (p, price) {
-    const t = SE.ptype(p.type), rel = p.d.score / SE.rivalTop();
+    const t = SE.ptype(p.type), rel = p.d.score / SE.rivalTop(p.type);
     return Math.pow(Math.max(0.01, rel), 1.3) * Math.pow(t.price / Math.max(0.5, price), 2) * (1 + 0.1 * SE.S.fab.software) * SE.reliability() * (SE.marketingMult ? SE.marketingMult() : 1);
   };
   SE.prodSales = function (p, price) {
@@ -119,7 +119,7 @@
     const S = SE.S, t = SE.ptype(p.type), h = p.hist, age = (S.day - Math.max(p.launched || 0, p.refreshed || 0)) / 365;
     if (S.flagship === p.id) return { retire: false, why: 'Keep: it is the flagship that carries the company.' };
     if (age < 1 || h.length < 6) return { retire: false, why: 'Keep for now: a line needs a year on the market before it can be judged.' };
-    const l3 = h.slice(-3), l6 = h.slice(-6), best = SE.prodBestPrice(p), top = SE.rivalTop(), rel = p.d.score / top;
+    const l3 = h.slice(-3), l6 = h.slice(-6), best = SE.prodBestPrice(p), top = SE.rivalTop(p.type), rel = p.d.score / top;
     const nd = design(t), relNew = nd.score / top, canGen = nd.score >= p.d.score * 1.25 && relNew >= 0.6;
     const loss = l3.reduce((a, x) => a + x.gross, 0);
     if (l3.every(x => x.gross < 0) && best.g <= 0 && !canGen)
@@ -140,7 +140,7 @@
     S.products.forEach(p => {
       const s = SE.prodSales(p), t = SE.ptype(p.type), used = Math.ceil(s.units / Math.max(1, SE.goodDies(p.d)));
       const cogs = used * SE.waferCost() + s.units * SE.packCost() * t.pack;
-      p.share = s.share; p.hist.push({ d: S.day, units: Math.round(s.units), rev: s.rev, cogs, gross: s.rev - cogs, share: s.share, cap: SE.prodCapacity(p), rel: p.d.score / SE.rivalTop() });
+      p.share = s.share; p.hist.push({ d: S.day, units: Math.round(s.units), rev: s.rev, cogs, gross: s.rev - cogs, share: s.share, cap: SE.prodCapacity(p), rel: p.d.score / SE.rivalTop(p.type) });
       if (p.hist.length > 120) p.hist.shift();
       out.rev += s.rev; out.cogs += cogs;
     });
@@ -153,10 +153,10 @@
     SE.PTYPES.forEach(t => {
       if (!SE.ptypeOpen(t) || SE.prods().some(p => p.type === t.id)) return;
       const probe = { type: t.id, d: design(t), wafers: 40, price: t.price }; probe.price = SE.prodBestPrice(probe).p; const s = SE.prodSales(probe), cost = SE.prodLaunchCost(t);
-      out.push({ role: 'ceo', pri: 86, title: 'Launch ' + t.icon + ' ' + t.name, reason: 'Research unlocked it. Market about ' + Math.round(SE.prodMarket(t)).toLocaleString() + ' units a month. With today\'s technology (score ' + Math.round(probe.d.score) + ' vs best rival ' + Math.round(SE.rivalTop()) + ') we could sell about ' + Math.round(s.units).toLocaleString() + ' a month at ' + fmt$(probe.price) + ' for ' + fmt$(s.gross) + ' gross margin.' + (s.gross > 0 ? ' Payback about ' + Math.max(1, Math.round(cost / s.gross)) + ' months.' : ''), cost, act: { t: 'plaunch', type: t.id } });
+      out.push({ role: 'ceo', pri: 86, title: 'Launch ' + t.icon + ' ' + t.name, reason: 'Research unlocked it. Market about ' + Math.round(SE.prodMarket(t)).toLocaleString() + ' units a month. With today\'s technology (score ' + Math.round(probe.d.score) + ' vs best rival ' + Math.round(SE.rivalTop(t.id)) + ') we could sell about ' + Math.round(s.units).toLocaleString() + ' a month at ' + fmt$(probe.price) + ' for ' + fmt$(s.gross) + ' gross margin.' + (s.gross > 0 ? ' Payback about ' + Math.max(1, Math.round(cost / s.gross)) + ' months.' : ''), cost, act: { t: 'plaunch', type: t.id } });
     });
     SE.prods().forEach(p => {
-      const t = SE.ptype(p.type), nd = design(t), gain = nd.score / p.d.score, age = (S.day - p.refreshed) / 365, cost = Math.round(SE.prodLaunchCost(t) * 0.5 / 1000) * 1000, rel = p.d.score / SE.rivalTop();
+      const t = SE.ptype(p.type), nd = design(t), gain = nd.score / p.d.score, age = (S.day - p.refreshed) / 365, cost = Math.round(SE.prodLaunchCost(t) * 0.5 / 1000) * 1000, rel = p.d.score / SE.rivalTop(p.type);
       if (gain >= 1.25 && age >= 0.75) out.push({ role: 'ceo', pri: 84, title: 'New generation of ' + p.name, reason: 'Our technology moved on: score ' + Math.round(p.d.score) + ' → ' + Math.round(nd.score) + ' (+' + Math.round((gain - 1) * 100) + '%). The product is ' + (rel < 1 ? 'behind' : 'ahead of') + ' the best rival (' + Math.round(rel * 100) + '%).', cost, act: { t: 'prefresh', id: p.id } });
       const bp = SE.prodBestPrice(p), now = SE.prodSales(p);
       if (bp.units >= SE.prodCapacity(p) * 0.97) { const j = p.wafers; p.wafers += SE.prodExpandAdd(p); const g2 = SE.prodBestPrice(p).g; p.wafers = j; const d = g2 - bp.g, c = SE.prodExpandCost(p);
