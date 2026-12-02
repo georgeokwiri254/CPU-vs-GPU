@@ -48,8 +48,8 @@
   SE.subFireDevs = function (id, n) { const sub = SE.subs().find(x => x.id === id); if (!sub) return 'Not found.'; sub.devs = Math.max(0, (sub.devs || 0) - Math.floor(+n || 0)); return ''; };
   // stage: invention (0-6 months) → innovation (6-18) → growth
   SE.subStage = (sub) => { const m = (SE.S.day - sub.founded) / 30.4; return !SE.isSoft(sub) ? { k: 'growth', t: 'Growth', f: 1 } : m < 6 ? { k: 'inv', t: 'Invention', f: 0.15 + m * 0.03 } : m < 18 ? { k: 'innov', t: 'Innovation', f: 0.35 + (m - 6) / 12 * 0.65 } : { k: 'growth', t: 'Growth', f: 1 }; };
-  const baseTarget = SE.subTarget;
-  SE.subTarget = function (sub) { const t = baseTarget(sub); if (!SE.isSoft(sub)) return t; return clamp(t * SE.subStage(sub).f * (1 + Math.min(0.8, (sub.devs || 0) / 60)), 0, 0.45); };
+  const baseAppeal = SE.subAppeal;
+  SE.subAppeal = function (sub) { const a = baseAppeal(sub); if (!SE.isSoft(sub)) return a; return a * SE.subStage(sub).f * (1 + Math.min(0.8, (sub.devs || 0) / 60)); };
   function devMonth() {
     SE.subs().forEach(sub => {
       if (!SE.isSoft(sub) || !sub.devs) return;

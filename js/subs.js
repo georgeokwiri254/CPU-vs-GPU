@@ -154,10 +154,19 @@
   };
 
   /* ------------------------------------------------------------ monthly simulation of every subsidiary */
-  SE.subTarget = function (sub) {
-    const s = SE.seg(sub.seg), P = SE.SUB_PRICE[sub.price];
-    return clamp(0.04 * Math.pow(sub.lvl, 1.1) * Math.pow(sub.quality / 45, 1.2) * P.share * (0.7 + sub.ceo.skill / 100 * 0.6), 0, 0.4);
+  /* Market share has NO cap: customers choose on quality, brand and price (and how well the CEO runs it),
+   * against the rest of the industry (appeal 1). Great products can become a near-monopoly.
+   * Factory size does not change what customers WANT; it only limits what can be SOLD (subscale.js). */
+  SE.subBrand = (sub) => sub.brand != null ? sub.brand : (sub.brand = clamp(20 + ((SE.ops && SE.ops().brand) || 40) * 0.4, 10, 70));
+  SE.subBrandMonth = function (sub, sold) {
+    const parent = (SE.ops && SE.ops().brand) || 40, target = clamp(0.3 * parent + 0.5 * sub.quality + 25 * Math.min(1, (sold || 0) / 0.3), 0, 100);
+    sub.brand = SE.subBrand(sub) + (target - SE.subBrand(sub)) * 0.05;                // reputation builds (and fades) slowly
   };
+  SE.subAppeal = function (sub) {
+    const P = SE.SUB_PRICE[sub.price];
+    return 0.22 * Math.pow(sub.quality / 50, 3) * Math.pow(SE.subBrand(sub) / 50, 1.2) * P.share * (0.7 + sub.ceo.skill / 100 * 0.6);
+  };
+  SE.subTarget = function (sub) { const a = SE.subAppeal(sub); return a / (1 + a); };
   SE.subsMonth = function () {
     const S = SE.S; if (!S.subs) return;
     for (const sub of S.subs.slice()) {
@@ -170,7 +179,8 @@
       let tax = 0; if (pre > 0) { const tx = Math.max(0, pre - (sub.lossCF || 0)); sub.lossCF = Math.max(0, (sub.lossCF || 0) - pre); tax = tx * SE.taxRate(); } else sub.lossCF = (sub.lossCF || 0) - pre;
       const net = pre - tax; sub.cash += net;
       sub.quality = clamp(sub.quality + rnd / (2500 * inf * Math.sqrt(s.m0 / 300000)) * (0.6 + sub.ceo.skill / 150) - 0.35, 5, 100);
-      sub.hist.push({ d: S.day, rev, cogs, fixed: fixed + ceoPay, rnd, pre, tax, net, cash: sub.cash, share: sub.share, util, capex: sub.mCapex || 0, other: sub.mOther || 0, market });
+      const sold = market * P.price > 0 ? rev / (market * P.price) : 0; SE.subBrandMonth(sub, sold);
+      sub.hist.push({ d: S.day, sold, rev, cogs, fixed: fixed + ceoPay, rnd, pre, tax, net, cash: sub.cash, share: sub.share, util, capex: sub.mCapex || 0, other: sub.mOther || 0, market });
       if (sub.hist.length > 120) sub.hist.shift();
       sub.mCapex = 0; sub.mOther = 0;
       if (sub.power === 'act' && util > 0.93 && sub.lvl < 10 && sub.cash > SE.lvlCost(sub) * 1.4) { SE.subUpgrade(sub.id); }

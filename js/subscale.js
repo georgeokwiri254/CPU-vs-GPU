@@ -6,15 +6,17 @@
  *  Now: sub.scale multiplies the size of every level (capacity, fixed costs and the price of the
  *  next level all scale with it). Growing costs real money from the subsidiary's own cash:
  *  8 months of the new monthly capacity (EST capex for plants, offices, servers, tools).
- *  The plant only grows to match demand: level 10 at full size serves 50% of its market, so a
- *  45% share fits. A CEO with "expands on own" power builds when it is 85%+ used, up to +50% a
+ *  The plant only grows to match DEMAND: what customers want from it (its share, set by quality,
+ *  brand and price, with no cap) plus 10% headroom. A CEO with "expands on own" power builds when it is 85%+ used, up to +50% a
  *  month (construction time), keeping its safety reserve. You can also build from the card.
  * ==========================================================================*/
 (function (SE) {
   const CAPEX_MONTHS = 8, STEP = 1.5;
   SE.subScale = (sub) => sub.scale || 1;
-  // plant size needed so 10 levels serve 50% of the market (never smaller than the original size)
-  SE.subNeedScale = function (sub) { const s = SE.seg(sub.seg); return Math.max(1, SE.segMarket(s) * 0.05 / (s.cap * SE.infl())); };
+  // demand in $/month = market x the share customers want x price policy
+  SE.subWant = (sub) => SE.segMarket(SE.seg(sub.seg)) * sub.share * SE.SUB_PRICE[sub.price].price;
+  // plant size needed to make everything customers want, +10% headroom (never smaller than the original size)
+  SE.subNeedScale = function (sub) { const s = SE.seg(sub.seg); return Math.max(1, SE.subWant(sub) * 1.1 / (sub.lvl * s.cap * SE.infl())); };
   const unitCost = (sub) => { const s = SE.seg(sub.seg); return sub.lvl * s.cap * SE.infl() * CAPEX_MONTHS; };   // $ per +1.0 of scale
   SE.subScalePlan = function (sub) {
     const cur = SE.subScale(sub), need = SE.subNeedScale(sub), to = Math.min(need, cur * STEP);
@@ -40,7 +42,7 @@
   if (typeof document === 'undefined' || !window.UI) return;
   const U = window.UI, fm = (x) => U.h.fm(x);
   U.subScaleBox = function (sub) {
-    const p = SE.subScalePlan(sub), s = SE.seg(sub.seg), want = SE.segMarket(s) * sub.share * SE.SUB_PRICE[sub.price].price;
+    const p = SE.subScalePlan(sub), want = SE.subWant(sub);
     const short = want > p.capNow * 1.02;
     return `<div class="muted" style="font-size:11.5px;margin:4px 0">🏗️ Plant size <b style="color:#fff">×${p.cur.toFixed(1)}</b> · makes up to <b class="g">${fm(p.capNow)}</b>/mo · customers want <b class="${short ? 'r' : 'a'}">${fm(want)}</b>/mo${short ? ' (sold out)' : ''}
       ${p.to > p.cur * 1.02 ? ` <button class="btn sm gold" data-act="subScale" data-id="${sub.id}" title="Paid from ${U.h.esc(sub.name)}'s own cash (8 months of the new capacity)">Build bigger plants ×${(p.to / p.cur).toFixed(2)} (${fm(p.cost)})</button>` : ''}</div>`;

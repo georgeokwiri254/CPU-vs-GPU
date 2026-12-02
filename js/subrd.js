@@ -38,8 +38,8 @@
   SE.subRdOpen = (sub, i) => { const p = list(sub)[i]; return !!p && (!hist() || SE.yearFrac() >= p[0] - 0.5); };
   SE.subRdHeld = (sub, i) => { const p = list(sub)[i]; return !!p && hist() && p[0] > 1971 && SE.yearFrac() < p[0] + 0.25; };
   SE.subRdBonus = (sub) => 1 + Math.min(0.5, 0.06 * ((sub.rd && sub.rd.i) || 0));
-  const baseT = SE.subTarget;
-  SE.subTarget = function (sub) { return Math.min(0.45, baseT(sub) * SE.subRdBonus(sub)); };
+  const baseA = SE.subAppeal;
+  SE.subAppeal = function (sub) { return baseA(sub) * SE.subRdBonus(sub); };   // finished R&D projects make customers want it more (no share cap)
   const baseMonth = SE.subsMonth;
   SE.subsMonth = function () {
     baseMonth();
