@@ -63,7 +63,8 @@
     const rivals = SE.ratings ? SE.ratings('main').filter(r => !r.me) : [], top = rivals.length ? Math.max(...rivals.map(r => r.brand)) : 0;
     return `<div class="panel bfund"><h3 style="margin-top:0">📣 Brand fund <span class="tag sim">SIM</span></h3>
       <p class="muted" style="font-size:12.5px">Spend a share of your <b>spare cash</b> (cash minus 6 months of fixed costs = <b class="g">${fm(Math.max(0, S.cash - SE.brandReserve()))}</b>) on brand campaigns every month. Campaigns build brand equity that fades 5% a month, worth up to <b>${SE.BRAND_FUND_MAX}</b> brand points. Real example: Intel Inside (1991) put ~$250M a year into the brand.</p>
-      <div class="row-btns"><div class="seg">${SE.BRAND_FUND_PCTS.map(x => `<button data-act="bfSet" data-v="${x}" class="${(f.on ? f.pct : 0) === x ? 'on' : ''}">${x ? x + '%' : 'Off'}</button>`).join('')}</div><span class="muted" style="font-size:12px">of spare cash / month</span></div>
+      <div class="row-btns"><div class="seg"><button data-act="bfSet" data-v="auto" class="${f.auto !== false ? 'on' : ''}">🤖 Auto: ${S.execs && S.execs.cmo ? 'CMO ' + esc(S.execs.cmo.name) : 'CMO / CEO'} decides</button>${SE.BRAND_FUND_PCTS.map(x => `<button data-act="bfSet" data-v="${x}" class="${f.auto === false && (f.on ? f.pct : 0) === x ? 'on' : ''}">${x ? x + '%' : 'Off'}</button>`).join('')}</div><span class="muted" style="font-size:12px">of spare cash / month${f.auto !== false ? ' · now ' + (f.on ? f.pct + '%' : 'off') + (SE.brandNeed ? ' (brand ' + Math.round(SE.brandNeed().me) + ' vs best rival ' + Math.round(SE.brandNeed().top) + ')' : '') : ''}</span></div>
+      ${f.auto !== false ? '<p class="muted" style="font-size:12px;margin:4px 0 0">Auto: the further behind the best rival brand, the more of the spare cash goes into campaigns (behind by 12+ → 3%, 5+ → 2%, level → 1%, ahead → 0.5% or off). An executive with power to act applies it; otherwise it appears as advice.</p>' : ''}
       <div class="rgrid" style="margin-top:8px">
         <span>Next month</span><div><b class="m">${fm(spend)}</b></div>
         <span>Brand equity</span><div><b>${fm(eq)}</b> → about <b>${fm(steadyEq)}</b> if you keep this up</div>
@@ -74,6 +75,6 @@
   const insert = (html) => { const i = html.indexOf('</h2>'); return i < 0 ? U.brandFundBox() + html : html.slice(0, i + 5) + U.brandFundBox() + html.slice(i + 5); };
   ['finance', 'decisions'].forEach(k => { const base = U.PAGES[k]; if (base) U.PAGES[k] = function () { return insert(base.apply(this, arguments)); }; });
   Object.assign(U.ACT, {
-    bfSet: (t) => { const f = SE.brandFund(), v = +t.dataset.v; f.on = v > 0; if (v > 0) f.pct = v; H.toast(v ? 'Brand fund: ' + v + '% of spare cash a month (' + fm(SE.brandFundSpend()) + ' next month).' : 'Brand fund off.', 'good'); U.refresh(true); }
+    bfSet: (t) => { const f = SE.brandFund(); if (t.dataset.v === 'auto') { f.auto = true; H.toast('Brand fund on auto: the CMO sizes it by how far our brand is behind.', 'good'); U.refresh(true); return; } const v = +t.dataset.v; f.auto = false; f.on = v > 0; if (v > 0) f.pct = v; H.toast(v ? 'Brand fund: ' + v + '% of spare cash a month (' + fm(SE.brandFundSpend()) + ' next month).' : 'Brand fund off.', 'good'); U.refresh(true); }
   });
 })();
