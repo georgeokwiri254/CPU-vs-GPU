@@ -47,12 +47,14 @@
   // a project beyond the normal 6-month window (only the catch-up programme can open it)
   SE.outsideNormal = (r) => r.year - SE.yearFrac() > SE.PRE_WINDOW;
   // catch-up: ONE early project at a time - the one meant to get us past the rival
-  SE.catchUpProject = () => (SE.S.active || []).find(a => a.cu);
+  // (any running project whose real date has not come yet counts as the catch-up project)
+  SE.catchUpProject = () => (SE.S.active || []).find(a => { if (a.cu) return true; const r = SE.RESEARCH.find(x => x.id === a.id); return SE.catchUpOn() && r && r.year > SE.yearFrac(); });
   const baseCanStart = SE.canStart;
   SE.canStart = function (id, fund) {
     const why = baseCanStart(id, fund); if (why || !hist()) return why;
     const r = SE.RESEARCH.find(x => x.id === id), cur = SE.catchUpProject();
     if (r && SE.outsideNormal(r) && cur && cur.id !== id) { const c = SE.RESEARCH.find(x => x.id === cur.id); return 'Catch-up runs one early project at a time (' + (c ? c.name : cur.id) + ' is under way)'; }
+    if (r && SE.outsideNormal(r) && !cur && SE.catchUpPick) { const p = SE.catchUpPick(); if (p && p.r.id !== id) return 'Catch-up takes the smallest step that beats the rival: ' + p.r.name; }
     return '';
   };
   const baseStart = SE.startResearch;

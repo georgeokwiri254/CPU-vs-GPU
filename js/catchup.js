@@ -35,6 +35,26 @@
     SE.news('🚀 CATCH-UP PROGRAMME: ' + (by ? 'CEO ' + by : S.company) + ' put ' + fmt$(c) + ' behind beating the ' + t.r.name + ' (score ' + Math.round(t.s).toLocaleString() + ' vs our ' + Math.round(t.mine).toLocaleString() + '). For 12 months research can finish up to 6 months before the real inventor, and new technology can start up to 18 months early (always including the next generation).', 'research');
     return '';
   };
+  // what-if estimates must not unlock product lines for real (applyEffect 'unlock' writes S.unlocked)
+  const baseValue = SE.researchValue;
+  if (baseValue) SE.researchValue = function (r) {
+    const S = SE.S, keep = S.unlocked ? Object.assign({}, S.unlocked) : undefined;
+    try { return baseValue(r); } finally { if (keep) S.unlocked = keep; else delete S.unlocked; }
+  };
+  // the SMALLEST early project that is enough to beat the best rival (or, if none is enough alone,
+  // the one that gets closest). Only this one may start during catch-up. Checked once a day.
+  let pickDay = -1, pickVal = null;
+  SE.catchUpPick = function () {
+    const S = SE.S; if (!SE.catchUpBehind || !SE.catchUpBehind() || !SE.researchValue) return null;
+    if (pickDay === S.day) return pickVal;
+    pickDay = S.day; const t = SE.catchUpThreat(); if (!t) return (pickVal = null);
+    const cand = SE.RESEARCH.filter(r => S.research[r.id] && S.research[r.id].state === 'open' && SE.outsideNormal(r))
+      .map(r => ({ r, s1: SE.researchValue(r).s1 })).filter(x => x.s1 > SE.scoreOf(S.next, S.board, S.next.maxKHz) + 0.5);
+    const enough = cand.filter(x => x.s1 > t.s).sort((a, b) => a.s1 - b.s1);
+    pickVal = enough[0] || cand.sort((a, b) => b.s1 - a.s1)[0] || null;
+    if (pickVal) pickVal.enough = !!enough[0], pickVal.rival = t;
+    return pickVal;
+  };
   // a CEO with power to act launches it himself when a rival is clearly ahead and the money is easily there
   const prevAfter = SE.afterMonth;
   SE.afterMonth = function () {
@@ -68,6 +88,11 @@
     if (S && S.mode !== 'alt') {
       if (SE.catchUpOn()) b = `<div class="panel cu on">🚀 <b>Catch-up programme active</b> until <b class="g">${SE.fmtDate(S.catchUp.until)}</b> (aimed at the ${esc(S.catchUp.rival)}): research can finish up to 6 months before the real inventor, and new technology can start up to 18 months before its real date (always including the next generation).</div>`;
       else { const t = SE.catchUpThreat(); if (t) { const why = SE.catchUpCheck(); b = `<div class="panel cu">⚠️ <b>The ${esc(t.r.name)} beats your chip</b> (score ${Math.round(t.s).toLocaleString()} vs ${Math.round(t.mine).toLocaleString()}). History says you catch up months later. A crash programme lifts the history lock for 12 months.<div class="row-btns" style="margin-top:6px"><button class="btn gold" data-act="catchUp" ${why ? 'disabled' : ''}>🚀 Catch-up programme · ${fm(SE.CATCHUP_COST)}</button>${why ? `<span class="muted" style="font-size:12px">${esc(why)}</span>` : ''}</div></div>`; } }
+    }
+    if (S && SE.catchUpOn() && SE.catchUpPick) {
+      const cur = SE.catchUpProject && SE.catchUpProject(), p = cur ? null : SE.catchUpPick();
+      if (cur) { const r = SE.RESEARCH.find(x => x.id === cur.id); b += `<div class="panel cu">🎯 Catch-up project under way: <b>${esc(r ? r.name : cur.id)}</b>. Only one early project at a time.</div>`; }
+      else if (p) b += `<div class="panel cu">🎯 Smallest step ${p.enough ? 'that beats' : 'towards'} the ${esc(p.rival.r.name)} (${Math.round(p.rival.s).toLocaleString()}): <b>${esc(p.r.name)}</b> → next chip about <b class="g">${Math.round(p.s1).toLocaleString()}</b>. Other early projects stay closed.</div>`;
     }
     return b + (base ? base() : '');
   };
