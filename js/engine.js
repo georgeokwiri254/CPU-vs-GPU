@@ -172,6 +172,9 @@
     }
     SE.refreshResearch();
   }
+  // floor for cycles per instruction (multi-core work per clock). Was 0.15, which silently cancelled every
+  // multi-core research after ~2007 (quad, octa, wide, 16 cores...) while rivals went down to 0.0035 (2026-12-03).
+  SE.MIN_AVG_CYCLES = 0.002;
   SE.applyEffect = (eff) => applyEffect(eff);
   function applyEffect(eff) {
     const n = SE.S.next, f = SE.S.fab, b = SE.S.board;
@@ -181,9 +184,9 @@
       else if (k === 'maxKHzMult') { n.maxKHz = Math.round(n.maxKHz * v); n.kmult = (n.kmult || 1) * v; }
       else if (k === 'regs' || k === 'bits' || k === 'stack') n[k] = Math.max(n[k], v);
       else if (k === 'featureUm' || k === 'voltage') n[k] = Math.min(n[k], v);
-      else if (k === 'avgCycles') n.avgCycles = Math.max(0.15, n.avgCycles + v);
+      else if (k === 'avgCycles') n.avgCycles = Math.max(SE.MIN_AVG_CYCLES, n.avgCycles + v);
       else if (k === 'clocksPerCycle') n.clocksPerCycle = Math.max(1, n.clocksPerCycle + v);
-      else if (k === 'cpiMult') n.avgCycles = Math.max(0.15, n.avgCycles * v);
+      else if (k === 'cpiMult') n.avgCycles = Math.max(SE.MIN_AVG_CYCLES, n.avgCycles * v);
       else if (k === 'transistorsMult') n.transistors = Math.round(n.transistors * v);
       else if (k === 'unlock') { SE.S.unlocked = SE.S.unlocked || {}; SE.S.unlocked[v] = SE.S.day; }
       else if (k === 'waferCm2') f.waferCm2 = Math.max(f.waferCm2 || SE.MARKET.waferAreaCm2, v);

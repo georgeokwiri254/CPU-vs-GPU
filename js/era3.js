@@ -37,6 +37,17 @@
   R({ id: 'core16', name: '16 cores on chiplets', cat: 'Architecture', cost: 2000000000, rp: 1000000, days: 300, eng: 16, p: 0.55, year: 2022, req: ['chiplet', 'octa'],
     principle: 'Two 8-core chiplets plus an I/O die in one package: 16 cores on a desktop socket. AMD Ryzen 9 7950X (September 2022).',
     gain: 'About 2× more total work per clock.', diff: 'Extreme', apps: 'Workstations, content creation', lab: 'Advanced packaging', eff: { cpiMult: 0.5 } });
+  // many-core SERVER chips (2026-12-03): rival EPYC/Xeon chips had 64-192 cores and nothing in the tree matched them.
+  // Per-market speed grading (permarket.js) keeps desktop lines at most 15% above desktop rivals, so these mostly lift server/data-center lines.
+  R({ id: 'core64', name: '64-core server chiplets', cat: 'Architecture', cost: 3000000000, rp: 1200000, days: 300, eng: 18, p: 0.55, year: 2019, req: ['chiplet', 'octa'],
+    principle: 'Eight 8-core chiplets around one I/O die: 64 cores in one server socket. AMD EPYC 7002 "Rome" (August 2019).',
+    gain: 'About 2.5× more total work per clock (servers).', diff: 'Extreme', apps: 'Cloud servers, data centers', lab: 'Advanced packaging', eff: { cpiMult: 0.4 } });
+  R({ id: 'core96', name: '96-core server CPUs', cat: 'Architecture', cost: 4000000000, rp: 1500000, days: 320, eng: 20, p: 0.5, year: 2022, req: ['core64', 'euv7'],
+    principle: 'Twelve 8-core chiplets with DDR5 and PCIe 5. AMD EPYC 9004 "Genoa" (November 2022).',
+    gain: 'About 2× more total work per clock (servers).', diff: 'Extreme', apps: 'Cloud servers, data centers', lab: 'Advanced packaging', eff: { cpiMult: 0.5 } });
+  R({ id: 'core192', name: '192 dense cores per socket', cat: 'Architecture', cost: 5000000000, rp: 2000000, days: 340, eng: 22, p: 0.45, year: 2024, req: ['core96', 'nm3'],
+    principle: 'Compact "c" cores packed 16 to a chiplet: 192 cores in one socket. AMD EPYC 9005 "Turin Dense" (October 2024).',
+    gain: 'About 1.7× more total work per clock (servers).', diff: 'Extreme', apps: 'Cloud servers, AI hosts', lab: 'Advanced packaging', eff: { cpiMult: 0.6 } });
   R({ id: 'amx', name: 'Matrix extensions (AMX / SME)', cat: 'Logic', cost: 1000000000, rp: 600000, days: 260, eng: 12, p: 0.6, year: 2023, req: ['avx512'],
     principle: 'Tile registers and matrix-multiply units inside the CPU for AI inference. Intel Sapphire Rapids AMX (2023), Arm SME (Apple M4, 2024).',
     gain: 'Arithmetic +6 (AI and maths).', diff: 'Extreme', apps: 'AI inference, science', lab: 'AI hardware team', eff: { arith: 6 } });

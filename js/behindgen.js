@@ -48,4 +48,67 @@
     if (!hist()) return out;
     return out.filter(a => { if (!(a.act && a.act.t === 'prefresh')) return true; const p = SE.prods().find(x => x.id === a.act.id); return !p || SE.lineBehind(p); });
   };
+
+  /* ---- (2026-12-03, user: "remove early dev locks, we are so behind, CEO should be able to conduct research")
+   *  While BEHIND: no history locks at all. Every project whose requirements are met opens at once and can
+   *  finish as soon as the work is done (no waiting for the real inventor). When we lead again, projects that
+   *  only opened because of this and were not started lock again (running ones keep going). */
+  const baseReady = SE.readyFrom;
+  if (baseReady) SE.readyFrom = function (r) { return hist() && SE.behindAny() ? -1e9 : baseReady(r); };
+  const baseRefresh2 = SE.refreshResearch;
+  SE.refreshResearch = function () {
+    baseRefresh2.apply(this, arguments);
+    const S = SE.S; if (!S || !hist()) return;
+    if (SE.behindAny()) SE.RESEARCH.forEach(r => { const st = S.research[r.id]; if (st && st.state === 'locked' && SE.reqMet(r)) { st.state = 'open'; st.bh = 1; } });
+    else SE.RESEARCH.forEach(r => { const st = S.research[r.id]; if (st && st.bh && st.state === 'open' && !SE.yearOk(r) && SE.yearFrac() < r.year - (SE.preWin ? SE.preWin() : 0.5)) { st.state = 'locked'; st.bh = 0; } });
+  };
+  // a day where we fall behind opens everything at once (checked weekly; refreshResearch also runs monthly)
+  const baseTick2 = SE.tick;
+  SE.tick = function () { const r = baseTick2.apply(this, arguments); const S = SE.S; if (S && !S.over && hist() && S.day % 7 === 3) SE.refreshResearch(); return r; };
+
+  /*  While BEHIND, an executive with power to act (CTO, else CEO) also fills every free lab slot with research
+   *  each week (oldest technology first = the next steps rivals already have), crash funding when cash is
+   *  plentiful, inside the exec's budget share of cash and a 6-month reserve. */
+  SE.behindResearch = function () {
+    const S = SE.S; if (!S || S.over || !hist() || !S.execs || !SE.behindAny()) return 0;
+    const role = ['cto', 'ceo'].find(r => S.execs[r] && S.execs[r].power === 'act'); if (!role) return 0;
+    const x = S.execs[role], reserve = (SE.fixedMonthly ? SE.fixedMonthly() : 0) * 6;
+    const open = SE.RESEARCH.filter(r => { const st = S.research[r.id]; return st && (st.state === 'open' || st.state === 'failed'); }).sort((a, b) => a.year - b.year);
+    let n = 0; const names = [];
+    for (const r of open) {
+      if (S.active.length >= SE.labLevel().slots) break;
+      const budget = Math.max(0, Math.min(S.cash * (x.budget || 0.25), S.cash - reserve));
+      const fund = SE.quote(r.id, 2).cost * 20 < budget ? 2 : 1, q = SE.quote(r.id, fund);
+      if (q.cost > budget || SE.canStart(r.id, fund)) continue;
+      SE.actor = { who: x.name, role }; const why = SE.startResearch(r.id, fund); SE.actor = null;
+      if (!why) { n++; names.push(r.name); }
+    }
+    if (n) {
+      x.acts = (x.acts || 0) + 1;
+      const t = 'Started ' + n + ' research project' + (n > 1 ? 's' : '') + ' because rivals are ahead: ' + names.join(', ');
+      S.execLog = S.execLog || []; S.execLog.unshift({ d: S.day, who: x.name, role, t, r: 'We are behind in at least one market; every free lab slot is put to work.' }); if (S.execLog.length > 60) S.execLog.length = 60;
+      SE.news((role === 'cto' ? 'CTO ' : 'CEO ') + x.name + ' acted: ' + t + '.', 'research');
+    }
+    return n;
+  };
+  /* ---- save repair (flag cpi3): the old 0.15 floor threw away multi-core research. Replay every finished
+   *  project's avgCycles / cpiMult effects (in the order they finished) with the new floor; if that gives a
+   *  faster design, it goes into the NEXT chip and waits for a tape-out (new generation) like any research. */
+  SE.fixCpiFloor = function () {
+    const S = SE.S; if (!S || !S.next) return 0;
+    const done = SE.RESEARCH.filter(r => S.research[r.id] && S.research[r.id].state === 'done' && (r.eff.cpiMult || r.eff.avgCycles))
+      .sort((a, b) => (S.research[a.id].doneDay || 0) - (S.research[b.id].doneDay || 0) || a.year - b.year);
+    let a = 1.35; done.forEach(r => { if (r.eff.avgCycles) a = Math.max(SE.MIN_AVG_CYCLES, a + r.eff.avgCycles); if (r.eff.cpiMult) a = Math.max(SE.MIN_AVG_CYCLES, a * r.eff.cpiMult); });
+    if (a >= S.next.avgCycles * 0.98) return 0;
+    const was = S.next.avgCycles; S.next.avgCycles = +a.toFixed(5);
+    const last = done.filter(r => r.eff.cpiMult).pop(); if (last && !S.pending.includes(last.id)) S.pending.push(last.id);
+    SE.news('🔧 Engineering review: our multi-core research was not fully used. The next chip design does ' + (was / a).toFixed(1) + '× more work per clock. Tape out a new revision (and release new generations) to ship it.', 'good');
+    return was / a;
+  };
+  const baseRestore3 = SE.restore;
+  SE.restore = function (j) { const s = baseRestore3(j); const S = SE.S; S.flags = S.flags || {}; if (!S.flags.cpi3) { SE.fixCpiFloor(); S.flags.cpi3 = 1; } return s; };
+  const baseNew3 = SE.newGame;
+  SE.newGame = function (o) { const s = baseNew3(o); SE.S.flags = SE.S.flags || {}; SE.S.flags.cpi3 = 1; return s; };
+  const baseDaily = SE.dailyPeople;
+  SE.dailyPeople = function () { const r = baseDaily ? baseDaily.apply(this, arguments) : undefined; const S = SE.S; if (S && S.day % 7 === 0) SE.behindResearch(); return r; };
 })(window.SE);
