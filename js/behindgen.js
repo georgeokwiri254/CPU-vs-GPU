@@ -38,7 +38,9 @@
   };
   const baseUp = SE.upgradeCheck;
   SE.upgradeCheck = function (what) {
-    if ((what === 'tapeout' || what === 'crystal') && !SE.mainBehind()) return heldMsg(what === 'tapeout' ? 'Tape-out of ' + SE.S.cpu.name : 'A faster crystal', best(undefined), SE.myScore());
+    // the tape-out updates the technology base EVERY product line is built from, so it is allowed when ANY market is
+    // behind (the main chip itself still ships at most 15% above its own market: binMain in permarket.js)
+    if ((what === 'tapeout' || what === 'crystal') && !SE.mainBehind() && !SE.behindAny()) return heldMsg(what === 'tapeout' ? 'Tape-out of ' + SE.S.cpu.name : 'A faster crystal', best(undefined), SE.myScore());
     return baseUp(what);
   };
   // no "New generation" advice for lines that still lead their market
@@ -53,6 +55,11 @@
    *  While BEHIND: no history locks at all. Every project whose requirements are met opens at once and can
    *  finish as soon as the work is done (no waiting for the real inventor). When we lead again, projects that
    *  only opened because of this and were not started lock again (running ones keep going). */
+  // the catch-up code (histwindow.js) winds early projects down whenever it thinks we are not behind; it only knew
+  // about the paid catch-up programme, so it paused what this file had opened (loop: open -> start -> paused).
+  // Being behind in any market now counts too.
+  const baseCB = SE.catchUpBehind;
+  if (baseCB) SE.catchUpBehind = function () { return baseCB() || (hist() && SE.behindAny()); };
   const baseReady = SE.readyFrom;
   if (baseReady) SE.readyFrom = function (r) { return hist() && SE.behindAny() ? -1e9 : baseReady(r); };
   const baseRefresh2 = SE.refreshResearch;
@@ -106,7 +113,17 @@
     return was / a;
   };
   const baseRestore3 = SE.restore;
-  SE.restore = function (j) { const s = baseRestore3(j); const S = SE.S; S.flags = S.flags || {}; if (!S.flags.cpi3) { SE.fixCpiFloor(); S.flags.cpi3 = 1; } return s; };
+  // a finished design that is faster than the chip in production but has no tape-out queued (multi-core research
+  // used to skip the queue): queue it, so the tape-out / new generation can ship it
+  SE.fixPendingDesign = function () {
+    const S = SE.S; if (!S || !S.next || !S.cpu || S.pending.length) return false;
+    if (SE.scoreOf(S.next, S.board, S.next.maxKHz) <= SE.scoreOf(S.cpu, S.board, S.cpu.maxKHz) * 1.01) return false;
+    const last = SE.RESEARCH.filter(r => S.research[r.id] && S.research[r.id].state === 'done' && r.eff.cpiMult).sort((a, b) => (S.research[a.id].doneDay || 0) - (S.research[b.id].doneDay || 0)).pop();
+    S.pending.push(last ? last.id : 'core16');
+    SE.news('🔧 A finished chip design is waiting: tape out a new revision (and release new generations) to ship it.', 'good');
+    return true;
+  };
+  SE.restore = function (j) { const s = baseRestore3(j); const S = SE.S; S.flags = S.flags || {}; if (!S.flags.cpi3) { SE.fixCpiFloor(); S.flags.cpi3 = 1; } SE.fixPendingDesign(); return s; };
   const baseNew3 = SE.newGame;
   SE.newGame = function (o) { const s = baseNew3(o); SE.S.flags = SE.S.flags || {}; SE.S.flags.cpi3 = 1; return s; };
   const baseDaily = SE.dailyPeople;

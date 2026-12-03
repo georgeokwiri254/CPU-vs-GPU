@@ -4,7 +4,7 @@
  * ==========================================================================*/
 (function (SE) {
   const DAY = 864e5, T0 = Date.UTC(1971, 0, 1);
-  const CHIP_KEYS = ['bits', 'regs', 'avgCycles', 'transistors', 'maxKHz', 'maxKHzMult', 'featureUm', 'voltage', 'clocksPerCycle', 'arith', 'stack'];
+  const CHIP_KEYS = ['bits', 'regs', 'avgCycles', 'cpiMult', 'transistors', 'transistorsMult', 'maxKHz', 'maxKHzMult', 'featureUm', 'voltage', 'clocksPerCycle', 'arith', 'stack'];   // cpiMult/transistorsMult added 2026-12-03: multi-core research never queued a tape-out
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   SE.clamp = clamp;
 
