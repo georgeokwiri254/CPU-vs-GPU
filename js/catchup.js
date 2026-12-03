@@ -91,8 +91,8 @@
     }
     if (S && SE.catchUpOn() && SE.catchUpPick) {
       const cur = SE.catchUpProject && SE.catchUpProject(), p = cur ? null : SE.catchUpPick();
-      if (cur) { const r = SE.RESEARCH.find(x => x.id === cur.id); b += `<div class="panel cu">🎯 Catch-up project under way: <b>${esc(r ? r.name : cur.id)}</b>. Only one early project at a time.</div>`; }
-      else if (p) b += `<div class="panel cu">🎯 Smallest step ${p.enough ? 'that beats' : 'towards'} the ${esc(p.rival.r.name)} (${Math.round(p.rival.s).toLocaleString()}): <b>${esc(p.r.name)}</b> → next chip about <b class="g">${Math.round(p.s1).toLocaleString()}</b>. Other early projects stay closed.</div>`;
+      if (cur) { const r = SE.RESEARCH.find(x => x.id === cur.id); b += `<div class="panel cu">🎯 Catch-up project under way: <b>${esc(r ? r.name : cur.id)}</b>. While behind you may run several early projects at once (lab slots +${SE.BEHIND_SLOTS || 0}).</div>`; }
+      else if (p) b += `<div class="panel cu">🎯 Smallest step ${p.enough ? 'that beats' : 'towards'} the ${esc(p.rival.r.name)} (${Math.round(p.rival.s).toLocaleString()}): <b>${esc(p.r.name)}</b> → next chip about <b class="g">${Math.round(p.s1).toLocaleString()}</b>. Other early projects can run alongside it while you are behind.</div>`;
     }
     return b + (base ? base() : '');
   };

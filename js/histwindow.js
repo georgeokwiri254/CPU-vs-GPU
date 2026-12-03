@@ -53,8 +53,8 @@
   SE.canStart = function (id, fund) {
     const why = baseCanStart(id, fund); if (why || !hist()) return why;
     const r = SE.RESEARCH.find(x => x.id === id), cur = SE.catchUpProject();
-    if (r && SE.outsideNormal(r) && cur && cur.id !== id) { const c = SE.RESEARCH.find(x => x.id === cur.id); return 'Catch-up runs one early project at a time (' + (c ? c.name : cur.id) + ' is under way)'; }
-    if (r && SE.outsideNormal(r) && !cur && SE.catchUpPick) { const p = SE.catchUpPick(); if (p && p.r.id !== id) return 'Catch-up takes the smallest step that beats the rival: ' + p.r.name; }
+    // (2026-12-03, user: "if behind can run more projects at a time") the old one-early-project limit is gone:
+    // while behind, any number of early projects may run, up to the lab slots (+ SE.BEHIND_SLOTS, behindgen.js)
     return '';
   };
   const baseStart = SE.startResearch;

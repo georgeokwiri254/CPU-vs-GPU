@@ -129,6 +129,29 @@
     SE.S.rp += Math.round(a.rp * 0.5); SE.S.research[id].state = 'open';
     SE.news('Research cancelled: ' + SE.RESEARCH.find(r => r.id === id).name + '. Half the RP recovered; the money is spent.', 'bad');
   };
+  // ⚡ finish a running project now instead of waiting the days out: pay the rest of its budget again
+  // (rush fee = project cost x share of days left, min $1,000). The success roll still applies, and in
+  // historical mode a project cannot finish before the real inventor ships (it then says when).
+  // while we are BEHIND a rival (behindgen.js) a project waiting for the industry breakthrough may be rushed too,
+  // at the full project cost again; when leading, the history wait stays
+  const heldNow = (a) => !!(SE.researchHeld && SE.researchHeld(a));
+  SE.rushCost = (a) => heldNow(a) ? Math.max(1000, a.cost || 0) : Math.max(1000, Math.round((a.cost || 0) * Math.max(0, a.left) / Math.max(1, a.total)));
+  SE.finishCheck = function (a) {
+    if (!a) return 'Not running.';
+    if (heldNow(a) && !(SE.behindAny && SE.behindAny())) { const r = SE.RESEARCH.find(x => x.id === a.id); return 'Waiting for the industry breakthrough: it can finish from ' + SE.fmtDate(SE.readyFromDay(r)) + ' (rushing past history is only allowed while a rival is ahead).'; }
+    if (SE.leadFreeze && SE.leadFreeze()) return 'R&D is paused while we lead by a wide margin.';
+    if (SE.S.cash < SE.rushCost(a)) return 'Needs ' + SE.fmt$(SE.rushCost(a)) + ' to rush it.';
+    return '';
+  };
+  SE.finishNow = function (id) {
+    const S = SE.S, a = S.active.find(x => x.id === id), why = SE.finishCheck(a); if (why) return why;
+    const c = SE.rushCost(a);
+    S.cash -= c; S.month.exp += c; S.month.rnd = (S.month.rnd || 0) + c; S.totalResearch += c;
+    S.active.splice(S.active.indexOf(a), 1); a.left = 0;
+    finishResearch(a);
+    return '';
+  };
+  SE.finishAllNow = function () { let n = 0; SE.S.active.slice().forEach(a => { if (!SE.finishNow(a.id)) n++; }); return n; };
   function finishResearch(a) {
     const r = SE.RESEARCH.find(x => x.id === a.id), st = SE.S.research[a.id];
     if (rnd() < a.p) {
@@ -365,9 +388,14 @@
     SE.news('Founder invested $' + Math.round(amt).toLocaleString() + ' of new money into ' + SE.S.company.replace(/\.$/, '') + '.', 'good');
   };
   SE.fire = function () { if (SE.freeEngineers() < 1 || SE.S.engineers <= 1) return 'No free engineer to let go.'; if (SE.fireWeakest) return SE.fireWeakest(); SE.S.engineers--; return ''; };
-  SE.experiment = function () { // buy a quick lab experiment: money -> RP
-    if (SE.S.cash < 1500) return 'Not enough money.';
-    SE.S.cash -= 1500; SE.S.month.exp += 1500; SE.S.month.other = (SE.S.month.other || 0) + 1500; SE.S.rp += Math.round(15 * SE.labLevel().rpMult); return '';
+  // buy lab experiments: money -> RP. big = the large programme: +1,000,000 RP per click at the same $100 per RP ($100M)
+  SE.BIG_EXP_RP = 1000000;
+  SE.experiment = function (big) {
+    const cost = big ? SE.BIG_EXP_RP * 100 : 1500, rp = big ? SE.BIG_EXP_RP : Math.round(15 * SE.labLevel().rpMult);
+    if (SE.S.cash < cost) return 'Not enough money (needs ' + SE.fmt$(cost) + ').';
+    SE.S.cash -= cost; SE.S.month.exp += cost; SE.S.month.other = (SE.S.month.other || 0) + cost; SE.S.rp += rp;
+    if (big) SE.S.totalResearch = (SE.S.totalResearch || 0) + cost;
+    return '';
   };
 
   /* ------------------------------------------------------------ stock market (SIM prices) */

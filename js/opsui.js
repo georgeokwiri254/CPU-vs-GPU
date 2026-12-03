@@ -246,7 +246,7 @@
   U.researchTop = function () {
     const S = SE.S, now = SE.scoreOf(S.cpu, S.board, S.cpu.maxKHz), ps = SE.prods(); if (!ps.length) return '';
     return `<div class="panel infobox"><b class="c">Research upgrades your whole technology base</b>, not just the ${esc(S.cpu.name)}: every product line picks it up when you release a <b>new generation</b>. Technology now scores <b class="a">${num(now)}</b>.
-      <div class="row-btns" style="margin-top:6px">${ps.map(p => { const gain = now / p.d.score; return `<span class="pill">${SE.ptype(p.type).icon} ${esc(p.name)} <em class="${gain > 1.05 ? 'a' : 'muted'}">${num(p.d.score)}${gain > 1.05 ? ' → ' + num(now) : ''}</em></span>${gain > 1.05 ? `<button class="btn sm acid" data-act="pRefresh" data-id="${p.id}">New gen</button>` : ''}`; }).join('')}</div></div>`;
+      <div class="row-btns" style="margin-top:6px">${ps.map(p => { const gain = now / p.d.score; return `<span class="pill">${SE.ptype(p.type).icon} ${esc(p.name)} <em class="${gain > 1.05 ? 'a' : 'muted'}">${num(p.d.score)}${gain > 1.05 ? ' → ' + num(now) : ''}</em></span>${gain > 1.05 ? (!SE.lineBehind || SE.lineBehind(p) ? `<button class="btn sm acid" data-act="pRefresh" data-id="${p.id}">New gen</button>` : `<small class="muted" title="New generations are activated only when a rival beats this line">⏸ held: still leading</small>`) : ''}`; }).join('')}</div></div>`;
   };
 
   /* ---------------------------------------------------------------- actions */

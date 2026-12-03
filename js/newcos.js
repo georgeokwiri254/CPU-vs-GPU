@@ -52,14 +52,30 @@
     let best = null, bs = 0; all.forEach(r => { const s = SE.rivalScore(r); if (s > bs) { bs = s; best = r; } });
     return best ? { r: best, s: bs } : null;
   };
+  const yf = (d) => +d.slice(0, 4) + (+d.slice(5, 7) - 1) / 12;
+  const lastRealMemo = {};
+  const lastReal = (g) => lastRealMemo[g] != null ? lastRealMemo[g] : (lastRealMemo[g] = Math.max(0, ...SE.RIVAL_CPUS.concat(SE.BENCH_CPUS).filter(r => r.date && inGrp(r, g)).map(r => yf(r.date))));
+  // saves made before the fix above: scale start-up chips back to at most SE.NEWCO_CAP x the best real chip
+  SE.NEWCO_CAP = 1.15;
+  SE.fixNewChips = function () {
+    const S = S0(); if (!S || !S.newCos) return 0; let n = 0;
+    S.newCos.forEach(co => (co.chips || []).forEach(r => {
+      if (SE.yearFrac() > lastReal(co.seg)) return;
+      const b = SE.segBest(co.seg, true), s = SE.scoreOf(r); if (!b || s <= b.s * SE.NEWCO_CAP) return;
+      r.kHz = Math.max(1, Math.round(r.kHz * b.s * between(0.95, 1.12) / s)); r.id += 'f'; n++;
+    }));
+    return n;
+  };
   const priceOf = (r) => SE.benchPrice ? SE.benchPrice(r) : (r.price ? SE.rivalPrice(r) : null);
 
   function design(co) {
     // anchored to the best REAL chip of the market (never to other start-ups, so scores cannot snowball),
     // plus normal industry progress since that chip came out (SE.NEWCO_PACE a year: keeps markets moving after 2025)
     const S = S0(), seg = SEGS[co.seg], b = SE.segBest(co.seg, true); if (!b) return null;
-    const age = b.r.date ? Math.max(0, SE.yearFrac() - (+b.r.date.slice(0, 4) + (+b.r.date.slice(5, 7) - 1) / 12)) : 0;
-    const m = between(0.92, 1.12) * Math.pow(1 + SE.NEWCO_PACE, Math.min(age, 15)), k = Math.sqrt(m), y = SE.year();
+    // the yearly pace only applies AFTER real history runs out for this market (newest real chip ever listed),
+    // so while real chips keep coming, start-ups stay within 0.92-1.12x of them (no inflated scores)
+    const age = Math.max(0, SE.yearFrac() - lastReal(co.seg));
+    const m = between(0.92, 1.12) * Math.pow(1 + SE.NEWCO_PACE, Math.min(age, 30)), k = Math.sqrt(m), y = SE.year();
     const p0 = priceOf(b.r) || seg.price;
     co.gen++;
     const r = {
@@ -141,7 +157,7 @@
   const prevAfter = SE.afterMonth;
   SE.afterMonth = function () { const r = prevAfter ? prevAfter.apply(this, arguments) : undefined; SE.newCoMonth(); return r; };
   const baseRestore = SE.restore;
-  SE.restore = function (j) { const s = baseRestore(j); SE.syncNewCos(); return s; };
+  SE.restore = function (j) { const s = baseRestore(j); SE.S.flags = SE.S.flags || {}; if (!SE.S.flags.nc2) { SE.fixNewChips(); SE.S.flags.nc2 = 1; } SE.syncNewCos(); return s; };
   const baseNew = SE.newGame;
-  SE.newGame = function (o) { const s = baseNew(o); SE.S.newCos = []; SE.syncNewCos(); return s; };
+  SE.newGame = function (o) { const s = baseNew(o); SE.S.newCos = []; SE.S.flags = SE.S.flags || {}; SE.S.flags.nc2 = 1; SE.syncNewCos(); return s; };
 })(window.SE);
