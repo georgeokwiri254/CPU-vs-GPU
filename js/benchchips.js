@@ -93,6 +93,33 @@
   C('mcu', 'Wi-Fi microcontroller', { id: 'esp32', name: 'Espressif ESP32', maker: 'Espressif', date: '2016-09-01', bits: 32, kHz: 240000, avgCycles: 0.6, arith: 2.5, transistors: 0, feature: 0.04, price: 2, note: 'Two cores plus Wi-Fi and Bluetooth for IoT.' });
   C('mcu', 'Microcontroller (Arm)', { id: 'rp2040', name: 'Raspberry Pi RP2040', maker: 'Raspberry Pi', date: '2021-01-21', bits: 32, kHz: 133000, avgCycles: 0.7, arith: 1.5, transistors: 0, feature: 0.04, price: 1, note: 'Dual Cortex-M0+ for $1.' });
 
+  // more real microcontrollers (2026-12-03): the market had nothing between the 1997 AVR and the 2007 STM32
+  C('mcu', 'Microcontroller', { id: 'hc11', name: 'Motorola 68HC11', maker: 'Motorola', date: '1985-01-01', to: 2005, bits: 8, kHz: 2000, avgCycles: 3, regs: 8, arith: 1, transistors: 0, feature: 3, price: 5, note: 'Cars, printers and robots for two decades.' });
+  C('mcu', 'Low-power microcontroller', { id: 'msp430', name: 'TI MSP430F1xx', maker: 'Texas Instruments', date: '1998-01-01', to: 2015, bits: 16, kHz: 8000, avgCycles: 1.8, arith: 1.2, transistors: 0, feature: 0.5, price: 4, note: '16-bit, runs for years on a coin cell: meters and sensors.' });
+  C('mcu', 'Microcontroller', { id: 'pic18', name: 'Microchip PIC18F452', maker: 'Microchip', date: '2002-01-01', to: 2016, bits: 8, kHz: 40000, avgCycles: 4, regs: 8, arith: 1.1, transistors: 0, feature: 0.5, price: 6, note: '10 MIPS 8-bit PIC with flash and a hardware multiplier.' });
+  C('mcu', 'Microcontroller (Arm)', { id: 'lpc2106', name: 'Philips LPC2106 (ARM7)', maker: 'Philips', date: '2003-10-01', to: 2014, bits: 32, kHz: 60000, avgCycles: 1.6, arith: 1.4, transistors: 0, feature: 0.18, price: 7, note: 'Early 32-bit ARM7TDMI flash microcontroller.' });
+  C('mcu', 'Microcontroller (Arm)', { id: 'sam7s', name: 'Atmel AT91SAM7S', maker: 'Atmel', date: '2004-10-01', to: 2015, bits: 32, kHz: 55000, avgCycles: 1.6, arith: 1.4, transistors: 0, feature: 0.18, price: 5, note: 'Cheap ARM7 with USB: hobby boards and industrial kit.' });
+  C('mcu', 'Microcontroller (Arm)', { id: 'lm3s', name: 'Luminary Stellaris LM3S', maker: 'Luminary Micro', date: '2006-03-01', to: 2016, bits: 32, kHz: 50000, avgCycles: 1.25, arith: 1.6, transistors: 0, feature: 0.18, price: 4, note: 'The first Cortex-M3 microcontroller.' });
+  C('mcu', 'Microcontroller (Arm)', { id: 'lpc1768', name: 'NXP LPC1768', maker: 'NXP', date: '2009-01-01', to: 2020, bits: 32, kHz: 100000, avgCycles: 1.25, arith: 1.6, transistors: 0, feature: 0.14, price: 6, note: 'Cortex-M3 with Ethernet; the mbed board.' });
+  C('mcu', 'Microcontroller (Arm)', { id: 'stm32f4', name: 'ST STM32F407 (Cortex-M4F)', maker: 'STMicroelectronics', date: '2011-09-01', bits: 32, kHz: 168000, avgCycles: 1.1, arith: 2.2, transistors: 0, feature: 0.09, price: 8, note: 'Floating point and DSP instructions: drones and audio.' });
+  C('mcu', 'Wi-Fi microcontroller', { id: 'esp8266', name: 'Espressif ESP8266', maker: 'Espressif', date: '2014-08-01', to: 2024, bits: 32, kHz: 80000, avgCycles: 1.2, arith: 1.5, transistors: 0, feature: 0.04, price: 2, note: 'The $2 Wi-Fi chip that started the IoT boom.' });
+  C('mcu', 'Bluetooth microcontroller', { id: 'nrf52', name: 'Nordic nRF52832', maker: 'Nordic Semiconductor', date: '2015-06-01', bits: 32, kHz: 64000, avgCycles: 1.1, arith: 2, transistors: 0, feature: 0.055, price: 3, note: 'Bluetooth LE in fitness bands and tags.' });
+  C('mcu', 'Microcontroller (Arm)', { id: 'stm32h7', name: 'ST STM32H743 (Cortex-M7)', maker: 'STMicroelectronics', date: '2017-01-01', bits: 32, kHz: 400000, avgCycles: 0.5, arith: 2.6, transistors: 0, feature: 0.04, price: 10, note: 'Dual-issue Cortex-M7 at 400 MHz.' });
+  C('mcu', 'Crossover microcontroller', { id: 'imxrt', name: 'NXP i.MX RT1050', maker: 'NXP', date: '2017-10-01', bits: 32, kHz: 600000, avgCycles: 0.5, arith: 2.6, transistors: 0, feature: 0.028, price: 6, note: 'Application-processor speed at microcontroller prices.' });
+  C('mcu', 'Wi-Fi microcontroller', { id: 'esp32s3', name: 'Espressif ESP32-S3', maker: 'Espressif', date: '2021-01-01', bits: 32, kHz: 240000, avgCycles: 0.5, arith: 3, transistors: 0, feature: 0.04, price: 3, note: 'Vector instructions for small AI models.' });
+  C('mcu', 'Microcontroller (Arm)', { id: 'rp2350', name: 'Raspberry Pi RP2350', maker: 'Raspberry Pi', date: '2024-08-08', bits: 32, kHz: 150000, avgCycles: 0.55, arith: 2, transistors: 0, feature: 0.04, price: 1.1, note: 'Cortex-M33 or RISC-V cores, your choice.' });
+  C('mcu', 'AI microcontroller', { id: 'stm32n6', name: 'ST STM32N6', maker: 'STMicroelectronics', date: '2024-12-10', bits: 32, kHz: 800000, avgCycles: 0.45, arith: 4, transistors: 0, feature: 0.016, price: 8, note: 'Cortex-M55 plus a neural accelerator.' });
+
+  /* In-house chips (never sold on their own: Apple, IBM, Sun, console and phone SoCs) get an EST equivalent chip
+   * value at launch so the Benchmark Price column is never blank. DISPLAY ONLY: r.price stays 0, so no market code
+   * (refPrice, rival appeal) sees these numbers. */
+  const EST_PRICE = { m4: 350, sparc1: 500, power1: 2000, pa7000: 1500, usparc1: 1500, r10000: 2500, pa8000: 2500, alpha21264: 2000,
+    power4: 5000, ust1: 2000, power7: 5000, graviton2: 600, grace: 10000, arm2: 50, psx: 30, vr4300: 25, ee: 60, xenon: 100, cell: 230,
+    arm610: 25, pxa250: 32, s5l8900: 15, a4: 25, sd800: 40, a11: 30, a17: 130, sd8g3: 160 };
+  L.forEach(r => { if (!r.price && EST_PRICE[r.id]) r.estPrice = EST_PRICE[r.id]; });
+  // price shown on the Benchmark page: list price, or the EST in-house value, both falling with age like rivals
+  SE.benchPrice = (r) => r.price ? SE.rivalPrice(r) : r.estPrice ? SE.rivalPrice(Object.assign({}, r, { price: r.estPrice })) : null;
+
   SE.BENCH_CPUS = L;
   // benchmark-only chips on sale today (same rule as SE.rivalsNow, but never used by the market)
   SE.benchChipsNow = () => SE.BENCH_CPUS.filter(r => SE.dayOf(r.date) <= SE.S.day && (!r.to || SE.year() <= r.to));
