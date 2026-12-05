@@ -196,7 +196,9 @@
     if (!svg) return;
     svg.querySelectorAll('.hot').forEach(h => {
       const id = h.dataset.id; if (!G['comp:' + id]) return;
-      if (h.classList.contains('locked')) h.dataset.tip = '🔒 Locked socket: research "Increased memory capacity" to use it. ' + G['comp:' + id];
+      const mp = (SE.MODERN_PARTS || []).find(q => q.id === id);
+      if (mp) h.dataset.tip = (h.classList.contains('locked') ? '🔒 Locked: arrives in ' + mp.year + '. ' : '✅ Unlocked: standard on today\'s boards. ') + G['comp:' + id];
+      else if (h.classList.contains('locked')) h.dataset.tip = '🔒 Locked socket: research "Increased memory capacity" to use it. ' + G['comp:' + id];
       else if (h.classList.contains('empty')) h.dataset.tip = 'Empty socket: you can install a chip here. ' + G['comp:' + id];
       else h.dataset.tip = 'comp:' + id;
     });

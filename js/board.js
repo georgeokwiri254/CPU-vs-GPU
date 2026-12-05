@@ -199,7 +199,7 @@ window.BOARD = (function () {
     let g = `<rect x="40" y="30" width="1520" height="940" rx="14" fill="#07090b" stroke="#1a1f26" stroke-width="2"/><rect x="40" y="30" width="1520" height="940" rx="14" fill="url(#weave)" opacity=".35"/>`;
     g += `<path d="M42 32 H1558" stroke="rgba(255,0,200,.5)" stroke-width="2"/>`;
     const yrNow = SE.S ? SE.year() : 1971, lock = (x, y, id) => { const mp = SE.MODERN_PARTS.find(q => q.id === id); return mp && yrNow >= mp.year ? `<text x="${x}" y="${y}" font-size="20" text-anchor="middle" opacity=".9">✅</text>` : `<text x="${x}" y="${y}" font-size="22" text-anchor="middle" opacity=".9">🔒</text>`; };
-    const part = (id, inner, box, lx, ly) => { const p = SE.MODERN_PARTS.find(x => x.id === id); return hot(id, null, inner + lock(lx, ly, id) + `<text x="${box.x}" y="${box.y - 20}" font-family="Orbitron" font-size="12" font-weight="700" fill="#00E5FF" opacity=".85" letter-spacing=".06em">${esc(p.name.split(' (')[0].toUpperCase())} · ${p.year}</text>`, box, 'locked modern'); };
+    const part = (id, inner, box, lx, ly) => { const p = SE.MODERN_PARTS.find(x => x.id === id); return hot(id, null, inner + lock(lx, ly, id) + `<text x="${box.x}" y="${box.y - 20}" font-family="Orbitron" font-size="12" font-weight="700" fill="#00E5FF" opacity=".85" letter-spacing=".06em">${esc(p.name.split(' (')[0].toUpperCase())} · ${p.year}</text>`, box, (SE.MODERN_PARTS.find(q => q.id === id) || {}).year <= yrNow ? 'modern' : 'locked modern'); };
     // traces (decorative)
     let tr = ''; for (let i = 0; i < 26; i++) tr += `<path d="M${905} ${200 + i * 9} H${1000 + (i % 4) * 4} V${140 + i * 16}" stroke="#2a3340" stroke-width="2" fill="none"/>`;
     g += tr;
