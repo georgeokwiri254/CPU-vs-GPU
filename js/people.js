@@ -107,6 +107,18 @@
     ['Bill Gates', 'Microsoft', 110, 'co-founder, former CEO']
   ];
 
+  // the rich list today: real 2025 figures grown a little each year after 2025 (EST), plus you and every
+  // executive who owns part of your company (stake x company value)
+  SE.RICH_GROWTH = 1.07;
+  SE.richNow = function () {
+    const S = SE.S, g = Math.pow(SE.RICH_GROWTH, Math.max(0, SE.yearFrac() - 2025.9)), nw = SE.founderNetWorth();
+    const per1 = S.founderStake > 0 ? nw / S.founderStake : SE.companyValue();   // value of 100% of the company
+    const out = SE.RICH_LIST.map(r => ({ name: r[0], co: r[1], v: r[2] * 1e9 * g, note: r[3] }));
+    out.push({ name: S.founder + ' (you)', co: S.company, v: nw, note: 'founder', me: true });
+    Object.values(S.execs || {}).filter(x => x && x.equity > 0).forEach(x => out.push({ name: x.name, co: S.company, v: x.equity / 100 * per1, note: (ROLE[x.role] || x.role) + ', ' + (+x.equity).toFixed(1) + '% stake', mine: true }));
+    return out.sort((a, b) => b.v - a.v);
+  };
+
   /* ------------------------------------------------------------ people generators */
   function salaryFor(skill) { return Math.round(SE.MARKET.salary * (0.55 + skill / 100) * SE.infl() / 10) * 10; }
   function makeEngineer(lo, hi) {

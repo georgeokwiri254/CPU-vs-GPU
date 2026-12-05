@@ -75,7 +75,7 @@
     const S = SE.S, adv = (U.lastAdv = SE.adviceC()), nw = SE.founderNetWorth(), role = U.leadRole;
     const active = S.active.map(a => { const r = SE.RESEARCH.find(x => x.id === a.id), ft = (S.fastTrack || {})[a.id] || 0, c = SE.fastTrackCost(a);
       return `<div class="ri"><span>${esc(r.name)} <small class="muted">${Math.ceil(a.left)} days left</small></span><button class="btn sm magenta" data-act="fastTrack" data-id="${a.id}" ${ft >= 2 || S.cash < c ? 'disabled' : ''}>⚡ Lead it (${fm(c)}, −30% time)${ft ? ' ×' + ft : ''}</button></div>`; }).join('') || '<div class="muted">No research running. Start a project in 🔬 R&amp;D, then lead it here.</div>';
-    const rich = SE.RICH_LIST.map(r => ({ name: r[0], co: r[1], v: r[2] * 1e9, note: r[3] })).concat([{ name: S.founder + ' (you)', co: S.company, v: nw, note: 'founder', me: true }]).sort((a, b) => b.v - a.v);
+    const rich = SE.richNow();
     const myRank = rich.findIndex(r => r.me) + 1;
     return `<h2>Leadership: <em>founder &amp; executives</em></h2><p class="lead">You are the founder and chairman. You own the company, set its direction and can personally push research. Hire a CEO, a CMO and a CTO: each one studies the company and recommends what to invest in, with the reason. Give them <b>power</b> and they act on their own advice.</p>
       <div class="toolbar">${U.maxBtn ? U.maxBtn() : ''}<span class="muted" style="font-size:11.5px">Sandbox: sets every executive, engineer and subsidiary CEO to skill 99 and full motivation.</span></div>
@@ -101,7 +101,7 @@
       <div class="grid2" style="margin-top:6px">
         <div><h3>Top tech CEOs today (2026) <span class="tag real">REAL</span></h3><table class="t"><tr><th>CEO</th><th>Company</th><th class="n">Since</th></tr>${SE.TOP_CEOS.map(c => `<tr><td><b>${esc(c[0])}</b><br><small class="muted">${esc(c[3])}</small></td><td>${esc(c[1])}</td><td class="n">${c[2]}</td></tr>`).join('')}</table></div>
         <div><h3>Richest tech leaders <span class="tag est">EST</span></h3><table class="t"><tr><th class="n">#</th><th>Name</th><th>Company</th><th class="n">Net worth</th></tr>${rich.map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td class="n">${i + 1}</td><td><b>${esc(r.name)}</b> <small class="muted">${esc(r.note)}</small></td><td>${esc(r.co)}</td><td class="n">${fm(r.v)}</td></tr>`).join('')}</table>
-          <p class="muted" style="font-size:11px">Approximate, rounded public rich-list estimates from late 2025. They change every day with share prices. Your net worth = your stake × company value (SIM).</p></div></div>`;
+          <p class="muted" style="font-size:11px">${SE.year() > 2025 ? "Real rich-list figures from late 2025, grown about " + Math.round((SE.RICH_GROWTH - 1) * 100) + "% a year since (EST)." : "Approximate, rounded public rich-list estimates from late 2025."} Your net worth and your executives' = stake × company value (SIM).</p></div></div>`;
   }
 
   /* ---------------------------------------------------------------- 👷 Talent */
