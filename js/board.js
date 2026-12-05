@@ -198,8 +198,8 @@ window.BOARD = (function () {
   B.renderModern = function () {
     let g = `<rect x="40" y="30" width="1520" height="940" rx="14" fill="#07090b" stroke="#1a1f26" stroke-width="2"/><rect x="40" y="30" width="1520" height="940" rx="14" fill="url(#weave)" opacity=".35"/>`;
     g += `<path d="M42 32 H1558" stroke="rgba(255,0,200,.5)" stroke-width="2"/>`;
-    const lock = (x, y) => `<text x="${x}" y="${y}" font-size="22" text-anchor="middle" opacity=".9">🔒</text>`;
-    const part = (id, inner, box, lx, ly) => { const p = SE.MODERN_PARTS.find(x => x.id === id); return hot(id, null, inner + lock(lx, ly) + `<text x="${box.x}" y="${box.y - 20}" font-family="Orbitron" font-size="12" font-weight="700" fill="#00E5FF" opacity=".85" letter-spacing=".06em">${esc(p.name.split(' (')[0].toUpperCase())} · ${p.year}</text>`, box, 'locked modern'); };
+    const yrNow = SE.S ? SE.year() : 1971, lock = (x, y, id) => { const mp = SE.MODERN_PARTS.find(q => q.id === id); return mp && yrNow >= mp.year ? `<text x="${x}" y="${y}" font-size="20" text-anchor="middle" opacity=".9">✅</text>` : `<text x="${x}" y="${y}" font-size="22" text-anchor="middle" opacity=".9">🔒</text>`; };
+    const part = (id, inner, box, lx, ly) => { const p = SE.MODERN_PARTS.find(x => x.id === id); return hot(id, null, inner + lock(lx, ly, id) + `<text x="${box.x}" y="${box.y - 20}" font-family="Orbitron" font-size="12" font-weight="700" fill="#00E5FF" opacity=".85" letter-spacing=".06em">${esc(p.name.split(' (')[0].toUpperCase())} · ${p.year}</text>`, box, 'locked modern'); };
     // traces (decorative)
     let tr = ''; for (let i = 0; i < 26; i++) tr += `<path d="M${905} ${200 + i * 9} H${1000 + (i % 4) * 4} V${140 + i * 16}" stroke="#2a3340" stroke-width="2" fill="none"/>`;
     g += tr;
@@ -215,7 +215,7 @@ window.BOARD = (function () {
     g += part('m_chipset', `<rect x="1180" y="700" width="200" height="170" rx="14" fill="url(#heat)" stroke="#3a4452"/><path d="M1200 720 L1360 850" stroke="#00E5FF" stroke-width="2" filter="url(#glow)"/>`, { x: 1180, y: 710, w: 200, h: 150 }, 1280, 900);
     g += part('m_bios', `<rect x="1420" y="640" width="56" height="34" rx="3" fill="url(#epoxy)"/><circle cx="1448" cy="760" r="34" fill="url(#can)"/>`, { x: 1412, y: 650, w: 72, h: 140 }, 1448, 830);
     g += part('m_clock', `<rect x="1210" y="610" width="60" height="22" rx="11" fill="url(#can)"/>`, { x: 1205, y: 616, w: 70, h: 14 }, 1290, 640);
-    g += `<text x="800" y="990" text-anchor="middle" font-family="Orbitron" font-size="13" fill="rgba(255,0,200,.8)" letter-spacing=".2em">2026 PREVIEW · EVERYTHING HERE IS LOCKED IN 1971</text>`;
+    g += `<text x="800" y="990" text-anchor="middle" font-family="Orbitron" font-size="13" fill="rgba(255,0,200,.8)" letter-spacing=".2em">${yrNow >= 2026 ? "2026-CLASS BOARD · EVERY PART IS UNLOCKED IN " + yrNow : "2026 PREVIEW · PARTS UNLOCK WHEN HISTORY REACHES THEIR YEAR (NOW " + yrNow + ")"}</text>`;
     return `${DEFS}<g id="cam" transform="translate(${B.view.tx} ${B.view.ty}) scale(${B.view.k})">${g}</g>`;
   };
 
@@ -296,11 +296,12 @@ window.BOARD = (function () {
   };
   B.draw = function (force) {
     if (!B.svg) return;
-    const sig = B.mode + '|' + (B.mode === 'render' && SE.S ? B.sig() : B.sel);
+    const sig = B.mode + '|' + (B.mode === 'render' && SE.S ? B.sig() : B.sel) + '|' + (SE.S ? SE.year() : 0);
     if (!force && sig === B.lastSig) return;
     B.lastSig = sig;
     B.svg.setAttribute('viewBox', B.mode === 'modern' ? '0 0 1600 1000' : '0 0 1600 870');
     B.svg.innerHTML = B.mode === 'modern' ? B.renderModern() : B.render();
+    const mb = typeof document !== 'undefined' && document.querySelector('[data-bm="modern"]'); if (mb && SE.S) mb.textContent = SE.year() >= 2026 ? '2026 board' : '2026 preview 🔒';
   };
   return B;
 })();

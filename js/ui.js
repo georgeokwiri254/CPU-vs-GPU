@@ -146,7 +146,7 @@ window.UI = (function () {
     const p = SE.MODERN_PARTS.find(x => x.id === id), era = SE.ERAS.find(e => p.year >= e.from && p.year <= e.to) || SE.ERAS[7];
     return `<div class="side-h"><h3 class="m">${esc(p.name)}</h3><button class="btn sm" data-act="deselect">✕</button></div>
       <figure class="hero m"><img src="${id === 'm_gpu' ? 'img/gpudie.jpg' : id === 'm_vrm' ? 'img/vrm.jpg' : 'img/modernboard.jpg'}" alt=""><figcaption>Real photo · Wikimedia Commons</figcaption></figure>
-      <div class="sec"><h4>🔒 Locked technology</h4><b class="g">Available from ${p.year}</b> · Era ${era.id}: ${esc(era.name)}<p>${esc(p.txt)}</p><p class="muted">You are in ${SE.S ? SE.year() : 1971}. You cannot install modern components into a 1971 computer: the voltages, buses and sockets did not exist yet. You will reach this step by step.</p></div>`;
+      ${SE.S && SE.year() >= p.year ? `<div class="sec"><h4>✅ Unlocked technology</h4><b class="g">Available since ${p.year}</b> · Era ${era.id}: ${esc(era.name)}<p>${esc(p.txt)}</p><p class="muted">It is ${SE.year()}: this part is standard on today's boards, and your product lines already use it.</p></div>` : `<div class="sec"><h4>🔒 Locked technology</h4><b class="g">Available from ${p.year}</b> · Era ${era.id}: ${esc(era.name)}<p>${esc(p.txt)}</p><p class="muted">You are in ${SE.S ? SE.year() : 1971}. This part needs voltages, buses and sockets that do not exist yet. It unlocks when history reaches ${p.year}.</p></div>`}`;
   }
   function overview() {
     const S = SE.S, done = S.objDone || {};

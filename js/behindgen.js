@@ -86,7 +86,13 @@
       if (S.active.length >= SE.labLevel().slots) break;
       const budget = Math.max(0, Math.min(S.cash * (x.budget || 0.25), S.cash - reserve));
       const fund = SE.quote(r.id, 2).cost * 20 < budget ? 2 : 1, q = SE.quote(r.id, fund);
-      if (q.cost > budget || SE.canStart(r.id, fund)) continue;
+      if (q.cost > budget) continue;
+      // short of RP but rich: buy it with big lab experiments (each $100M -> 1M RP) if that still fits the budget
+      if (/^Not enough RP/.test(SE.canStart(r.id, fund)) && SE.BIG_EXP_RP) {
+        const k = Math.ceil((q.rp - S.rp) / SE.BIG_EXP_RP), c = k * SE.BIG_EXP_RP * 100;
+        if (k > 0 && k <= 200 && q.cost + c <= budget) { for (let i = 0; i < k; i++) SE.experiment(true); names.push(k + ' big experiment' + (k > 1 ? 's' : '') + ' (' + SE.fmt$(c) + ' for RP)'); }
+      }
+      if (SE.canStart(r.id, fund)) continue;
       SE.actor = { who: x.name, role }; const why = SE.startResearch(r.id, fund); SE.actor = null;
       if (!why) { n++; names.push(r.name); }
     }
@@ -123,9 +129,9 @@
     SE.news('🔧 A finished chip design is waiting: tape out a new revision (and release new generations) to ship it.', 'good');
     return true;
   };
-  SE.restore = function (j) { const s = baseRestore3(j); const S = SE.S; S.flags = S.flags || {}; if (!S.flags.cpi3) { SE.fixCpiFloor(); S.flags.cpi3 = 1; } SE.fixPendingDesign(); return s; };
+  SE.restore = function (j) { const s = baseRestore3(j); const S = SE.S; S.flags = S.flags || {}; if (!S.flags.cpi4) { SE.fixCpiFloor(); S.flags.cpi3 = S.flags.cpi4 = 1; } SE.fixPendingDesign(); return s; };
   const baseNew3 = SE.newGame;
-  SE.newGame = function (o) { const s = baseNew3(o); SE.S.flags = SE.S.flags || {}; SE.S.flags.cpi3 = 1; return s; };
+  SE.newGame = function (o) { const s = baseNew3(o); SE.S.flags = SE.S.flags || {}; SE.S.flags.cpi3 = SE.S.flags.cpi4 = 1; return s; };
   const baseDaily = SE.dailyPeople;
   SE.dailyPeople = function () { const r = baseDaily ? baseDaily.apply(this, arguments) : undefined; const S = SE.S; if (S && S.day % 7 === 0) SE.behindResearch(); return r; };
 })(window.SE);

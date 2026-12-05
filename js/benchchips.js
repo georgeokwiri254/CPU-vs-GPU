@@ -26,6 +26,13 @@
   C('pc', 'Desktop PC CPU', { id: 'i14900k', name: 'Intel Core i9-14900K', maker: 'Intel', date: '2023-10-17', bits: 64, kHz: 3200000, avgCycles: 0.033, arith: 20, transistors: 12000000000, feature: 0.007, price: 589, note: '24 cores, up to 6 GHz boost.' });
   C('pc', 'Desktop PC CPU', { id: 'u285k', name: 'Intel Core Ultra 9 285K', maker: 'Intel', date: '2024-10-24', bits: 64, kHz: 3700000, avgCycles: 0.03, arith: 22, transistors: 17800000000, feature: 0.003, price: 589, note: 'Arrow Lake tiles made by TSMC.' });
   C('pc mobile', 'Laptop & tablet SoC', { id: 'm4', name: 'Apple M4', maker: 'Apple', date: '2024-05-07', bits: 64, kHz: 4400000, avgCycles: 0.045, regs: 32, arith: 24, transistors: 28000000000, feature: 0.003, price: 0, note: 'First in the iPad Pro; 3 nm.' });
+  // real chips of 2025-2026 (added 2026-12-05: 2026 is history now, not the future)
+  C('pc', 'Desktop PC CPU', { id: 'r9950x3d', name: 'AMD Ryzen 9 9950X3D', maker: 'AMD', date: '2025-03-12', bits: 64, kHz: 4300000, avgCycles: 0.025, regs: 32, arith: 28, transistors: 0, feature: 0.004, price: 699, note: '16 Zen 5 cores with stacked 3D V-Cache.' });
+  C('pc mobile', 'Laptop & tablet SoC', { id: 'm5', name: 'Apple M5', maker: 'Apple', date: '2025-10-15', bits: 64, kHz: 4600000, avgCycles: 0.04, regs: 32, arith: 26, transistors: 0, feature: 0.003, price: 0, note: 'Second-generation 3 nm (N3P); neural accelerators in every GPU core.' });
+  C('pc mobile', 'Laptop CPU', { id: 'ptl', name: 'Intel Core Ultra X9 388H (Panther Lake)', maker: 'Intel', date: '2026-01-05', bits: 64, kHz: 5100000, avgCycles: 0.04, arith: 24, transistors: 0, feature: 0.002, price: 0, note: 'First chips on Intel 18A (RibbonFET + backside power).' });
+  C('mobile', 'Phone SoC', { id: 'a19pro', name: 'Apple A19 Pro', maker: 'Apple', date: '2025-09-09', bits: 64, kHz: 4260000, avgCycles: 0.06, regs: 32, arith: 18, transistors: 0, feature: 0.003, price: 0, note: 'iPhone 17 Pro; 3 nm (N3P).' });
+  C('mobile', 'Phone SoC', { id: 'sd8eg5', name: 'Qualcomm Snapdragon 8 Elite Gen 5', maker: 'Qualcomm', date: '2025-09-24', bits: 64, kHz: 4600000, avgCycles: 0.06, regs: 32, arith: 18, transistors: 0, feature: 0.003, price: 0, note: 'Oryon cores up to 4.6 GHz; 3 nm.' });
+  C('ws', 'Workstation CPU', { id: 'tr9995wx', name: 'AMD Threadripper PRO 9995WX', maker: 'AMD', date: '2025-07-23', bits: 64, kHz: 2500000, avgCycles: 0.0055, arith: 28, transistors: 0, feature: 0.004, price: 11699, note: '96 Zen 5 cores for workstations.' });
 
   /* ---- workstation & server */
   C('ws home', 'Workstation & home CPU', { id: 'm68020', name: 'Motorola 68020', maker: 'Motorola', date: '1984-06-01', to: 1994, bits: 32, kHz: 16000, avgCycles: 5, arith: 1.5, transistors: 190000, feature: 2, price: 487, note: 'Full 32-bit 68k: Sun-3 and the Macintosh II.' });
@@ -113,7 +120,7 @@
   /* In-house chips (never sold on their own: Apple, IBM, Sun, console and phone SoCs) get an EST equivalent chip
    * value at launch so the Benchmark Price column is never blank. DISPLAY ONLY: r.price stays 0, so no market code
    * (refPrice, rival appeal) sees these numbers. */
-  const EST_PRICE = { m4: 350, sparc1: 500, power1: 2000, pa7000: 1500, usparc1: 1500, r10000: 2500, pa8000: 2500, alpha21264: 2000,
+  const EST_PRICE = { m4: 350, m5: 380, ptl: 450, a19pro: 150, sd8eg5: 190, sparc1: 500, power1: 2000, pa7000: 1500, usparc1: 1500, r10000: 2500, pa8000: 2500, alpha21264: 2000,
     power4: 5000, ust1: 2000, power7: 5000, graviton2: 600, grace: 10000, arm2: 50, psx: 30, vr4300: 25, ee: 60, xenon: 100, cell: 230,
     arm610: 25, pxa250: 32, s5l8900: 15, a4: 25, sd800: 40, a11: 30, a17: 130, sd8g3: 160 };
   L.forEach(r => { if (!r.price && EST_PRICE[r.id]) r.estPrice = EST_PRICE[r.id]; });

@@ -174,7 +174,7 @@
   }
   // floor for cycles per instruction (multi-core work per clock). Was 0.15, which silently cancelled every
   // multi-core research after ~2007 (quad, octa, wide, 16 cores...) while rivals went down to 0.0035 (2026-12-03).
-  SE.MIN_AVG_CYCLES = 0.002;
+  SE.MIN_AVG_CYCLES = 1e-7;   // was 0.002 until 2026-12-05: it capped every chip from ~2025, while start-up rivals kept improving
   SE.applyEffect = (eff) => applyEffect(eff);
   function applyEffect(eff) {
     const n = SE.S.next, f = SE.S.fab, b = SE.S.board;
