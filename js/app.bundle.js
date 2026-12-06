@@ -12833,8 +12833,8 @@ try {
   async function refreshTitle() {
     const bx = document.querySelector('.title-actions'); if (!bx) return;
     let b = document.getElementById('syncBtn');
-    if (!ready()) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement('button'); b.id = 'syncBtn'; b.className = 'btn big gold'; b.dataset.act = 'syncLoad'; const c = document.getElementById('contBtn'); bx.insertBefore(b, c ? c.nextSibling : bx.firstChild); }
+    if (!ready()) { b.innerHTML = '☁️ Load synced game<small style="display:block;font-size:11px;opacity:.75">tap to set up GitHub sync on this device</small>'; return; }
     b.innerHTML = '☁️ Load synced game<small style="display:block;font-size:11px;opacity:.75">checking GitHub…</small>';
     try { const p = await latest(); b.innerHTML = '☁️ Load synced game' + (p ? `<small style="display:block;font-size:11px;opacity:.75">${esc(p.company)} · ${esc(p.date)} · from ${esc(p.device)}, ${new Date(p.savedAt).toLocaleString()}</small>` : '<small style="display:block;font-size:11px;opacity:.75">nothing synced yet</small>'); }
     catch (e) { b.innerHTML = '☁️ Load synced game<small style="display:block;font-size:11px;opacity:.75">offline or not reachable</small>'; }
