@@ -10960,11 +10960,16 @@ try {
   }
 
   /* ------------------------------------------------------------ actions */
+  const openSheet = () => { const sb = document.getElementById('sheetBtn'); if (sb && window.matchMedia && window.matchMedia('(max-width: 900px)').matches) { document.body.classList.add('sheet'); sb.textContent = '✕ Close'; } };
+  const explain = (part, slot) => { A.info = part || null; A.infoSlot = slot || null; render(); const sd = document.getElementById('side'); if (sd) sd.scrollTop = 0; openSheet(); };
   function place(slot) {
-    const K = kit(), cur = K.steps[A.step]; if (!cur || A.phase !== 'build') return;
+    const K = kit(), cur = K.steps[A.step];
+    const there = K.steps.find(x => x.at === slot && x.part), idx = there ? K.steps.indexOf(there) : -1;
+    if (!cur || A.phase !== 'build' || (there && idx < A.step)) return explain(there ? there.part : null, slot);   // installed already: tell me what it is
+    A.info = null;
     if (cur.part && A.sel !== cur.part) { A.msg = 'Pick the ' + K.parts[cur.part] + ' from the parts tray first.'; A.ok = ''; return render(); }
     if (slot !== cur.at) {
-      const s = K.slots[slot]; A.msg = (cur.bad && cur.bad[slot]) || ('Not here: that is the ' + (s ? s[4] : 'wrong place') + '. Look for the glowing outline.'); A.ok = ''; return render();
+      const s = K.slots[slot]; A.msg = (cur.bad && cur.bad[slot]) || ('Not here: that is the ' + (s ? s[4] : 'wrong place') + '. Look for the glowing outline.'); A.ok = ''; A.info = there ? there.part : null; A.infoSlot = slot; return render();
     }
     A.last = cur.id; A.step++; A.msg = ''; A.ok = '✔ ' + cur.t + '. ' + cur.why;
     const nx = K.steps[A.step]; A.sel = nx ? nx.part || null : null;
@@ -11007,7 +11012,8 @@ try {
   Object.assign(U.ACT, {
     asmSlot: (el) => place(el.dataset.v),
     asmView: (el) => { const V = A.view || (A.view = { d3: 1, zoom: 1.1, rot: 0 }), v = el.dataset.v; if (v === 'in') V.zoom = Math.min(1.6, +(V.zoom + 0.1).toFixed(2)); else if (v === 'out') V.zoom = Math.max(0.6, +(V.zoom - 0.1).toFixed(2)); else if (v === 'l') V.rot -= 15; else if (v === 'r') V.rot += 15; else V.d3 = V.d3 ? 0 : 1; A.last = null; save(); render(); },
-    asmPick: (el) => { const k = el.dataset.v; A.sel = k; const cur = kit().steps[A.step]; A.msg = cur && cur.part && cur.part !== k ? 'That part is not needed yet: this step needs the ' + kit().parts[cur.part] + '.' : ''; if (A.msg) A.sel = cur.part; render(); },
+    asmPick: (el) => { const k = el.dataset.v; A.sel = k; A.info = k; A.infoSlot = null; openSheet(); const cur = kit().steps[A.step]; A.msg = cur && cur.part && cur.part !== k ? 'That part is not needed yet: this step needs the ' + kit().parts[cur.part] + '.' : ''; if (A.msg) A.sel = cur.part; render(); },
+    asmInfoX: () => { A.info = null; A.infoSlot = null; render(); },
     asmKit: (el) => { if (A.kit !== el.dataset.v) reset(el.dataset.v); },
     asmReset: () => reset(),
     asmBack: () => { if (A.step > 0) { A.step--; A.phase = 'build'; A.msg = ''; A.ok = ''; A.last = null; A.sel = kit().steps[A.step].part || null; save(); render(); } },
@@ -11053,11 +11059,13 @@ try {
     const order = []; K.steps.forEach(s => { if (s.part && !order.includes(s.part)) order.push(s.part); });
     const state = (p) => { if (A.phase !== 'build') return 'd'; if (now === p) return 'n'; return K.steps.slice(A.step).some(s => s.part === p) ? 'w' : 'd'; };
     const head = `<div class="side-h"><h3 class="a">ASSEMBLY GUIDE</h3></div><div class="sec"><b>${esc(K.name)}</b> <span class="tag real">${K.year}</span><div class="muted">Every part is explained in plain words: what it is, an everyday comparison, and real numbers.</div></div>`;
+    const ci = A.info && I[A.info], cs = A.infoSlot && K.slots[A.infoSlot], cst = A.info ? state(A.info) : null;
+    const clicked = A.info || cs ? `<div class="sec" style="border:1px solid rgba(0,229,255,.55);border-radius:10px;padding:10px;background:rgba(0,229,255,.06)"><h4>🔎 ${esc(A.info ? K.parts[A.info] : cs[4])} ${cst === 'd' ? '<span class="tag real">installed</span>' : cst === 'n' ? '<span class="tag est">install now</span>' : cst === 'w' ? '<span class="tag syn">still to come</span>' : ''}<button class="btn sm" data-act="asmInfoX" style="float:right">✕</button></h4>${ci ? `<p><b>What it is.</b> ${esc(ci.b)}</p><p><b>Think of it like…</b> ${esc(ci.a)}</p><p class="muted">📏 ${esc(val(ci.s))}</p>` : `<p class="muted">${esc(cs ? cs[4] : '')}: no part is fitted here in this kit.</p>`}${cs && A.info ? `<p class="muted">📍 Fitted in: ${esc(cs[4])}</p>` : ''}</div>` : '';
     const nowBox = inf ? `<div class="sec" style="border:1px solid rgba(182,255,0,.45);border-radius:10px;padding:10px;background:rgba(182,255,0,.05)"><h4>👉 Now installing: ${esc(K.parts[now])}</h4><p><b>What it is.</b> ${esc(inf.b)}</p><p><b>Think of it like…</b> ${esc(inf.a)}</p><p class="muted">📏 ${esc(val(inf.s))}</p><p class="muted"><b>Why this step:</b> ${esc(cur.why)}</p></div>`
       : cur ? `<div class="sec"><h4>👉 ${esc(cur.t)}</h4><p>${esc(typeof cur.p === 'function' ? cur.p() : cur.p)}</p><p class="muted">${esc(cur.why)}</p></div>`
       : `<div class="sec"><h4>✅ ${esc(K.doneT)}</h4><p>${esc(K.doneMsg)}</p></div>`;
     const list = order.map(p => { const x = I[p], st = state(p); return `<details class="sec" ${st === 'n' ? 'open' : ''}><summary>${st === 'd' ? '✅' : st === 'n' ? '👉' : '⬜'} <b>${esc(K.parts[p])}</b></summary>${x ? `<p>${esc(x.b)}</p><p><i>Like:</i> ${esc(x.a)}</p><p class="muted">📏 ${esc(val(x.s))}</p>` : ''}</details>`; }).join('');
-    return head + nowBox + `<div class="sec"><h4>All components in this build</h4><div class="muted">✅ installed · 👉 now · ⬜ still to come. Tap one to read about it.</div></div>` + list;
+    return head + clicked + nowBox + `<div class="sec"><h4>All components in this build</h4><div class="muted">✅ installed · 👉 now · ⬜ still to come. Tap one to read about it.</div></div>` + list;
   };
 
   (function () {
