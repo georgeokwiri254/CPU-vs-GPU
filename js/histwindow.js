@@ -20,7 +20,7 @@
   SE.catchUpOn = () => !!(SE.S && SE.S.catchUp && SE.S.catchUp.until > SE.S.day);
   // during catch-up the window reaches at least 18 months AND always the next generation (the earliest
   // technology not researched yet), so there is always something to work on; the early premium still applies
-  SE.nextGenYear = () => { const S = SE.S; let y = Infinity; SE.RESEARCH.forEach(r => { const st = S.research[r.id]; if (st && st.state !== 'done' && r.cat !== 'Quantum' && r.year < y) y = r.year; }); return y; };
+  SE.nextGenYear = () => { const S = SE.S; let y = Infinity; SE.RESEARCH.forEach(r => { const st = S.research[r.id]; if (st && st.state !== 'done' && r.cat !== 'Quantum' && r.cat !== 'AI factory' && r.year < y) y = r.year; }); return y; };
   // ... but only while a rival chip still beats ours: the programme lets you CATCH UP, not leapfrog history.
   // Once level or ahead, the normal window and the "real inventor first" rule apply again (checked once a day).
   let behindDay = -1, behindVal = false;
