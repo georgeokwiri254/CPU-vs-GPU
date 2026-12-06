@@ -40,7 +40,7 @@
     let gap = Math.max(0, f.demand - f.cap);           // $ a month of tokens customers want but we cannot make
     // 1. retire racks that lose money, or that sit on power a much better rack could use
     Object.keys(A.racks).forEach(id => {
-      const r = SE.aifRack(id), n = A.racks[id]; if (!r || !n) return;
+      const r = SE.aifRack(id), n = SE.aifFreeRacks ? SE.aifFreeRacks(id) : A.racks[id]; if (!r || !n) return;   // rented racks stay
       const e = SE.aifRackEcon(r, A.own[id] || 1);
       const blocking = best && gap > 0 && free < best.mwr && e.netPerMW < 0.2 * best.netPerMW;
       if (e.net <= 0 || blocking) {

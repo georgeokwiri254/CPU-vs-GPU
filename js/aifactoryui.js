@@ -76,9 +76,9 @@
   }
 
   function pAif() {
-    const subs = [['factory', '🏭 Factory'], ['models', '🧠 Models'], ['accel', '🚀 Accelerate']];
+    const subs = [['factory', '🏭 Factory'], ['models', '🧠 Models'], ['accel', '🚀 Accelerate'], ['rent', '🤝 Rentals']];
     return `<h2>AI Factory <em>electricity in, tokens out</em></h2><div class="toolbar"><div class="seg">${subs.map(s => `<button data-act="aSub" data-v="${s[0]}" class="${U.aSub === s[0] ? 'on' : ''}">${s[1]}</button>`).join('')}</div><button class="btn" data-tab="assemble">🛠️ Assembly lab</button></div>
-      ${({ factory, models, accel })[U.aSub]()}`;
+      ${(U.aSub === 'rent' && U.aifRentPage ? U.aifRentPage : ({ factory, models, accel })[U.aSub] || factory)()}`;
   }
   U.PAGES.aifactory = pAif;
   if (U.HELP) U.HELP.aifactory = ['Build megawatts of power, fill them with AI racks and sell tokens. Racks built with your own AI chips cost 45% less.', 'Train models: open weights boost demand for your chips; a closed API wins more of the token market.', 'Accelerate: co-design research (NVLink, Spectrum-X, Dynamo, BlueField-4, Rubin CPX, photonics) raises tokens per megawatt.'];

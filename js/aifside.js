@@ -67,6 +67,45 @@
       <p class="muted" style="font-size:12px;margin:6px 0 0">Rules: retire racks that cost more than they earn; buy the best-value rack only if it pays back within ${SE.AIF_CEO_PAYBACK} months; build megawatts (with racks) only within ${SE.AIF_CEO_PAYBACK_BUILD} months; train a paid model when capacity is idle, an open one to sell our own AI chips.</p></div>`;
   };
 
+
+  /* ---------------------------------------------------------- 🤝 Rentals page: AI labs rent our racks */
+  const tenant = (lab) => SE.AI_TENANTS.find(t => t[0] === lab) || [lab, 0, 0, '', ''];
+  const labLogo = (lab) => { const t = tenant(lab); return t[3] ? `<img src="img/logo_${t[3]}.png" alt="" style="height:18px;vertical-align:middle;background:#fff;border-radius:3px;padding:1px 3px;margin-right:6px" onerror="this.remove()">` : '🧪 '; };
+  U.aifRentPage = function () {
+    if (!SE.aifOpen()) return '<p class="lead">Research the AI factory first.</p>';
+    const A = SE.aif(), S = SE.S, f = SE.aifForecast(), ceo = S.execs && S.execs.ceo;
+    A.offers = A.offers || []; A.leases = A.leases || [];
+    const active = A.leases.filter(l => l.end > S.day), leasedRacks = active.reduce((a, l) => a + l.n, 0), total = Object.values(A.racks).reduce((a, n) => a + n, 0);
+    const top = `<div class="qstat" data-aif="rentinfo"><div><em>Rent / month</em><b class="a">${fm(f.lease || 0)}</b></div><div><em>Racks rented out</em><b class="c">${leasedRacks.toLocaleString('en-US')} / ${total.toLocaleString('en-US')}</b></div><div><em>Contracts</em><b>${active.length}</b></div><div><em>Token sales / month</em><b class="g">${fm(f.tokenRev != null ? f.tokenRev : f.rev)}</b></div><div><em>Rent locked in (left)</em><b class="a">${fm(active.reduce((a, l) => a + l.n * l.rate * Math.max(0, (l.end - S.day) / 30.44), 0))}</b></div></div>`;
+    const who = ceo && ceo.power === 'act' && SE.aifCeo().on ? `<p class="muted">👔 <b>${esc(ceo.name)}</b> accepts offers worth more than the tokens those racks would sell, every month. You can also accept or decline yourself.</p>` : `<p class="muted">You decide (give the CEO power to act on 👔 Leaders and the CEO will accept good offers for you).</p>`;
+    const offers = A.offers.length ? `<div class="aifrack">${A.offers.map((o, i) => { const r = SE.aifRack(o.id), v = SE.aifRentCeoView(o), t = tenant(o.lab);
+      return `<div class="c ${v.take ? 'new' : ''}" data-aif="offer:${i}">${U.aifRackPhoto(o.id)}<h4>${labLogo(o.lab)}${esc(o.lab)}</h4><div class="r"><span>Wants</span><b>${o.n.toLocaleString('en-US')} × ${esc(r.name)}</b></div><div class="r"><span>For</span><b>${o.months} months</b></div><div class="r"><span>Rent per rack / month</span><b class="a">${fm(o.rate)}</b></div><div class="r"><span>Per month / in total</span><b>${fm(o.rate * o.n)} / ${fm(o.rate * o.n * o.months)}</b></div>
+        <p style="margin:6px 0;font-size:12px" class="${v.take ? 'a' : 'muted'}">👔 ${v.take ? 'CEO: take it.' : 'CEO: keep the racks.'} ${esc(v.why)}</p><div class="toolbar"><button class="btn sm acid" data-act="aifRentYes" data-v="${i}">Accept</button><button class="btn sm red" data-act="aifRentNo" data-v="${i}">Decline</button></div></div>`; }).join('')}</div>` : '<p class="muted">No offers right now. Labs send offers each month when you own racks that are not rented yet (newest generation first).</p>';
+    const leases = active.length ? `<table class="t"><tr><th>Lab</th><th>Racks</th><th>Rent / month</th><th>Ends</th><th>Left to collect</th></tr>${active.map((l, i) => `<tr data-aif="lease:${A.leases.indexOf(l)}"><td>${labLogo(l.lab)}<b>${esc(l.lab)}</b></td><td>${l.n.toLocaleString('en-US')} × ${esc(SE.aifRack(l.id).name)}</td><td class="n">${fm(l.n * l.rate)}</td><td class="mono">${SE.fmtDate(l.end)}</td><td class="n">${fm(l.n * l.rate * Math.max(0, (l.end - S.day) / 30.44))}</td></tr>`).join('')}</table>` : '<p class="muted">No racks rented out.</p>';
+    const real = `<h3>Real deals <span class="tag real">REAL</span></h3><div class="qtl">${[['2025-03', 'CoreWeave and OpenAI', 'Up to $11.9 billion over five years; expanded to about $22.4 billion by Sept 2025.'], ['2025-07', 'Oracle and OpenAI', 'More than $300 billion over five years for compute, starting 2027 (disclosed Sept 2025).'], ['2025-09', 'Nebius and Microsoft', '$17.4 billion over five years of GPU capacity.'], ['2025-09', 'CoreWeave and Meta', '$14.2 billion for GB300 capacity through 2031; expanded to about $21 billion in April 2026.']].map(d => `<div class="e"><b class="c">${d[0]}</b> <b>${esc(d[1])}</b><div class="muted">${esc(d[2])}</div></div>`).join('')}</div>`;
+    return (U.aifHero ? `<div class="aifhero">${[U.AF_PH.hpc, U.AF_PH.nvl72, U.AF_PH.google].map(p => `<figure><img src="${p[0]}" alt="" loading="lazy"><figcaption>${esc(p[1])}</figcaption></figure>`).join('')}</div>` : '') + top +
+      `<p class="lead">AI labs rent whole racks in your factory for 12 to 36 months, like OpenAI and Meta renting from CoreWeave or Oracle. The rent is <b>locked at signing</b>, so it does not fall when newer racks push the token price down; rented racks stop making tokens for you, and you still pay their power and upkeep.</p>${who}<h3>📨 Offers</h3>${offers}<h3>📄 Active contracts</h3>${leases}${real}`;
+  };
+  function offerCard(i) {
+    const o = (SE.aif().offers || [])[+i]; if (!o) return null; const r = SE.aifRack(o.id), v = SE.aifRentValue(o), t = tenant(o.lab);
+    return box(o.lab + ' wants to rent racks', '<span class="tag syn">offer</span>', U.aifRackPh(o.id),
+      sec('Who', `<p>${esc(t[4] || '')}</p>`) +
+      sec('Think of it like…', '<p class="like">renting out flats in a new building on a long lease: a fixed rent every month, even if new buildings next door later lower the going rate. The catch: while the flat is let, you cannot use it yourself.</p>') +
+      live(`${o.n.toLocaleString('en-US')} × ${esc(r.name)} for ${o.months} months at ${fm(o.rate)} per rack a month = <b>${fm(o.rate * o.n)}</b>/month, ${fm(o.rate * o.n * o.months)} in total.<br>Selling tokens instead, each rack earns ${fm(v.e.rev)} today, about ${fm(v.tokenPerRack)}/month on average over the contract (token price falls as new racks arrive${v.tokenPerRack <= 0 ? '; and right now these racks would sit idle' : ''}).<br>${v.better ? '<b class="a">Renting is worth about ' + fm(v.gain) + ' more.</b>' : '<b class="r">Tokens are worth more: keep the racks.</b>'}`) +
+      chk('Why does a lab accept a fixed rent that is higher than what the racks will earn later?', 'Because it needs guaranteed capacity NOW to train or serve its models, and it cannot wait or risk not getting GPUs. The owner takes less risk; the lab pays for certainty.'));
+  }
+  function leaseCard(i) {
+    const l = (SE.aif().leases || [])[+i]; if (!l) return null; const r = SE.aifRack(l.id), t = tenant(l.lab);
+    return box(l.lab + ' contract', '<span class="tag syn">contract</span>', U.aifRackPh(l.id), sec('Who', `<p>${esc(t[4] || '')}</p>`) +
+      live(`${l.n.toLocaleString('en-US')} × ${esc(r.name)} · ${fm(l.n * l.rate)} a month · from ${SE.fmtDate(l.start)} to ${SE.fmtDate(l.end)}. When it ends the racks come back and make tokens for you (or can be rented again).`));
+  }
+  function rentInfoCard() {
+    return box('Renting racks to AI labs', '<span class="tag real">REAL idea</span>', U.AF_PH.nvl72,
+      sec('How it works', '<p>Companies like CoreWeave, Nebius and Oracle build GPU data centres and rent the capacity to AI labs on contracts of several years. The lab pays a fixed price for guaranteed capacity; the owner gets steady income that does not depend on the token price. In 2025 such contracts reached tens or hundreds of billions of dollars (CoreWeave and OpenAI about $22.4B, Oracle and OpenAI over $300B).</p>') +
+      sec('Think of it like…', '<p class="like">a landlord choosing between a long lease (fixed, safe) and a holiday let (higher today, but prices change every season).</p>') +
+      chk('The token price halves in two years. A 24-month lease pays 80% of today\'s token revenue. Is it a good deal?', 'Yes, if customers would otherwise use those racks: the average token revenue over the next two years would be well under 80% of today\'s, so the locked rent earns more.'));
+  }
+
   /* ---------------------------------------------------------- right panel */
   const RACKPH = (id) => U.aifRackPh(id);
   function rackCard(id) {
@@ -132,13 +171,13 @@
   }
   function overview() {
     const sub = U.aSub || 'factory', f = SE.aifOpen() ? SE.aifForecast() : null;
-    const T = { factory: ['AI Factory', U.AF_PH.google, 'Electricity goes in, tokens (pieces of AI answers) come out. Tap the CEO panel, the number tiles, power or any rack card to read how it works and what it earns.'], models: ['Models', U.AF_PH.hpc, 'Train models on your own factory. Tap the open or closed panel, or a model row, to see what each one does to your business.'], accel: ['Accelerate', U.AF_PH.tray, 'Extreme co-design: each project raises tokens per megawatt. Tap a project or a timeline entry.'] }[sub] || ['AI Factory', PH.b200, ''];
+    const T = { factory: ['AI Factory', U.AF_PH.google, 'Electricity goes in, tokens (pieces of AI answers) come out. Tap the CEO panel, the number tiles, power or any rack card to read how it works and what it earns.'], models: ['Models', U.AF_PH.hpc, 'Train models on your own factory. Tap the open or closed panel, or a model row, to see what each one does to your business.'], rent: ['Rentals', U.AF_PH.nvl72, 'AI labs rent whole racks for 12-36 months at a locked price. Tap an offer, a contract or the numbers to see whether renting beats selling tokens.'], accel: ['Accelerate', U.AF_PH.tray, 'Extreme co-design: each project raises tokens per megawatt. Tap a project or a timeline entry.'] }[sub] || ['AI Factory', PH.b200, ''];
     return `<div class="side-h"><h3 class="a">LAB OVERVIEW</h3></div><div class="ecoside">${fig(T[1])}<div class="sec"><b>${esc(T[0])}</b></div><div class="sec"><p>${esc(T[2])}</p></div>${live(f ? `Profit <b>${fm(f.profit)}</b>/month · demand ${fm(f.demand)} vs capacity ${fm(f.cap)} · CEO ${SE.aifCeo().on ? 'manages it' : 'is off'}` : 'Research <b>AI factory (data-center scale computing)</b> to open this business.')}</div>`;
   }
   U.aifSide = function () {
     const k = U.aifSel || '', i = k.indexOf(':'), kind = i < 0 ? k : k.slice(0, i), key = k.slice(i + 1);
     return (kind === 'rack' && rackCard(key)) || (kind === 'r' && resCard(key)) || (kind === 'model' && modelCard(key)) || (kind === 'h' && histCard(key)) ||
-      (kind === 'stats' && statsCard()) || (kind === 'floor' && statsCard()) || (kind === 'power' && powerCard()) || (kind === 'ceo' && ceoCard()) || (kind === 'models' && modelsBossCard()) || (kind === 'open' && choiceCard(true)) || (kind === 'closed' && choiceCard(false)) || overview();
+      (kind === 'stats' && statsCard()) || (kind === 'floor' && statsCard()) || (kind === 'power' && powerCard()) || (kind === 'offer' && offerCard(key)) || (kind === 'lease' && leaseCard(key)) || (kind === 'rentinfo' && rentInfoCard()) || (kind === 'ceo' && ceoCard()) || (kind === 'models' && modelsBossCard()) || (kind === 'open' && choiceCard(true)) || (kind === 'closed' && choiceCard(false)) || overview();
   };
   const baseSide = U.sideFor;
   U.sideFor = function () { return U.tab === 'aifactory' ? U.aifSide() : (baseSide ? baseSide() : null); };
@@ -151,6 +190,8 @@
     aifCeoPct: (el) => show(SE.setAifCeo('pct', +el.dataset.v)),
     aifModelsOn: (el) => show(SE.setAifCeo('models', el.dataset.v === '1')),
     aifModelRun: () => { const b = SE.aifModelBoss(), d = SE.aifModelRun(b.x ? b.x.name : 'CTO', b.role || 'cto'); H.toast(d.length ? d[0].title : 'No model to train right now.', d.length ? 'good' : 'bad'); U.refresh(true); },
+    aifRentYes: (el) => show(SE.aifRentAccept(+el.dataset.v)),
+    aifRentNo: (el) => show(SE.aifRentDecline(+el.dataset.v)),
     aifCeoRun: () => { const S = SE.S, d = SE.aifCeoRun(S.execs && S.execs.ceo ? S.execs.ceo.name : 'CEO'); H.toast(d.length ? 'CEO: ' + d.map(p => p.title).join('; ') : 'Nothing to do.', d.length ? 'good' : 'bad'); U.refresh(true); }
   });
   document.addEventListener('click', (e) => {
