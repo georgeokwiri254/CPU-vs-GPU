@@ -23,8 +23,10 @@
   };
   const msg = (f) => 'R&D paused: our chips (' + Math.round(f.me).toLocaleString() + ') already lead the ' + f.rival + ' (' + Math.round(f.riv).toLocaleString() + ') by ' + Math.round((f.lead - 1) * 100) + '%. It resumes when a rival comes within ' + Math.round((SE.LEAD_FREEZE - 1) * 100) + '%.';
 
+  // research that does not raise the chip score (quantum, AI factory, ecosystem, AI-chip parity: SE.NONGEN_CATS) is not paused
+  SE.isScoreResearch = (id) => { const r = SE.RESEARCH.find(x => x.id === id); return !(r && SE.NONGEN_CATS && SE.NONGEN_CATS[r.cat]); };
   const baseCanStart = SE.canStart;
-  SE.canStart = function (id, fund) { const f = SE.leadFreeze(); return f ? msg(f) : baseCanStart(id, fund); };
+  SE.canStart = function (id, fund) { const f = SE.isScoreResearch(id) && SE.leadFreeze(); return f ? msg(f) : baseCanStart(id, fund); };
   const baseUpCheck = SE.upgradeCheck;
   SE.upgradeCheck = function (what) { const f = (what === 'tapeout' || what === 'crystal') && SE.leadFreeze(); return f ? msg(f) : baseUpCheck(what); };
   // speed grade: a new product chip ships at a clock that keeps it at most ~15% above the best
@@ -66,7 +68,7 @@
       else if (!f && S.leadPaused) { S.leadPaused = 0; SE.news('▶️ R&D resumes: a rival chip is within ' + Math.round((SE.LEAD_FREEZE - 1) * 100) + '% of ours again.', 'research'); }
     }
     if (!f || !S.active || !S.active.length) return baseTick.apply(this, arguments);
-    const held = S.active; S.active = [];
+    const held = S.active.filter(a => SE.isScoreResearch(a.id)); S.active = S.active.filter(a => !SE.isScoreResearch(a.id));
     try { return baseTick.apply(this, arguments); } finally { S.active = held.concat(S.active); }
   };
   // advice: no research / tape-out / crystal / new generation while paused, one clear note instead
@@ -75,7 +77,7 @@
     let out = baseAdvice(); const f = SE.leadFreeze();
     if (hist()) out = out.filter(a => { if (!(a.act && a.act.t === 'prefresh')) return true; const p = SE.prods().find(x => x.id === a.act.id); return !p || SE.binDesign(SE.prodDesign(SE.ptype(p.type)), p.type).score > p.d.score * 1.05; });
     if (!f) return out;
-    out = out.filter(a => !(a.act && (a.act.t === 'research' || a.act.t === 'prefresh' || a.act.t === 'cool' || (a.act.t === 'upgrade' && (a.act.what === 'tapeout' || a.act.what === 'crystal')))));
+    out = out.filter(a => !(a.act && ((a.act.t === 'research' && SE.isScoreResearch(a.act.id)) || a.act.t === 'prefresh' || a.act.t === 'cool' || (a.act.t === 'upgrade' && (a.act.what === 'tapeout' || a.act.what === 'crystal')))));
     out.unshift({ role: 'cto', pri: 50, title: 'R&D paused: we lead by ' + Math.round((f.lead - 1) * 100) + '%', reason: msg(f) + ' Meanwhile: build capacity, set prices, grow the brand and open new markets.', cost: 0, act: null });
     return out;
   };

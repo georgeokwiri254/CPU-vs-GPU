@@ -139,7 +139,7 @@
   SE.finishCheck = function (a) {
     if (!a) return 'Not running.';
     if (heldNow(a) && !(SE.behindAny && SE.behindAny())) { const r = SE.RESEARCH.find(x => x.id === a.id); return 'Waiting for the industry breakthrough: it can finish from ' + SE.fmtDate(SE.readyFromDay(r)) + ' (rushing past history is only allowed while a rival is ahead).'; }
-    if (SE.leadFreeze && SE.leadFreeze()) return 'R&D is paused while we lead by a wide margin.';
+    if (SE.leadFreeze && SE.leadFreeze() && (!SE.isScoreResearch || SE.isScoreResearch(a.id))) return 'R&D is paused while we lead by a wide margin.';
     if (SE.S.cash < SE.rushCost(a)) return 'Needs ' + SE.fmt$(SE.rushCost(a)) + ' to rush it.';
     return '';
   };
