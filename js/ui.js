@@ -112,6 +112,9 @@ window.UI = (function () {
   function side() {
     const el = $('side'); if (!el || !SE.S) return;
     const keep = el.scrollTop;
+    const own = U.sideFor && U.sideFor();   // assembly guide / research teacher (assembly.js, teacher.js)
+    if (own) { U.lastSide = performance.now(); if (own === el._seH) return; el._seH = own; el.innerHTML = own; if (U.annotate) U.annotate(el); el.scrollTop = el._seKeep === own.slice(0, 200) ? keep : 0; el._seKeep = own.slice(0, 200); return; }
+    el._seH = null;
     el.innerHTML = U.sel ? (U.extraCard && U.extraCard(U.sel.id)) || (U.sel.id.startsWith('b_') && U.blockCard ? U.blockCard(U.sel.id) : U.sel.id.startsWith('m_') ? modernCard(U.sel.id) : inspector(U.sel)) : overview();
     if (U.annotate) U.annotate(el);
     el.scrollTop = keep;
@@ -178,10 +181,10 @@ window.UI = (function () {
     const card = (r) => {
       const st = S.research[r.id], f = U.fund[r.id] || 1, q = SE.quote(r.id, f), why = SE.canStart(r.id, f), a = S.active.find(x => x.id === r.id);
       const reqs = r.req.map(id => { const d = S.research[id].state === 'done'; return `<span class="${d ? 'a' : 'r'}">${d ? '✓' : '✗'} ${esc(SE.RESEARCH.find(x => x.id === id).name)}</span>`; }).join(', ');
-      return `<div class="card ${st.state}"><span class="cat tag ${r.cat === 'Process' ? 'est' : r.cat === 'Software' ? 'syn' : 'real'}">${r.cat.toUpperCase()}</span><h5>${esc(r.name)}</h5>
+      return `<div class="card ${st.state}${U.teachR === r.id ? ' teach-on' : ''}" data-rid="${r.id}" title="Click the card: a beginner lesson opens in the Lab overview panel"><span class="cat tag ${r.cat === 'Process' ? 'est' : r.cat === 'Software' ? 'syn' : 'real'}">${r.cat.toUpperCase()}</span><h5>${esc(r.name)}</h5>
         <div class="p">${esc(r.principle)}</div>
         <div class="nums"><div><small>Cost</small><b class="g">${fm(q.cost)}</b></div><div><small>RP</small><b class="m">${q.rp}</b></div><div><small>Time</small><b>${q.days} d</b></div><div><small>Success</small><b class="${q.p > .7 ? 'a' : 'g'}">${pct(q.p)}</b></div></div>
-        <div class="gain">▲ ${esc(r.gain)}</div>
+        <div class="gain">▲ ${esc(r.gain)}</div><button class="btn sm teach-b" data-act="teachR" data-id="${r.id}">🎓 Explain for beginners</button>
         <details><summary>Engineering details</summary><div class="p">Engineers needed: <b>${r.eng}</b> · Lab equipment: ${esc(r.lab)} · Manufacturing difficulty: ${esc(r.diff)} · Uses: ${esc(r.apps)} · Historical date: ${r.year}${st.tries ? ' · Failed attempts: ' + st.tries : ''}</div></details>
         ${r.req.length ? `<div class="req">Requires: ${reqs}</div>` : ''}
         ${st.state === 'locked' && r.year > SE.yearFrac() ? `<div class="req">🔒 Historically invented in <b class="g">${r.year}</b>${S.mode === 'alt' ? ' (alternative history: you may try early at a premium)' : SE.openFromDay ? ` · early development opens <b class="c">${SE.fmtDate(SE.openFromDay(r))}</b> (6 months before)` : ''}</div>` : ''}
