@@ -9564,6 +9564,25 @@ try {
     return best;
   };
 
+  // used-rack market: smaller AI clouds buy racks that still earn money; only money-losing racks go for scrap (8%)
+  const inflK2 = () => SE.infl ? SE.infl() / SE.infl(2025) : 1;
+  SE.aifScrapValue = (r) => Math.round(r.kw / 1000 * r.cpm * 0.08 * inflK2());
+  SE.aifResaleValue = function (r) {
+    const e = SE.aifRackEcon(r, 1), list = r.kw / 1000 * r.cpm * inflK2();          // a buyer pays for what the rack can still earn
+    const avg = (1 - Math.pow(0.963, 12)) / (12 * (1 - 0.963));                        // over a year; the token price keeps falling
+    return Math.max(SE.aifScrapValue(r), Math.round(Math.min(list * 0.85, e.net > 0 ? e.net * 12 * avg : 0)));
+  };
+  SE.aifSellRacks = function (id, n) {
+    const S = SE.S, A = SE.aif(), r = SE.aifRack(id); if (!r) return 'Unknown rack.';
+    const free = SE.aifFreeRacks ? SE.aifFreeRacks(id) : (A.racks[id] || 0); n = Math.min(n || 1, free);
+    if (!n) return (A.racks[id] || 0) ? 'All of these racks are rented to AI labs until their contracts end.' : 'No racks of that kind.';
+    const each = SE.aifResaleValue(r), scrap = SE.aifScrapValue(r), total = each * n;
+    A.racks[id] -= n; if (!A.racks[id]) { delete A.racks[id]; delete A.own[id]; }
+    S.cash += total; S.aifSales = (S.aifSales || 0) + total;
+    SE.news(each > scrap ? '💱 AI FACTORY: sold ' + n.toLocaleString('en-US') + ' × ' + r.name + ' to smaller AI clouds for ' + fmt$(total) + ' (' + fmt$(each) + ' each; scrap would have paid only ' + fmt$(scrap) + ').' : '♻️ AI FACTORY: ' + n.toLocaleString('en-US') + ' × ' + r.name + ' sold for parts to recyclers (worth more than what they could still earn): ' + fmt$(total) + '.', 'info');
+    return '';
+  };
+
   // the plan: a list of steps with a reason each (pure: nothing is changed)
   SE.aifCeoPlan = function () {
     const S = SE.S, A = SE.aif(), C = SE.aifCeo(), out = [];
@@ -9581,7 +9600,8 @@ try {
       const blocking = best && gap > 0 && free < best.mwr && e.netPerMW < 0.2 * best.netPerMW;
       const old = growth && latest && r.eff < latest.r.eff * 0.25;      // about 2 generations behind the newest
       if (e.net <= 0 || blocking || old) {
-        out.push({ k: 'retire', id, n, title: 'Retire ' + n + ' × ' + r.name, why: old && e.net > 0 ? 'Growth policy: it makes only ' + Math.round(100 * r.eff / latest.r.eff) + '% of the tokens per megawatt of the newest ' + latest.r.name + '. Its power is better used by new racks.' : e.net <= 0 ? 'Each one earns ' + fmt$(e.rev) + ' a month but costs ' + fmt$(e.power + e.upkeep) + ' in electricity and upkeep: newer racks pushed the token price down, so it now loses ' + fmt$(-e.net) + ' a month.' : 'Each one earns only ' + fmt$(e.netPerMW) + ' per MW a month; the ' + best.r.name + ' earns ' + fmt$(best.netPerMW) + ' per MW from the same power, and customers are waiting.' });
+        const each = SE.aifResaleValue(r), scrap = SE.aifScrapValue(r), sold = each > scrap;
+        out.push({ k: 'sell', id, n, title: (sold ? 'Sell ' : 'Sell for parts: ') + n.toLocaleString('en-US') + ' × ' + r.name + ' for ' + fmt$(each * n), why: (sold ? 'Smaller AI clouds pay ' + fmt$(each) + ' each for what they can still earn (scrap would pay only ' + fmt$(scrap) + '). ' : (e.net > 0 ? 'What each one can still earn is worth less than its parts (' + fmt$(scrap) + ' each), so it goes to a recycler. ' : 'They lose money at today’s token price, so only the parts have value (' + fmt$(scrap) + ' each). ')) + old && e.net > 0 ? 'Growth policy: it makes only ' + Math.round(100 * r.eff / latest.r.eff) + '% of the tokens per megawatt of the newest ' + latest.r.name + '. Its power is better used by new racks.' : e.net <= 0 ? 'Each one earns ' + fmt$(e.rev) + ' a month but costs ' + fmt$(e.power + e.upkeep) + ' in electricity and upkeep: newer racks pushed the token price down, so it now loses ' + fmt$(-e.net) + ' a month.' : 'Each one earns only ' + fmt$(e.netPerMW) + ' per MW a month; the ' + best.r.name + ' earns ' + fmt$(best.netPerMW) + ' per MW from the same power, and customers are waiting.' });
         free += n * e.mwr; gap += Math.max(0, e.rev) * n;           // freed power; the lost capacity is refilled below
       }
     });
@@ -9670,6 +9690,7 @@ try {
     plan.forEach(p => {
       let w = '';
       if (p.k === 'retire') w = SE.aifRetire(p.id, p.n);
+      else if (p.k === 'sell') w = SE.aifSellRacks(p.id, p.n);
       else if (p.k === 'buy') w = SE.aifBuyRacks(p.id, p.n);
       else if (p.k === 'build') w = SE.aifBuildMW(p.mw);
       else if (p.k === 'train') w = SE.aifTrain(p.id, p.open);
@@ -10100,7 +10121,7 @@ try {
         <div class="r"><span>Tokens per MW vs H100</span><b>×${(r.eff * SE.aifResearchMult()).toFixed(r.eff < 1 ? 2 : 0)}</b></div>
         <div class="r"><span>Rack price</span><b>${fm(SE.aifRackCost(r))}</b></div><div class="r"><span>Earns / month (full use)</span><b class="a">${fm(monthRev)}</b></div>
         ${ec && open ? `<div class="r"><span>Keeps / month after power &amp; upkeep</span><b class="${ec.net > 0 ? 'a' : 'r'}">${fm(ec.net)}</b></div><div class="r"><span>Pays back in</span><b>${ec.net > 0 ? ec.payback.toFixed(1) + ' months' : '<span class="r">never: obsolete</span>'}</b></div>` : ''}<div class="r"><span>You own</span><b>${n}</b></div><small class="muted">${esc(r.real)}</small>
-        <div class="toolbar">${open ? [1, 10, 100].map(k => `<button class="btn sm acid" data-act="aifRack" data-id="${r.id}" data-v="${k}">+${k}</button>`).join('') : ''}${n ? `<button class="btn sm red" data-act="aifRetire" data-id="${r.id}" data-v="${Math.min(n, 10)}">Retire ${Math.min(n, 10)}</button>` : ''}</div></div>`;
+        <div class="toolbar">${open ? [1, 10, 100].map(k => `<button class="btn sm acid" data-act="aifRack" data-id="${r.id}" data-v="${k}">+${k}</button>`).join('') : ''}${n ? `<button class="btn sm gold" data-act="aifSell" data-id="${r.id}" data-v="${Math.min(n, 10)}" title="Sell to smaller AI clouds for what the racks can still earn (scrap if they lose money)">Sell ${Math.min(n, 10)} · ${fm(SE.aifResaleValue ? SE.aifResaleValue(r) * Math.min(n, 10) : 0)}</button>` : ''}</div></div>`;
     }).join('')}</div>`;
     const hist = A.hist.slice(-6).reverse();
     const tbl = hist.length ? `<h3>📒 Last months</h3><table class="t"><tr><th>Month</th><th>Power</th><th>Tokens</th><th>Revenue</th><th>Profit</th><th>Use</th></tr>${hist.map(h => `<tr><td class="mono">${SE.fmtDate(h.d)}</td><td class="n">${Math.round(h.mw)} MW</td><td class="n">${big(h.tok || 0)}</td><td class="n">${fm(h.rev)}</td><td class="n ${h.profit >= 0 ? 'a' : 'r'}">${fm(h.profit)}</td><td class="n">${pct(h.util, 0)}</td></tr>`).join('')}</table>` : '';
@@ -11259,14 +11280,14 @@ try {
   U.aifCeoBox = function () {
     const S = SE.S, C = SE.aifCeo(), ceo = S.execs && S.execs.ceo, plan = SE.aifCeoPlan();
     const who = !ceo ? '<b class="r">No CEO yet.</b> Hire one on the 👔 Leaders tab to run the AI factory.' : ceo.power === 'act' ? `<b class="a">👔 ${esc(ceo.name)}</b> runs the factory every month (power to act).` : `<b class="g">👔 ${esc(ceo.name)}</b> can only advise: the plan below is shown as advice. Give the CEO power to act on the 👔 Leaders tab, or press <i>Run the plan now</i>.`;
-    const pl = plan.length ? plan.map(p => `<div>${p.k === 'retire' ? '🗑️' : p.k === 'buy' ? '🗄️' : p.k === 'build' ? '⚡' : p.k === 'train' ? '🧠' : 'ℹ️'} <b>${esc(p.title)}</b>${p.cost ? ' · ' + fm(p.cost) : ''}<small>${esc(p.why)}</small></div>`).join('') : '<div class="muted">Nothing to do: supply matches demand and every rack earns its keep.</div>';
+    const pl = plan.length ? plan.map(p => `<div>${p.k === 'retire' ? '🗑️' : p.k === 'sell' ? '💱' : p.k === 'buy' ? '🗄️' : p.k === 'build' ? '⚡' : p.k === 'train' ? '🧠' : 'ℹ️'} <b>${esc(p.title)}</b>${p.cost ? ' · ' + fm(p.cost) : ''}<small>${esc(p.why)}</small></div>`).join('') : '<div class="muted">Nothing to do: supply matches demand and every rack earns its keep.</div>';
     const log = C.log.length ? `<details><summary class="muted">Last decisions (${C.log.length})</summary><div class="log">${C.log.slice(0, 12).map(l => `<div><span class="mono">${SE.fmtDate(l.d)}</span> <b>${esc(l.t)}</b> · ${esc(l.r)}</div>`).join('')}</div></details>` : '';
     return `<div class="aifceo" data-aif="ceo"><h3>👔 CEO manages the AI factory ${C.on ? '<span class="tag real">ON</span>' : '<span class="tag est">OFF</span>'}</h3><p style="margin:4px 0">${who}</p>
       <div class="toolbar"><button class="btn sm ${C.on ? '' : 'acid'}" data-act="aifCeoOn" data-v="${C.on ? 0 : 1}">${C.on ? 'Turn off (I decide)' : 'Turn on'}</button>
       <button class="btn sm ${C.growth !== false ? 'acid' : ''}" data-act="aifCeoGrowth" data-v="${C.growth !== false ? 0 : 1}" title="Growth: always buy the newest racks and add power every month. Demand: only when customers are waiting and it pays back.">Policy: ${C.growth !== false ? '📈 Grow always' : '📊 Only when customers wait'}</button><span class="muted">Budget a month:</span>${[0.05, 0.1, 0.2, 0.5].map(v => `<button class="btn sm ${Math.abs(C.pct - v) < 1e-6 ? 'acid' : ''}" data-act="aifCeoPct" data-v="${v}">${v * 100}%</button>`).join('')}<span class="muted">of spare cash (${fm(SE.spareCash() * C.pct)})</span>
       ${ceo && plan.some(p => p.k !== 'note') ? '<button class="btn sm gold" data-act="aifCeoRun">▶ Run the plan now</button>' : ''}</div>
       <h4 style="margin:8px 0 2px">Plan for this month</h4><div class="plan">${pl}</div>${log}
-      <p class="muted" style="font-size:12px;margin:6px 0 0">${C.growth !== false ? 'Policy 📈 Grow always: retire racks that lose money or make under 25% of the newest rack’s tokens per MW; fill all free power with the newest rack; build more power + racks every month (up to +15% of the site), even when capacity is ahead of demand, within the budget. ' : ''}Demand rules: retire racks that cost more than they earn; buy the best-value rack only if it pays back within ${SE.AIF_CEO_PAYBACK} months; build megawatts (with racks) only within ${SE.AIF_CEO_PAYBACK_BUILD} months; train a paid model when capacity is idle, an open one to sell our own AI chips.</p></div>`;
+      <p class="muted" style="font-size:12px;margin:6px 0 0">${C.growth !== false ? 'Policy 📈 Grow always: sell racks (scrap only if they lose money) that make under 25% of the newest rack’s tokens per MW; fill all free power with the newest rack; build more power + racks every month (up to +15% of the site), even when capacity is ahead of demand, within the budget. ' : ''}Demand rules: retire racks that cost more than they earn; buy the best-value rack only if it pays back within ${SE.AIF_CEO_PAYBACK} months; build megawatts (with racks) only within ${SE.AIF_CEO_PAYBACK_BUILD} months; train a paid model when capacity is idle, an open one to sell our own AI chips.</p></div>`;
   };
 
 
@@ -11315,7 +11336,7 @@ try {
     return box(r.name, r.est ? '<span class="tag est">EST</span>' : '<span class="tag real">REAL</span>', RACKPH(id),
       sec('What it is', `<p>${esc(r.real)}</p>`) +
       sec('Think of it like…', `<p class="like">a bakery oven: power and flour (electricity and data) go in, bread (tokens) comes out. A newer oven bakes far more bread from the same gas, so the price of bread falls and old ovens stop paying for their gas.</p><p class="muted"><b>Where the comparison breaks:</b> tokens are not all equal; a smarter model\'s tokens are worth more, and a factory can switch models overnight.</p>`) +
-      live(open ? `One rack: <b>${r.kw} kW</b>, ×${(r.eff * SE.aifResearchMult()).toFixed(r.eff < 1 ? 2 : 0)} the tokens per MW of an H100 rack.<br>Earns <b>${fm(e.rev)}</b>/month at today's price, minus power ${fm(e.power)} and upkeep ${fm(e.upkeep)} = <b class="${e.net > 0 ? 'a' : 'r'}">${fm(e.net)}</b>.<br>Costs ${fm(e.cost)} → ${e.net > 0 ? 'pays back in <b>' + e.payback.toFixed(1) + ' months</b>' : '<b class="r">never pays back: obsolete, retire it</b>'}. You own <b>${n}</b>.` : `🔒 Available in ${Math.floor(r.y)}.`) +
+      live(open ? `One rack: <b>${r.kw} kW</b>, ×${(r.eff * SE.aifResearchMult()).toFixed(r.eff < 1 ? 2 : 0)} the tokens per MW of an H100 rack.<br>Earns <b>${fm(e.rev)}</b>/month at today's price, minus power ${fm(e.power)} and upkeep ${fm(e.upkeep)} = <b class="${e.net > 0 ? 'a' : 'r'}">${fm(e.net)}</b>.<br>Costs ${fm(e.cost)} → ${e.net > 0 ? 'pays back in <b>' + e.payback.toFixed(1) + ' months</b>' : '<b class="r">never pays back: obsolete, sell it</b>'}. You own <b>${n}</b>.` : `🔒 Available in ${Math.floor(r.y)}.`) +
       chk('Why does an old rack earn less every time a new generation appears, even though it still works perfectly?', 'Tokens are sold at a market price. When a new rack makes many more tokens from each megawatt, everyone\'s cost per token falls and so does the price. The old rack makes the same number of tokens, but each is worth less, while its electricity bill stays the same.'));
   }
   const RLIKE = { aif_core: 'a power station whose product is answers instead of electricity.', aif_nvlink: 'a motorway junction where every lane connects to every other lane at full speed, so 72 GPUs act like one.', aif_spectrumx: 'traffic lights that talk to each other, so a city of 100,000 cars never jams.', aif_dynamo: 'a restaurant where one cook reads all the orders (prefill) and others plate the dishes (decode).', aif_xgs: 'joining several factories in different towns into one production line.', aif_bf4: 'a receptionist who handles the post, security and phone so the experts can just work.', aif_cpo: 'replacing copper phone wires with light in glass fibres right next to the chip.', aif_cpx: 'a speed-reader who reads the whole book before the writer starts answering.', aif_dsx: 'a flight simulator for building a factory before pouring any concrete.', aif_nvq: 'a translator sitting between a quantum computer and a supercomputer.', aif_800v: 'raising the water pressure in a pipe so you need thinner pipes for the same flow.' };
@@ -11388,6 +11409,7 @@ try {
   const show = (w) => { if (w) H.toast(w, 'bad'); U.refresh(true); };
   Object.assign(U.ACT, {
     aifSel: (el) => pick(el.dataset.v),
+    aifSell: (el) => show(SE.aifSellRacks(el.dataset.id, +el.dataset.v)),
     aifCeoGrowth: (el) => show(SE.setAifCeo('growth', el.dataset.v === '1')),
     aifCeoOn: (el) => show(SE.setAifCeo('on', el.dataset.v === '1')),
     aifCeoPct: (el) => show(SE.setAifCeo('pct', +el.dataset.v)),
