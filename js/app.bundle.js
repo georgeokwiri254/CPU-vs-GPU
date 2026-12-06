@@ -1,4 +1,4 @@
-/* Silicon Empire phone build: 82 scripts joined in index.html order (pwa/build.js) */
+/* Silicon Empire phone build: 83 scripts joined in index.html order (pwa/build.js) */
 
 /* ==== js/data.js ==== */
 try {
@@ -3543,6 +3543,41 @@ try {
 })(window.SE);
 
 } catch (e) { console.error("js/quantum.js", e); }
+
+/* ==== js/qfuture.js ==== */
+try {
+/* ============================================================================
+ * SILICON EMPIRE - ⚛️ endless quantum generations (DOM-free; after quantum.js, also in headless_test).
+ *  The real roadmaps stop around 2040 (quantum internet). From 2042 a new FUTURE quantum
+ *  generation opens every 2 years: logical qubits ×2 each, while the best rival doubles every
+ *  4 years after its 2045 forecast: a player who keeps researching can lead (EST).
+ *  The 👔 CEO picks these up like other quantum research (ceoall.js) and rushes overdue ones.
+ * ==========================================================================*/
+(function (SE) {
+  const THEMES = ['Modular QPU interconnects', 'Better qubit materials', 'Faster error decoders', 'Denser cryo-CMOS control', 'Photonic qubit links',
+    'Higher-rate error-correcting codes', 'Larger dilution refrigerators', 'AI-designed quantum circuits', 'Room-temperature control electronics', 'Quantum memory banks'];
+  for (let i = 1; i <= 30; i++) {
+    const id = 'qgen' + i, year = 2040 + 2 * i, name = 'FUTURE: quantum generation ' + i + ' (' + THEMES[(i - 1) % THEMES.length] + (i > THEMES.length ? ' ' + (Math.floor((i - 1) / THEMES.length) + 1) : '') + ')';
+    if (SE.RESEARCH.some(r => r.id === id)) continue;
+    SE.RESEARCH.push({ id, name, cat: 'Quantum', year, req: [i === 1 ? 'q_net' : 'qgen' + (i - 1)], eff: {},
+      cost: Math.round(25e9 * Math.pow(1.12, i)), rp: Math.round(5e6 * Math.pow(1.1, i)), days: 360, eng: 24, p: 0.5, diff: 'Extreme', lab: 'Quantum division',
+      principle: 'EST: a speculative next step for fault-tolerant quantum computers. Each generation packs more physical qubits per module and needs fewer of them per logical qubit, so the machine has about twice as many error-corrected (logical) qubits.',
+      gain: 'Logical qubits ×2, quantum demand +5%.', apps: 'Chemistry, materials, optimisation, cryptography', q: { logicalMult: 2, brand: 0.05 } });
+  }
+  // system price: unchanged up to 30,000 useful qubits; above that it grows slowly (power 0.3) instead of in proportion,
+  // otherwise a million-qubit machine cost hundreds of billions and its upkeep ate the quantum profit
+  SE.qSystemCost = function () {
+    const y = SE.yearFrac(), u = SE.qUseful(), base = Math.max(4e6, 15e6 * Math.pow(0.93, Math.max(0, y - 2019)));
+    const m = u <= 30000 ? 1 + u / 400 : 76 * Math.pow(u / 30000, 0.3);
+    return Math.round(base * m / 1e5) * 1e5;
+  };
+  // the best rival keeps doubling every 4 years after the 2045 forecast (EST)
+  if (SE.Q_RIVALS && !SE.Q_RIVALS.some(r => r[0] > 2045)) {
+    for (let y = 2047; y <= 2101; y += 2) SE.Q_RIVALS.push([y, Math.round(100000 * Math.pow(2, (y - 2045) / 4)), 'Quantum generation ' + Math.round((y - 2040) / 2) + ' machines - forecast', 'EST']);
+  }
+})(window.SE);
+
+} catch (e) { console.error("js/qfuture.js", e); }
 
 /* ==== js/prodwise.js ==== */
 try {
@@ -10060,7 +10095,9 @@ try {
     const S = SE.S, C = SE.ceoAll(), did = [];
     // repair: a project marked active but missing from S.active can never finish; reopen it (root cause not found yet)
     Object.keys(S.research).forEach(id => { const st = S.research[id]; if (st.state === 'active' && !S.active.some(x => x.id === id)) st.state = 'open'; });
-    SE.ceoAllPlan().forEach(p => {
+    // up to 4 passes a month: an overdue project started this month can be rushed at once, and its follow-up started
+    for (let pass = 0; pass < 4; pass++) { let more = false;
+    SE.ceoAllPlan().filter(p => pass === 0 || p.k === 'research' || p.k === 'rush').forEach(p => {
       let w = '';
       if (p.k === 'research') { SE.actor = { who, role: 'ceo' }; w = SE.startResearch(p.id, 1); SE.actor = null; }
       else if (p.k === 'rush') w = SE.finishNow(p.id);
@@ -10072,7 +10109,9 @@ try {
       did.push(p);
       C.log.unshift({ d: S.day, who, t: p.title, r: p.why }); if (C.log.length > 50) C.log.length = 50;
       S.execLog = S.execLog || []; S.execLog.unshift({ d: S.day, who, role: 'ceo', t: p.title, r: p.why }); if (S.execLog.length > 60) S.execLog.length = 60;
+      if (p.k === 'research' || p.k === 'rush') more = true;
     });
+    if (!more) break; }
     if (did.length) SE.news('👔 CEO ' + who + ': ' + did.map(p => p.title).join('; ') + '.', 'info');
     return did;
   };
