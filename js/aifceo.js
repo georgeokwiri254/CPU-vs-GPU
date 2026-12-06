@@ -70,19 +70,46 @@
     } else if (best && gap > 0 && best.payback > SE.AIF_CEO_PAYBACK) {
       out.push({ k: 'note', title: 'Wait: racks pay back too slowly', why: 'The best rack (' + best.r.name + ') would take ' + best.payback.toFixed(1) + ' months to pay back at today\'s token price; the limit is ' + SE.AIF_CEO_PAYBACK + '. A better rack generation or research (🚀 Accelerate) will change that.' });
     }
-    // 4. models
-    if (!A.training) {
-      const y = SE.yearFrac(), avail = SE.AIF_MODELS.filter(m => y >= m.y), cash = SE.spareCash() * 0.05;
-      const pick = avail.filter(m => SE.aifTrainCost(m) <= cash).pop();
-      const lastOpen = A.models.filter(m => m.open).map(m => m.y).pop() || 0, lastAny = A.models.map(m => m.y).pop() || 0;
-      if (pick && f.cap > f.demand * 1.05 && y - lastAny >= 0.5) out.push({ k: 'train', id: pick.id, open: false, cost: SE.aifTrainCost(pick), title: 'Train a ' + pick.name + ' for our paid API', why: 'We can make ' + fmt$(f.cap) + ' of tokens a month but only sell ' + fmt$(f.demand) + ': our share of the market is capped at ' + Math.round(SE.aifShareCap() * 100) + '%. A closed model brings customers to our own cloud (+' + Math.round(pick.w * 100) + ' share points, halving each year).' });
-      else if (pick && SE.aifOwnLine() && y - lastOpen >= 1) out.push({ k: 'train', id: pick.id, open: true, cost: SE.aifTrainCost(pick), title: 'Release a ' + pick.name + ' with open weights', why: 'Developers tune open models for the chips they run on. We sell our own ' + SE.aifOwnLine().name + ', so an open model lifts chip demand (+' + Math.round(pick.open * 100) + '%) and research; the last open model was ' + (lastOpen ? Math.floor(y - lastOpen) + ' year(s) ago.' : 'never.') });
-    }
+    // 4. models: the CTO decides them when one is hired and can act (SE.aifModelPlan); otherwise the CEO
+    if (SE.aifModelBoss().role === 'ceo') SE.aifModelPlan().forEach(p => out.push(p));
     return out;
   };
 
-  SE.aifCeoRun = function (who) {
-    const S = SE.S, C = SE.aifCeo(), plan = SE.aifCeoPlan(), did = [];
+  /* ------------------------------------------------------------ AI models: CTO (else CEO) */
+  // who decides models: a CTO who can act; else a CEO who can act; else whoever is hired advises
+  SE.aifModelBoss = function () {
+    const S = SE.S, x = (S && S.execs) || {};
+    if (x.cto && x.cto.power === 'act') return { role: 'cto', x: x.cto, acts: true };
+    if (x.ceo && x.ceo.power === 'act') return { role: 'ceo', x: x.ceo, acts: true };
+    if (x.cto) return { role: 'cto', x: x.cto, acts: false };
+    if (x.ceo) return { role: 'ceo', x: x.ceo, acts: false };
+    return { role: null, x: null, acts: false };
+  };
+  SE.aifModelPlan = function () {
+    const A = SE.aif(), C = SE.aifCeo(), out = []; if (!SE.aifOpen() || A.training || C.models === false) return out;
+    const y = SE.yearFrac(), avail = SE.AIF_MODELS.filter(m => y >= m.y); if (!avail.length) return out;
+    const boss = SE.aifModelBoss(), tech = boss.x && boss.x.sk ? boss.x.sk.tech || 50 : 50;
+    const cash = SE.spareCash() * (0.03 + 0.04 * tech / 100);          // a tech-savvy exec spends a little more on models (3-7% of spare cash)
+    const pick = avail.filter(m => SE.aifTrainCost(m) <= cash).pop(); if (!pick) return out;
+    const f = SE.aifForecast(), own = SE.aifOwnLine();
+    const lastOpen = A.models.filter(m => m.open).map(m => m.y).pop() || 0, lastAny = A.models.map(m => m.y).pop() || 0;
+    const closedNow = SE.aifModelBoost(false), openNow = SE.aifModelBoost(true);
+    const cost = SE.aifTrainCost(pick), tag = (o) => ({ k: 'train', id: pick.id, open: o, cost, who: boss.role });
+    if (f.cap > f.demand * 1.05 && y - lastAny >= 0.5)
+      out.push(Object.assign(tag(false), { title: 'Train a ' + pick.name + ' for our paid API', why: 'Our racks can make ' + fmt$(f.cap) + ' of tokens a month but customers only buy ' + fmt$(f.demand) + ': our share of the token market is capped at ' + Math.round(SE.aifShareCap() * 100) + '%. A closed model brings customers to our own cloud (+' + Math.round(pick.w * 100) + ' share points, halving each year). Training costs ' + fmt$(cost) + '.' }));
+    else if (own && y - lastOpen >= 1)
+      out.push(Object.assign(tag(true), { title: 'Release a ' + pick.name + ' with open weights', why: 'Developers tune open models for the chips they run on. We sell our own ' + own.name + ', so an open model lifts chip demand (+' + Math.round(pick.open * 100) + '%, now +' + Math.round(Math.min(0.25, openNow) * 100) + '% from older models) and research. The last open model was ' + (lastOpen ? (y - lastOpen).toFixed(1) + ' years ago' : 'never') + '. Training costs ' + fmt$(cost) + '.' }));
+    else if (closedNow < 0.03 && y - lastAny >= 1)
+      out.push(Object.assign(tag(false), { title: 'Refresh our paid model: ' + pick.name, why: 'Our paid models have faded to +' + Math.round(closedNow * 100) + ' share points (each one halves every year as rivals release better ones). A new model keeps our cloud competitive when the factory grows. Training costs ' + fmt$(cost) + '.' }));
+    return out;
+  };
+  const logStep = (p, who, role) => {
+    const S = SE.S, C = SE.aifCeo();
+    C.log.unshift({ d: S.day, who: who || role.toUpperCase(), role, t: p.title, r: p.why, cost: p.cost || 0 }); if (C.log.length > 40) C.log.length = 40;
+    S.execLog = S.execLog || []; S.execLog.unshift({ d: S.day, who: who || role.toUpperCase(), role, t: 'AI factory: ' + p.title, r: p.why }); if (S.execLog.length > 60) S.execLog.length = 60;
+  };
+  function runSteps(plan, who, role) {
+    const did = [];
     plan.forEach(p => {
       let w = '';
       if (p.k === 'retire') w = SE.aifRetire(p.id, p.n);
@@ -91,37 +118,52 @@
       else if (p.k === 'train') w = SE.aifTrain(p.id, p.open);
       else return;
       if (w) return;
-      did.push(p);
-      C.log.unshift({ d: S.day, who: who || 'CEO', t: p.title, r: p.why, cost: p.cost || 0 }); if (C.log.length > 40) C.log.length = 40;
-      S.execLog = S.execLog || []; S.execLog.unshift({ d: S.day, who: who || 'CEO', role: 'ceo', t: 'AI factory: ' + p.title, r: p.why }); if (S.execLog.length > 60) S.execLog.length = 60;
+      did.push(p); logStep(p, who, role);
     });
+    return did;
+  }
+  SE.aifCeoRun = function (who) {
+    const did = runSteps(SE.aifCeoPlan(), who, 'ceo');
     if (did.length) SE.news('👔 CEO ' + (who || '') + ' ran the AI factory: ' + did.map(p => p.title).join('; ') + '.', 'info');
-    C.last = S.day;
+    SE.aifCeo().last = SE.S.day; return did;
+  };
+  SE.aifModelRun = function (who, role) {
+    const did = runSteps(SE.aifModelPlan(), who, role || 'cto');
+    if (did.length) SE.news((role === 'ceo' ? '👔 CEO ' : '🛠️ CTO ') + (who || '') + ' started training: ' + did.map(p => p.title).join('; ') + '.', 'info');
     return did;
   };
 
-  // monthly: a CEO with power to act runs the plan
+  // monthly: a CEO with power runs the factory; a CTO with power trains the models
   const prevAfter = SE.afterMonth;
   SE.afterMonth = function () {
     const r = prevAfter ? prevAfter.apply(this, arguments) : undefined;
-    const S = SE.S, ceo = S && S.execs && S.execs.ceo;
-    if (ceo && ceo.power === 'act' && SE.aifOpen() && SE.aifCeo().on) SE.aifCeoRun(ceo.name);
+    const S = SE.S; if (!S || !S.execs || !SE.aifOpen() || !SE.aifCeo().on) return r;
+    const ceo = S.execs.ceo, boss = SE.aifModelBoss();
+    if (ceo && ceo.power === 'act') SE.aifCeoRun(ceo.name);                       // includes models when the CEO is the model boss
+    if (boss.role === 'cto' && boss.acts) SE.aifModelRun(boss.x.name, 'cto');
     return r;
   };
-  // otherwise the plan is CEO advice
+  // otherwise the plans are advice ("Do it" runs them)
   const baseAdvice = SE.advice;
   SE.advice = function () {
     const out = baseAdvice(), S = SE.S;
-    if (!S || !S.execs || !S.execs.ceo || !SE.aifOpen() || !SE.aifCeo().on || S.execs.ceo.power === 'act') return out;
-    const plan = SE.aifCeoPlan().filter(p => p.k !== 'note'); if (!plan.length) return out;
-    const cost = plan.reduce((a, p) => a + (p.cost || 0), 0);
-    out.push({ role: 'ceo', pri: 74, title: 'AI factory: ' + plan.map(p => p.title).join('; '), reason: plan.map(p => p.why).join(' '), act: { t: 'aifplan' }, cost, within: true });
+    if (!S || !S.execs || !SE.aifOpen() || !SE.aifCeo().on) return out;
+    if (S.execs.ceo && S.execs.ceo.power !== 'act') {
+      const plan = SE.aifCeoPlan().filter(p => p.k !== 'note');
+      if (plan.length) out.push({ role: 'ceo', pri: 74, title: 'AI factory: ' + plan.map(p => p.title).join('; '), reason: plan.map(p => p.why).join(' '), act: { t: 'aifplan' }, cost: plan.reduce((a, p) => a + (p.cost || 0), 0), within: true });
+    }
+    const boss = SE.aifModelBoss();
+    if (boss.role === 'cto' && !boss.acts) {
+      const mp = SE.aifModelPlan();
+      if (mp.length) out.push({ role: 'cto', pri: 72, title: 'AI models: ' + mp[0].title, reason: mp[0].why, act: { t: 'aifmodel' }, cost: mp[0].cost, within: true });
+    }
     return out.sort((a, b) => b.pri - a.pri);
   };
   const baseDo = SE.doAdvice;
   SE.doAdvice = function (a) {
     if (a && a.act && a.act.t === 'aifplan') { SE.advV = (SE.advV || 0) + 1; const d = SE.aifCeoRun(SE.S.execs.ceo ? SE.S.execs.ceo.name : 'CEO'); return d.length ? '' : 'Nothing to do in the AI factory right now.'; }
+    if (a && a.act && a.act.t === 'aifmodel') { SE.advV = (SE.advV || 0) + 1; const b = SE.aifModelBoss(), d = SE.aifModelRun(b.x ? b.x.name : 'CTO', b.role || 'cto'); return d.length ? '' : 'No model to train right now.'; }
     return baseDo(a);
   };
-  SE.setAifCeo = function (k, v) { const C = SE.aifCeo(); if (k === 'on') C.on = !!v; if (k === 'pct') C.pct = Math.max(0.01, Math.min(1, +v)); return ''; };
+  SE.setAifCeo = function (k, v) { const C = SE.aifCeo(); if (k === 'on') C.on = !!v; if (k === 'models') C.models = !!v; if (k === 'pct') C.pct = Math.max(0.01, Math.min(1, +v)); return ''; };
 })(window.SE);

@@ -42,7 +42,7 @@
     const racks = `<h3>🗄️ Rack generations</h3>${chip}<div class="aifrack">${SE.AIF_RACKS.filter(r => r.y < y + 3).map(r => {
       const open = SE.aifRackOpen(r), n = A.racks[r.id] || 0, mwr = r.kw / 1000, monthRev = mwr * SE.AIF_TPS_H100 * r.eff * SE.aifResearchMult() * (own ? SE.aifChipQ() : 1) * 2.628e6 * 0.85 / 1e6 * f.price;
       const ec = SE.aifRackEcon ? SE.aifRackEcon(r) : null;
-      return `<div class="c ${open ? (r.eff === fr ? 'new' : '') : 'lock'}" data-aif="rack:${r.id}"><h4>${esc(r.name)} ${r.est ? '<span class="tag est">EST</span>' : '<span class="tag real">REAL</span>'}</h4>
+      return `<div class="c ${open ? (r.eff === fr ? 'new' : '') : 'lock'}" data-aif="rack:${r.id}">${U.aifRackPhoto ? U.aifRackPhoto(r.id, true) : ''}<h4>${esc(r.name)} ${r.est ? '<span class="tag est">EST</span>' : '<span class="tag real">REAL</span>'}</h4>
         <div class="r"><span>${open ? 'Available' : '🔒 ' + Math.floor(r.y)}</span><span>${r.kw} kW / rack</span></div>
         <div class="r"><span>Tokens per MW vs H100</span><b>×${(r.eff * SE.aifResearchMult()).toFixed(r.eff < 1 ? 2 : 0)}</b></div>
         <div class="r"><span>Rack price</span><b>${fm(SE.aifRackCost(r))}</b></div><div class="r"><span>Earns / month (full use)</span><b class="a">${fm(monthRev)}</b></div>
@@ -51,7 +51,7 @@
     }).join('')}</div>`;
     const hist = A.hist.slice(-6).reverse();
     const tbl = hist.length ? `<h3>📒 Last months</h3><table class="t"><tr><th>Month</th><th>Power</th><th>Tokens</th><th>Revenue</th><th>Profit</th><th>Use</th></tr>${hist.map(h => `<tr><td class="mono">${SE.fmtDate(h.d)}</td><td class="n">${Math.round(h.mw)} MW</td><td class="n">${big(h.tok || 0)}</td><td class="n">${fm(h.rev)}</td><td class="n ${h.profit >= 0 ? 'a' : 'r'}">${fm(h.profit)}</td><td class="n">${pct(h.util, 0)}</td></tr>`).join('')}</table>` : '';
-    return top + build + racks + tbl;
+    return (U.aifHero ? U.aifHero('factory') : '') + top + build + racks + tbl;
   }
 
   function models() {
@@ -64,13 +64,13 @@
     const opts = `<table class="t"><tr><th>Model</th><th>From</th><th>Training</th><th>Open: chip demand</th><th>Closed: token share</th><th></th></tr>${SE.AIF_MODELS.map(x => `<tr data-aif="model:${x.id}" class="${y < x.y ? 'muted' : ''}"><td><b>${esc(x.name)}</b></td><td class="mono">${x.y}</td><td class="n">${fm(SE.aifTrainCost(x))} · ${x.days} d</td><td class="n">+${pct(x.open, 0)}</td><td class="n">+${pct(x.w, 0)}</td><td>${y >= x.y && !tr ? `<button class="btn sm acid" data-act="aifTrain" data-id="${x.id}" data-v="1">🔓 Open</button> <button class="btn sm magenta" data-act="aifTrain" data-id="${x.id}" data-v="0">🔒 API</button>` : y < x.y ? '🔒' : ''}</td></tr>`).join('')}</table>`;
     const mine = A.models.length ? `<h3>Your models</h3><table class="t"><tr><th>Name</th><th>Released</th><th>Kind</th><th>Effect left</th></tr>${A.models.slice().reverse().map(x => `<tr><td><b>${esc(x.name)}</b></td><td class="mono">${SE.fmtDate(x.d)}</td><td>${x.open ? '🔓 open weights' : '🔒 API'}</td><td class="n">${pct(x.w * Math.pow(0.5, Math.max(0, y - x.y)), 1)}</td></tr>`).join('')}</table>` : '';
     const real = `<h3>Open models in the real world <span class="tag real">REAL</span></h3><div class="qtl">${SE.AIF_HIST.filter(e => /open|Llama|DeepSeek|GPT-2|gpt-oss/i.test(e.t)).map(e => `<div class="e ${e.y > y ? 'lock' : ''}"><b class="c">${Math.floor(e.y)}</b> <b>${esc(e.t)}</b><div class="muted">${esc(e.b)}</div></div>`).join('')}</div>`;
-    return now + choose + opts + mine + real;
+    return (U.aifHero ? U.aifHero('models') : '') + (U.aifModelsBox ? U.aifModelsBox() : '') + now + choose + opts + mine + real;
   }
 
   function accel() {
     const y = SE.yearFrac(), list = SE.RESEARCH.filter(r => r.cat === 'AI factory');
     const st = (r) => { const s = SE.S.research[r.id] || {}; return s.state === 'done' ? '<b class="a">✅ done</b>' : SE.S.active.some(a => a.id === r.id) ? '<b class="c">⏳ running</b>' : r.year > y ? '🔒 ' + r.year : '<span class="muted">open on 🔬 R&amp;D</span>'; };
-    return `<p class="lead">NVIDIA's message at GTC Washington (Oct 2025): Moore's law is slowing, so speed now comes from <b>extreme co-design</b>: CPU, GPU, memory, switches, networking, power and software designed together as one AI factory. Scale up (NVLink: one rack = one giant GPU), scale out (Spectrum-X Ethernet), scale across (Spectrum-XGS between sites). Each project below raises your factory's tokens per megawatt. Total now: <b class="a">×${SE.aifResearchMult().toFixed(2)}</b>.</p>
+    return (U.aifHero ? U.aifHero('accel') : '') + `<p class="lead">NVIDIA's message at GTC Washington (Oct 2025): Moore's law is slowing, so speed now comes from <b>extreme co-design</b>: CPU, GPU, memory, switches, networking, power and software designed together as one AI factory. Scale up (NVLink: one rack = one giant GPU), scale out (Spectrum-X Ethernet), scale across (Spectrum-XGS between sites). Each project below raises your factory's tokens per megawatt. Total now: <b class="a">×${SE.aifResearchMult().toFixed(2)}</b>.</p>
       <table class="t"><tr><th>Project</th><th>Year</th><th>Gain</th><th>Status</th></tr>${list.map(r => `<tr data-aif="r:${r.id}"><td><b>${esc(r.name)}</b><div class="muted">${esc(r.principle)}</div></td><td class="mono">${r.year}</td><td>${esc(r.gain)}</td><td>${st(r)}</td></tr>`).join('')}</table>
       <h3>Timeline: from DGX-1 to Feynman</h3><div class="qtl">${SE.AIF_HIST.map((e, hi) => `<div data-aif="h:${hi}" class="e ${e.est ? 'est' : ''} ${e.y > y + 0.01 ? 'lock' : ''}"><b class="${e.est ? 'g' : 'c'}">${Math.floor(e.y)}</b> ${e.est ? '<span class="tag est">ROADMAP</span>' : ''} <b>${esc(e.t)}</b><div class="muted">${esc(e.b)}</div></div>`).join('')}</div>`;
   }
