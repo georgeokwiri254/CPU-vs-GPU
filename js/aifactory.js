@@ -25,11 +25,14 @@
   R({ id: 'aif_spectrumx', name: 'AI Ethernet scale-out (Spectrum-X)', cost: 1200000000, rp: 450000, days: 220, eng: 12, p: 0.55, year: 2023, req: ['aif_nvlink'],
     principle: 'Ordinary Ethernet drops packets and stalls when 100,000 GPUs talk at once. AI Ethernet adds congestion control and adaptive routing in switch + NIC so racks scale out to whole buildings. NVIDIA Spectrum-X (2023).',
     gain: 'AI factory tokens per MW ×1.15.', apps: 'Clusters of 100,000+ GPUs' });
+  R({ id: 'aif_xgs', name: 'Scale-across: linking AI factories (Spectrum-XGS)', cost: 1300000000, rp: 500000, days: 200, eng: 12, p: 0.55, year: 2025, req: ['aif_spectrumx'],
+    principle: 'Even a whole building is not big enough, so connect several AI data centers in different cities into one giant AI factory with long-distance AI Ethernet. Jensen Huang: scale up (NVLink), scale out (Spectrum-X), scale across (Spectrum-XGS).',
+    gain: 'AI factory tokens per MW ×1.05 (spare capacity in one site serves another).', apps: 'Giga-scale training across sites' });
   R({ id: 'aif_dynamo', name: 'Disaggregated inference (prefill / decode split)', cost: 1500000000, rp: 600000, days: 200, eng: 14, p: 0.55, year: 2025, req: ['aif_spectrumx'],
     principle: 'Reading the question (prefill) needs raw compute; writing the answer (decode) needs memory bandwidth. Run them on different GPUs and route requests smartly. NVIDIA Dynamo (GTC 2025), the "operating system of the AI factory".',
     gain: 'AI factory tokens per MW ×1.30.', apps: 'Reasoning models, chatbots at scale' });
   R({ id: 'aif_bf4', name: 'BlueField-4 DPU (storage, security, networking offload)', cost: 1400000000, rp: 550000, days: 200, eng: 12, p: 0.55, year: 2026, req: ['aif_dynamo'],
-    principle: 'A data-processing unit (Grace CPU + ConnectX-9 on one card) runs storage, security and networking so the GPUs only do AI. Announced at GTC Washington, Oct 2025, for Vera Rubin.',
+    principle: 'A data-processing unit that runs storage, security and networking, and keeps the KV cache (the AI\'s memory of your past conversations and long contexts) close to the GPUs, so answers do not slow down as context grows. Shown by Jensen Huang at GTC Washington (Oct 2025) as part of the Vera Rubin compute tray.',
     gain: 'Tokens per MW ×1.05 and factory running costs −10%.', apps: 'Secure multi-tenant AI clouds' });
   R({ id: 'aif_cpx', name: 'Context accelerator (Rubin CPX)', cost: 2000000000, rp: 800000, days: 240, eng: 16, p: 0.5, year: 2026, req: ['aif_dynamo'],
     principle: 'A GPU built just for the prefill of million-token contexts (whole code bases, hour-long videos), with cheap GDDR7 instead of HBM. Vera Rubin NVL144 CPX racks (announced Sept 2025, shipping end of 2026).',
@@ -44,9 +47,9 @@
     principle: 'EST: feed racks with 800-volt direct current from the building instead of 54 V AC conversions: less copper, less heat, 600 kW per rack. Planned for Rubin Ultra "Kyber" racks (2027).',
     gain: 'Electricity cost −15% and tokens per MW ×1.05.', apps: 'Megawatt racks' });
   R({ id: 'aif_nvq', name: 'Quantum-GPU link (NVQLink)', cost: 800000000, rp: 400000, days: 160, eng: 8, p: 0.6, year: 2026, req: ['aif_core'],
-    principle: 'A low-latency link between quantum processors and GPU supercomputers so GPUs can run the error correction a quantum computer needs. Announced at GTC Washington with 17 quantum companies and 9 US national labs.',
+    principle: 'A low-latency link between quantum processors and GPU supercomputers so GPUs can run the error correction a quantum computer needs. Announced at GTC Washington (Oct 2025) with 17 quantum-computer companies and 8 US Department of Energy labs; error correction needs terabytes moved thousands of times a second within microseconds.',
     gain: 'Research points +5% (GPU-accelerated quantum simulation).', apps: 'Hybrid quantum-classical computing' });
-  const MULT = { aif_nvlink: 1.2, aif_spectrumx: 1.15, aif_dynamo: 1.3, aif_bf4: 1.05, aif_cpx: 1.2, aif_cpo: 1.1, aif_800v: 1.05 };
+  const MULT = { aif_nvlink: 1.2, aif_spectrumx: 1.15, aif_xgs: 1.05, aif_dynamo: 1.3, aif_bf4: 1.05, aif_cpx: 1.2, aif_cpo: 1.1, aif_800v: 1.05 };
   SE.aifResearchMult = () => Object.keys(MULT).reduce((m, k) => done(k) ? m * MULT[k] : m, 1);
 
   /* ------------------------------------------------------------ rack generations (REAL years; eff = tokens per MW vs an H100 rack, EST) */
@@ -55,9 +58,9 @@
     { id: 'v100', y: 2018.2, name: 'Volta rack (DGX-2, 16× V100 + NVSwitch)', kw: 20, eff: 0.12, cpm: 16e6, real: 'DGX-2, March 2018: 16 GPUs joined by NVSwitch, 2 petaFLOPS of tensor math.' },
     { id: 'a100', y: 2020.4, name: 'Ampere SuperPOD rack (DGX A100)', kw: 26, eff: 0.33, cpm: 18e6, real: 'DGX A100, May 2020; trained the models behind ChatGPT (Nov 2022).' },
     { id: 'h100', y: 2022.8, name: 'Hopper HGX H100 / H200 rack', kw: 40, eff: 1, cpm: 22e6, real: 'H100 shipped late 2022 and became the most wanted chip on Earth in 2023; H200 (2024) added 141 GB HBM3e.' },
-    { id: 'gb200', y: 2024.9, name: 'Grace Blackwell GB200 NVL72', kw: 120, eff: 10, cpm: 25e6, real: '72 Blackwell GPUs + 36 Grace CPUs act as one GPU. GTC Washington: about 10× more performance per watt and lowest cost per token vs Hopper (SemiAnalysis InferenceMAX).' },
+    { id: 'gb200', y: 2024.9, name: 'Grace Blackwell GB200 NVL72', kw: 120, eff: 10, cpm: 25e6, real: '72 Blackwell GPUs + 36 Grace CPUs act as one GPU: a spine of 5,000 copper cables gives 130 TB/s; 1.2 million parts, about 2 tons. GTC Washington: per GPU 10× the H200 and the lowest cost per token in the world (SemiAnalysis), though it is the most expensive computer.' },
     { id: 'gb300', y: 2025.6, name: 'Blackwell Ultra GB300 NVL72', kw: 135, eff: 15, cpm: 27e6, real: 'Shipping from mid-2025: 288 GB HBM3e per GPU, about 1.5× GB200 for reasoning models.' },
-    { id: 'vr144', y: 2026.7, name: 'Vera Rubin NVL144', kw: 190, eff: 45, cpm: 30e6, est: 1, real: 'Announced: 88-core Vera CPU + Rubin GPUs with HBM4, 3.6 exaFLOPS FP4, about 3.3× GB300, second half 2026. First boards shown at GTC Washington.' },
+    { id: 'vr144', y: 2026.7, name: 'Vera Rubin NVL144', kw: 190, eff: 45, cpm: 30e6, est: 1, real: 'Shown on stage at GTC Washington (Oct 2025): the third-generation NVLink 72 rack, completely cableless and 100% liquid-cooled. One compute tray = 2 Vera CPUs + 4 Rubin packages (8 GPU dies) + 8 ConnectX-9 + 8 Rubin CPX + BlueField-4: 100 petaFLOPS, 100× the 2016 DGX-1. In production about Oct 2026 ("this time next year, maybe slightly earlier").' },
     { id: 'kyber', y: 2027.7, name: 'Rubin Ultra NVL576 "Kyber"', kw: 600, eff: 120, cpm: 34e6, est: 1, real: 'Announced for 2027: 576 GPU dies in a vertical "Kyber" rack, 600 kW, 15 exaFLOPS FP4, 800 V DC power.' },
     { id: 'feyn', y: 2028.7, name: 'Feynman-generation rack', kw: 800, eff: 300, cpm: 38e6, est: 1, real: 'Named on NVIDIA\'s roadmap for 2028; details not public (EST).' }
   ];
@@ -204,13 +207,15 @@
     { y: 2025.05, t: 'DeepSeek-R1 (open reasoning model)', b: 'A Chinese open-weights reasoning model matches top closed models at a fraction of the training cost; chip stocks fall, then recover as reasoning needs FAR more tokens.' },
     { y: 2025.2, t: 'GTC 2025: Dynamo, Blackwell Ultra, Rubin roadmap', b: '"The more you buy, the more you make": AI factories measured in tokens per second per megawatt.' },
     { y: 2025.6, t: 'gpt-oss and Kimi K2 (open)', b: 'OpenAI\'s first open-weights models since GPT-2 (Aug 2025); Moonshot\'s 1-trillion-parameter Kimi K2 (July).' },
-    { y: 2025.82, t: 'GTC Washington D.C. keynote (28 Oct 2025)', b: '$500 billion of Blackwell + Rubin bookings through 2026; Vera Rubin boards shown; BlueField-4; NVQLink for quantum; Omniverse DSX AI factory blueprint; ARC 6G base stations with Nokia; Uber robotaxis; seven DOE supercomputers; NVIDIA the biggest contributor of open models (Nemotron, Cosmos, Isaac GR00T, Clara, Alpamayo).' },
+    { y: 2025.82, t: 'GTC Washington D.C. keynote (28 Oct 2025)', b: 'Moore\'s law and Dennard scaling have ended, so speed now comes from extreme co-design. Three scaling laws (pre-training, post-training, thinking) and two exponentials (smarter models need more compute; smarter models get used more). Half a trillion dollars of Blackwell + early Rubin orders through 2026: 6 million Blackwells shipped already, 20 million GPUs vs 4 million for Hopper\'s whole life. Blackwell now made in Arizona. Vera Rubin shown; a 1 GW AI factory holds about 8,000 racks.' },
+    { y: 2025.83, t: 'Keynote: AI is work, not a tool', b: 'Software used to be tools (a ~$1 trillion IT industry); AI agents do work across a $100 trillion economy, so an AI factory produces valuable tokens like a car factory produces cars. Partners: Nokia (NVIDIA ARC for AI-native 6G), DOE (7 new AI supercomputers), CrowdStrike, Palantir, Uber (DRIVE Hyperion robotaxis), Foxconn Houston robotic factory, Disney Blue robot (Newton physics).' },
+    { y: 2025.84, t: 'Keynote: NVIDIA leads open-source AI', b: 'Jensen: open models became useful thanks to reasoning, multimodality and distillation; they are the lifeblood of start-ups, and the US must lead in open source too. NVIDIA has 23 models on leaderboards, including the number-one speech, reasoning and physical-AI models (Nemotron, Cosmos, Isaac GR00T, Clara).' },
     { y: 2026.7, t: 'Vera Rubin NVL144', b: 'Announced for the second half of 2026: about 3.3× Blackwell Ultra.', est: 1 },
     { y: 2027.7, t: 'Rubin Ultra "Kyber" NVL576', b: '600 kW racks on 800 V DC power.', est: 1 },
     { y: 2028.7, t: 'Feynman generation', b: 'Next architecture on the roadmap.', est: 1 }
   ];
   if (SE.NEWS_1971) SE.NEWS_1971.push(
-    ['2025-10-28', 'NVIDIA GTC Washington D.C.: Jensen Huang reports $500 billion of Blackwell + Rubin orders through 2026, shows Vera Rubin, BlueField-4, NVQLink (quantum + GPU) and the Omniverse DSX "AI factory" blueprint, and calls NVIDIA the largest contributor of open AI models.'],
+    ['2025-10-28', 'NVIDIA GTC Washington D.C.: Jensen Huang reports half a trillion dollars of Blackwell + Rubin orders through 2026 (6 million Blackwells already shipped), shows the cableless Vera Rubin tray, BlueField-4, NVQLink (quantum + GPU, 17 quantum companies, 8 DOE labs), 7 new DOE AI supercomputers, NVIDIA ARC 6G with Nokia, Omniverse DSX AI factories and robotaxis with Uber, and says NVIDIA leads open-source AI models.'],
     ['2025-01-27', 'DeepSeek-R1, an OPEN-WEIGHTS reasoning model trained cheaply, wipes $590 billion off NVIDIA\'s market value in one day. Within months reasoning models drive token demand far higher.'],
     ['2023-07-18', 'Meta releases Llama 2 with open weights for commercial use: open AI models take off.']);
 

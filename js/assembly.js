@@ -16,13 +16,16 @@
   const st = document.createElement('style');
   st.textContent = `.asm{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(280px,1fr);gap:14px;align-items:start}
 @media (max-width:820px){.asm{grid-template-columns:1fr}}
-.asm-stage{border-radius:14px;overflow:hidden;border:1px solid #2a5866;background:#1d4654;touch-action:none}
+.asm-stage{position:relative;border-radius:14px;overflow:hidden;border:1px solid #2a5866;background:radial-gradient(ellipse at 50% 40%,#2b6a7c,#143742 75%);touch-action:none;padding:4px 4px 46px}
+.asm-3d{transform-origin:50% 50%;transition:transform .5s ease}
+.asm-ctl{position:absolute;right:12px;bottom:10px;display:flex;gap:2px;align-items:center;background:rgba(8,30,38,.92);border:1px solid #2a5866;border-radius:10px;padding:3px 6px;color:#e6f6fb;font-size:13px}
+.asm-ctl button{background:none;border:0;color:#e6f6fb;font-size:16px;padding:4px 9px;border-radius:6px;cursor:pointer}.asm-ctl button:hover{background:rgba(255,255,255,.08)}.asm-ctl button.on{background:rgba(182,255,0,.18);color:#b6ff00;font-weight:700}.asm-ctl span{min-width:48px;text-align:center}
 .asm-stage svg{display:block;width:100%;height:auto;max-height:78vh}
 .asm-slot .o{fill:rgba(255,255,255,0);stroke:none;cursor:pointer;pointer-events:all}
 .asm-slot.hot .o{fill:rgba(182,255,0,.12);stroke:#b6ff00;stroke-width:4;stroke-dasharray:10 6;animation:asmP 1s linear infinite}
 .asm-slot.drop .o{fill:rgba(0,229,255,.25);stroke:#00e5ff}
 @keyframes asmP{to{stroke-dashoffset:-32}}
-.asm-in{animation:asmIn .45s ease-out}@keyframes asmIn{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
+.asm-in{animation:asmIn .6s cubic-bezier(.2,.9,.3,1.15);transform-box:fill-box;transform-origin:center}@keyframes asmIn{0%{opacity:0;transform:translateY(-80px) scale(1.08)}55%{opacity:1}100%{opacity:1;transform:none}}
 .asm-side{border:1px solid #1d2a38;border-radius:14px;background:#070b10;padding:14px}
 .asm-prog{display:flex;gap:3px;margin:6px 0 12px}.asm-prog i{flex:1;height:5px;border-radius:3px;background:#1c2530}.asm-prog i.d{background:var(--cyan)}.asm-prog i.c{background:var(--acid)}
 .asm-tray{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
@@ -116,77 +119,138 @@
   const kit = () => KITS[A.kit] || PC;
   const done = (id) => { const i = kit().steps.findIndex(s => s.id === id); return i >= 0 && i < A.step; };
 
-  /* ------------------------------------------------------------ drawing */
+  /* ------------------------------------------------------------ drawing: photo-style shading, parts with real depth (top face + front face + shadow) */
+  const box = (x, y, w, h, d, top, side, extra) => (d ? R(x, y + h - 1, w, d + 1, side || '#0b0d10') : '') + R(x, y, w, h, top, extra || '');
+  const cyl = (cx, cy, r, h, top, side) => `<ellipse cx="${cx}" cy="${cy + h}" rx="${r}" ry="${r * 0.55}" fill="${side}"/>${R(cx - r, cy, 2 * r, h, side)}<ellipse cx="${cx}" cy="${cy}" rx="${r}" ry="${r * 0.55}" fill="${top}"/>`;
+  const smd = (x0, y0, w, h, n, skip) => { let g = ''; for (let i = 0; i < n; i++) { const x = x0 + ((i * 97 + 13) % w), y = y0 + ((i * 53 + 7) % h); if (skip && skip.some(s => x > s[0] - 6 && x < s[0] + s[2] && y > s[1] - 4 && y < s[1] + s[3])) continue; g += R(x, y, i % 3 ? 6 : 4, i % 3 ? 3 : 6, i % 5 ? '#2c333b' : '#8a6d3b'); } return g; };
+  const fan = (cx, cy, r, n) => { let b = ''; for (let i = 0; i < n; i++) b += `<path d="M${cx} ${cy - r * 0.28} C${cx + r * 0.35} ${cy - r * 0.62} ${cx + r * 0.72} ${cy - r * 0.62} ${cx + r * 0.9} ${cy - r * 0.2} C${cx + r * 0.62} ${cy - r * 0.08} ${cx + r * 0.32} ${cy - r * 0.02} ${cx} ${cy - r * 0.28}Z" fill="url(#asFan)" stroke="#0d0f12" stroke-width="1" transform="rotate(${i * 360 / n} ${cx} ${cy})"/>`;
+    return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#0d1013" stroke="#2e343b" stroke-width="${r * 0.08}"/>${b}<circle cx="${cx}" cy="${cy}" r="${r * 0.3}" fill="url(#asHub)" stroke="#111"/>`; };
+  const DEFS = `<defs><pattern id="asGrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="rgba(255,255,255,.07)"/></pattern>
+    <linearGradient id="asPcb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#20262c"/><stop offset=".5" stop-color="#111519"/><stop offset="1" stop-color="#1b2026"/></linearGradient>
+    <linearGradient id="asMetal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7f9fa"/><stop offset=".45" stop-color="#c2c9d0"/><stop offset=".55" stop-color="#eceff2"/><stop offset="1" stop-color="#97a0a8"/></linearGradient>
+    <linearGradient id="asBrush" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5d666f"/><stop offset=".5" stop-color="#7c858e"/><stop offset="1" stop-color="#565f68"/></linearGradient>
+    <linearGradient id="asGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset=".5" stop-color="#c9962e"/><stop offset="1" stop-color="#f3cd6a"/></linearGradient>
+    <linearGradient id="asCopper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6b07a"/><stop offset=".5" stop-color="#b8642c"/><stop offset="1" stop-color="#e8955a"/></linearGradient>
+    <linearGradient id="asBlack" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#454c55"/><stop offset=".3" stop-color="#22272d"/><stop offset="1" stop-color="#121519"/></linearGradient>
+    <linearGradient id="asGreen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b7a4c"/><stop offset="1" stop-color="#103f26"/></linearGradient>
+    <linearGradient id="asRgb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff00c8"/><stop offset=".5" stop-color="#00e5ff"/><stop offset="1" stop-color="#b6ff00"/></linearGradient>
+    <linearGradient id="asFan" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#59626c"/><stop offset="1" stop-color="#1f2328"/></linearGradient>
+    <linearGradient id="asDie" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a5262"/><stop offset=".4" stop-color="#1a1d26"/><stop offset="1" stop-color="#2c3140"/></linearGradient>
+    <radialGradient id="asHub" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="#6b737c"/><stop offset="1" stop-color="#1a1d21"/></radialGradient>
+    <radialGradient id="asCap" cx=".35" cy=".35" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#c9ced4"/><stop offset="1" stop-color="#7d858c"/></radialGradient>
+    <radialGradient id="asPaste" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#9aa0a6"/></radialGradient>
+    <pattern id="asFins" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#aeb6be"/><rect width="3" height="7" fill="#f1f4f6"/></pattern>
+    <pattern id="asPins" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#3a2f1a"/><circle cx="2.5" cy="2.5" r="1.4" fill="#e6bd5c"/></pattern>
+    <pattern id="asVent" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#6d767f"/><circle cx="6" cy="6" r="3.6" fill="#0b0d10"/></pattern>
+    <pattern id="asTrace" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M0 10h24l8 8h32M0 42h12l10-10h42M30 64V50l6-6" stroke="rgba(150,170,190,.13)" stroke-width="1.5" fill="none"/></pattern>
+    <pattern id="asTraceG" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M0 10h24l8 8h32M0 42h12l10-10h42M30 64V50l6-6" stroke="rgba(190,255,210,.16)" stroke-width="1.5" fill="none"/></pattern>
+    <filter id="asSh" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="3" dy="7" stdDeviation="4" flood-color="#000" flood-opacity=".55"/></filter>
+    <filter id="asSh2" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="6" dy="16" stdDeviation="9" flood-color="#000" flood-opacity=".6"/></filter></defs>`;
+  const chipset = () => { const y = yr(); return y >= 2024 ? 'Z890' : y >= 2021 ? 'B760' : y >= 2015 ? 'Z170' : y >= 2008 ? 'P45' : '865PE'; };
+  const brand = () => ((SE.S && SE.S.company) || 'Silicon').split(' ')[0].toUpperCase().slice(0, 10);
+
   function pcBoard() {
-    const y = yr(); let g = `<defs><pattern id="asmGrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="rgba(255,255,255,.06)"/></pattern></defs>
-      ${R(0, 0, 700, 900, 'url(#asmGrid)')}${R(60, 50, 580, 780, '#15191d', 'rx="8" stroke="#2c333a" stroke-width="2"')}
-      <path d="M120 420 C220 380 330 470 460 440 M100 760 C250 700 420 820 630 740 M520 470 L630 520" stroke="#e8edf2" stroke-width="5" fill="none" opacity=".75"/>`;
-    [[80, 70], [620, 70], [80, 810], [620, 810], [340, 420]].forEach(p => g += `<circle cx="${p[0]}" cy="${p[1]}" r="8" fill="#0b0d10" stroke="#c9a64b" stroke-width="3"/>`);
-    g += R(60, 70, 52, 280, '#8a9299', 'rx="3"') + [90, 130, 170, 210, 260, 300].map(yy => R(68, yy, 36, 22, '#2b3036', 'rx="2"')).join('');
-    g += R(128, 102, 100, 34, '#d6dbe0', 'rx="4"') + R(128, 150, 36, 180, '#d6dbe0', 'rx="4"') + T(140, 124, 'VRM', 12, '#333');
-    g += R(250, 150, 152, 152, '#30353b', 'rx="6" stroke="#8d969e" stroke-width="2"') + R(266, 166, 120, 120, '#9c7d45', 'opacity=".55" rx="3"') + T(272, 318, sock(), 12, '#9aa4ad');
+    const y = yr(), big = [[60, 70, 60, 290], [126, 96, 110, 250], [246, 146, 170, 170], [462, 90, 120, 370], [590, 236, 50, 140], [176, 56, 70, 40], [196, 462, 270, 56], [104, 552, 420, 40], [104, 612, 140, 30], [104, 690, 420, 40], [526, 596, 104, 130], [372, 752, 56, 56]];
+    let g = DEFS + R(0, 0, 700, 900, 'url(#asGrid)');
+    g += `<g filter="url(#asSh2)">${R(60, 50, 580, 788, '#0a0c0e', 'rx="8"')}${R(60, 50, 580, 780, 'url(#asPcb)', 'rx="8"')}</g>${R(60, 50, 580, 780, 'url(#asTrace)', 'rx="8"')}`;
+    g += `<path d="M110 420 C220 370 330 480 470 440 M96 770 C250 700 420 830 634 742 M530 470 L634 525" stroke="#eef2f6" stroke-width="7" fill="none" opacity=".85"/><path d="M118 436 C220 392 330 498 470 458 M520 484 L634 540" stroke="#eef2f6" stroke-width="2" fill="none" opacity=".6"/>`;
+    g += smd(70, 60, 560, 760, 260, big);
+    [[80, 70], [620, 70], [80, 810], [620, 810], [340, 420], [620, 420]].forEach(p => g += `<circle cx="${p[0]}" cy="${p[1]}" r="9" fill="#0b0d10" stroke="url(#asGold)" stroke-width="4"/>`);
+    // rear I/O: shield + ports
+    g += `<g filter="url(#asSh)">${box(60, 70, 54, 282, 12, 'url(#asMetal)', '#6b737b', 'rx="3"')}</g>`;
+    g += box(68, 84, 38, 30, 8, '#2b3036', '#0b0d10') + box(72, 90, 30, 8, 3, '#3a7bd5', '#1e4f9a') + box(72, 102, 30, 8, 3, '#3a7bd5', '#1e4f9a');
+    g += box(68, 130, 38, 34, 8, '#d9dde1', '#7f878f') + R(74, 136, 26, 18, '#14171a') + `<circle cx="76" cy="160" r="2" fill="#b6ff00"/><circle cx="98" cy="160" r="2" fill="#ffc940"/>`;
+    g += box(68, 180, 38, 22, 6, '#1b1e22', '#000') + T(72, 195, 'HDMI', 9, '#9aa4ad') + box(68, 214, 38, 22, 6, '#1b1e22', '#000') + T(76, 229, 'DP', 9, '#9aa4ad');
+    g += box(68, 250, 38, 30, 8, '#2b3036', '#0b0d10') + box(72, 256, 30, 8, 3, '#e33', '#911') + box(72, 268, 30, 8, 3, '#3a7bd5', '#1e4f9a');
+    ['#7fd34a', '#e8c440', '#e46ad4'].forEach((c, i) => g += cyl(86, 298 + i * 18, 9, 4, c, '#333'));
+    // VRM heatsinks with fins + caps
+    g += `<g filter="url(#asSh)">${box(126, 98, 108, 40, 16, 'url(#asFins)', '#6f7880', 'rx="3"')}${box(126, 150, 40, 186, 16, 'url(#asFins)', '#6f7880', 'rx="3"')}</g>`;
+    g += `<path d="M140 104 l30 28 M160 104 l30 28 M134 170 l26 30 M134 210 l26 30" stroke="#ffffff" stroke-width="5" opacity=".9"/>`;
+    for (let i = 0; i < 6; i++) g += cyl(236, 166 + i * 24, 6, 7, 'url(#asCap)', '#5a6168');
+    for (let i = 0; i < 5; i++) g += box(258 + i * 28, 128, 18, 14, 5, '#5b636b', '#30363c');
+    // CPU socket
     const open = done('open') && !done('close');
-    g += open ? `<path d="M410 300 L478 226" stroke="#c7cdd3" stroke-width="6" stroke-linecap="round"/>${R(250, 92, 152, 60, 'none', 'stroke="#c7cdd3" stroke-width="5" rx="6"')}`
-      : `<path d="M410 300 L410 150 L420 150" stroke="#c7cdd3" stroke-width="6" stroke-linecap="round" fill="none"/>`;
-    ['A1', 'A2', 'B1', 'B2'].forEach((d, i) => { const x = 470 + i * 28; g += R(x, 100, 16, 342, i % 2 ? '#c9ced4' : '#3a4047', 'rx="3" stroke="#555"') + R(x, 96, 16, 10, '#777') + R(x, 436, 16, 10, '#777') + T(x - 1, 460, d, 11, '#9aa4ad'); });
-    g += R(596, 240, 34, 124, '#ebebeb', 'rx="3"') + T(560, 384, 'ATX 24-pin', 11, '#9aa4ad') + R(180, 60, 56, 26, '#ebebeb', 'rx="3"') + T(178, 104, 'EPS 8-pin', 11, '#9aa4ad');
-    g += R(428, 62, 34, 16, '#f2f2f2', 'rx="2"') + T(470, 76, 'CPU_FAN', 11, '#9aa4ad');
-    g += R(200, 470, 16, 40, '#202428') + `<circle cx="446" cy="490" r="6" fill="#b8963f"/>` + T(250, 495, 'M.2  PCIe ' + (y >= 2021 ? '4.0' : '3.0') + ' x4', 13, '#7d8790');
-    g += R(110, 558, 400, 22, '#1d2125', 'stroke="#aab2ba" stroke-width="2" rx="3"') + T(112, 600, 'PCIEX16_1 (CPU, x16)', 11, '#9aa4ad');
-    g += R(110, 620, 120, 14, '#1d2125', 'stroke="#555" rx="2"') + T(240, 632, 'PCIEX1', 11, '#9aa4ad');
-    g += R(110, 698, 400, 22, '#1d2125', 'stroke="#555" rx="3"') + T(112, 740, 'PCIEX16_2 (chipset, x4)', 11, '#9aa4ad');
-    g += R(530, 600, 96, 110, '#d6dbe0', 'rx="6"') + T(548, 660, 'CHIPSET', 11, '#555') + `<circle cx="400" cy="780" r="22" fill="#c9ced4"/>`;
-    g += `<circle cx="40" cy="868" r="14" fill="#9aa4ad" stroke="#555"/>` + T(62, 873, 'case ground', 12, '#cfe7ee');
+    g += `<g filter="url(#asSh)">${box(250, 150, 152, 152, 8, '#22272d', '#0b0d10', 'rx="6"')}</g>` + R(266, 166, 120, 120, 'url(#asPins)') + T(266, 320, sock(), 12, '#9aa4ad', 'font-weight="700"');
+    if (!done('cpu')) g += R(286, 186, 80, 80, 'rgba(0,0,0,.35)', 'rx="4"');
+    g += open ? `<polygon points="250,150 402,150 392,86 260,86" fill="none" stroke="url(#asMetal)" stroke-width="9" filter="url(#asSh)"/><path d="M410 300 L480 222" stroke="url(#asMetal)" stroke-width="7" stroke-linecap="round" filter="url(#asSh)"/>`
+      : `${R(252, 152, 148, 148, 'none', 'stroke="url(#asMetal)" stroke-width="9" rx="5"')}<path d="M410 302 L410 150 L422 150" stroke="url(#asMetal)" stroke-width="7" stroke-linecap="round" fill="none" filter="url(#asSh)"/>`;
+    // memory slots
+    ['A1', 'A2', 'B1', 'B2'].forEach((d, i) => { const x = 470 + i * 28; g += box(x, 100, 16, 342, 8, i % 2 ? '#d7dbdf' : '#2b3036', i % 2 ? '#7f878f' : '#0b0d10', 'rx="3"') + R(x + 6, 106, 4, 330, '#050607') + box(x - 1, 90, 18, 10, 5, '#eceff2', '#8a9299') + box(x - 1, 438, 18, 10, 5, '#eceff2', '#8a9299') + T(x - 1, 466, d, 11, '#9aa4ad'); });
+    // power connectors and fan header
+    g += `<g filter="url(#asSh)">${box(596, 240, 34, 124, 12, '#f1f1f1', '#b4b4b4', 'rx="3"')}${box(180, 60, 56, 26, 10, '#f1f1f1', '#b4b4b4', 'rx="3"')}${box(428, 62, 34, 14, 8, '#f1f1f1', '#b4b4b4')}</g>`;
+    for (let r = 0; r < 12; r++) for (let c = 0; c < 2; c++) g += R(602 + c * 13, 245 + r * 10, 9, 7, '#2a2a2a', 'rx="1"');
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) g += R(185 + c * 13, 64 + r * 10, 9, 7, '#2a2a2a', 'rx="1"');
+    for (let c = 0; c < 4; c++) g += R(432 + c * 7, 66, 4, 6, url('asGold'));
+    g += T(556, 384, 'ATX_24P', 11, '#9aa4ad') + T(176, 108, 'CPU_8P', 11, '#9aa4ad') + T(468, 74, 'CPU_FAN', 11, '#9aa4ad');
+    // M.2, PCIe, chipset, battery, SATA
+    g += box(200, 470, 16, 40, 8, '#1b1e22', '#000') + cyl(446, 486, 6, 5, 'url(#asGold)', '#8a6d3b') + T(250, 496, 'M.2  PCIe ' + (y >= 2021 ? '4.0' : '3.0') + ' x4  2280', 12, '#7d8790');
+    g += `<g filter="url(#asSh)">${box(110, 558, 400, 22, 10, 'url(#asMetal)', '#6b737b', 'rx="3"')}</g>` + R(118, 565, 384, 8, '#0b0d10') + box(504, 552, 14, 32, 8, '#eceff2', '#8a9299') + T(112, 604, 'PCIEX16_1  (CPU, 16 lanes)', 11, '#9aa4ad');
+    g += box(110, 620, 120, 14, 8, '#1b1e22', '#000') + R(116, 624, 108, 5, '#000') + T(240, 632, 'PCIEX1', 11, '#9aa4ad');
+    g += box(110, 698, 400, 22, 10, '#1b1e22', '#000', 'rx="3"') + R(118, 705, 384, 8, '#000') + T(112, 744, 'PCIEX16_2  (chipset, 4 lanes)', 11, '#9aa4ad');
+    g += `<g filter="url(#asSh)">${box(530, 600, 96, 110, 16, 'url(#asMetal)', '#7a838b', 'rx="6"')}</g><path d="M546 690 l60 -70 M560 702 l60 -70" stroke="#2b3036" stroke-width="6"/>` + T(540, 640, brand(), 12, '#2b3036', 'font-weight="800"');
+    g += T(250, 680, brand() + ' ' + chipset() + (y >= 2021 ? ' D5' : ''), 22, '#eef2f6', 'font-weight="800" letter-spacing="2"');
+    g += cyl(400, 776, 22, 4, 'url(#asCap)', '#6d757c') + box(604, 744, 30, 22, 8, '#1b1e22', '#000') + box(604, 780, 30, 22, 8, '#1b1e22', '#000') + T(560, 820, 'SATA', 10, '#9aa4ad');
+    for (let c = 0; c < 10; c++) for (let r = 0; r < 2; r++) g += R(460 + c * 9, 796 + r * 9, 5, 5, url('asGold'));
+    g += `<g filter="url(#asSh)">${cyl(40, 862, 15, 6, 'url(#asMetal)', '#6b737b')}</g>` + T(62, 873, 'case ground', 12, '#cfe7ee');
     return g;
   }
+  function url(id) { return 'url(#' + id + ')'; }
   function pcParts() {
     let g = '';
-    const put = (id, svg) => { if (done(id)) g += `<g class="${A.last === id ? 'asm-in' : ''}">${svg}</g>`; };
-    put('strap', `<path d="M40 868 C120 900 160 850 220 880" stroke="#3a7bd5" stroke-width="5" fill="none"/>${R(26, 858, 28, 20, '#c0c6cc', 'rx="4"')}`);
-    put('cpu', `${R(262, 162, 128, 128, '#b9c0c7', 'rx="6" stroke="#8d969e"')}<path d="M266 168 l12 0 l-12 12 z" fill="#d4a017"/>${T(276, 222, (prodName('pc') || 'CPU').slice(0, 14), 13, '#222', 'font-weight="700"')}${T(276, 240, sock(), 11, '#444')}`);
-    put('ram1', `${R(495, 98, 14, 346, '#2f7a48', 'rx="2"')}${[0, 1, 2, 3, 4, 5, 6, 7].map(i => R(497, 110 + i * 40, 10, 30, '#111')).join('')}`);
-    put('ram2', `${R(551, 98, 14, 346, '#2f7a48', 'rx="2"')}${[0, 1, 2, 3, 4, 5, 6, 7].map(i => R(553, 110 + i * 40, 10, 30, '#111')).join('')}`);
-    put('ssd', `${R(214, 474, 228, 32, '#1e2a23', 'rx="3"')}${R(240, 480, 50, 20, '#111')}${R(300, 480, 50, 20, '#111')}${T(362, 495, 'NVMe', 12, '#b6ff00')}`);
-    put('screw', `<circle cx="446" cy="490" r="8" fill="#c0c6cc"/><path d="M441 490 h10 M446 485 v10" stroke="#555" stroke-width="2"/>`);
-    if (done('paste') && !done('cooler')) put('paste', `<ellipse cx="326" cy="226" rx="14" ry="12" fill="#e6e6e6"/>`);
-    if (done('cooler')) { let b = ''; for (let i = 0; i < 7; i++) b += `<ellipse cx="326" cy="176" rx="18" ry="46" fill="#3c434b" transform="rotate(${i * 51.4} 326 226)"/>`; put('cooler', `<circle cx="326" cy="226" r="108" fill="#1c2026" stroke="#59626b" stroke-width="4"/>${b}<circle cx="326" cy="226" r="26" fill="#2b3036" stroke="#888"/>`); }
-    put('fan', `<path d="M400 160 C420 120 430 100 445 78" stroke="#111" stroke-width="5" fill="none"/>${R(430, 62, 30, 14, '#222', 'rx="2"')}`);
-    put('gpu', `${R(86, 536, 520, 118, '#1b1f24', 'rx="10" stroke="#5a636c" stroke-width="2"')}<circle cx="200" cy="595" r="46" fill="#2a2f35" stroke="#777"/><circle cx="400" cy="595" r="46" fill="#2a2f35" stroke="#777"/>${T(470, 600, (prodName('gpu') || 'GPU').slice(0, 12), 14, '#b6ff00', 'font-weight="700"')}`);
-    put('atx', `${R(594, 238, 38, 128, '#111', 'rx="3"')}<path d="M632 260 C680 260 680 300 700 300 M632 300 C680 300 680 340 700 340" stroke="#222" stroke-width="12" fill="none"/>`);
-    put('eps', `${R(178, 58, 60, 30, '#111', 'rx="3"')}<path d="M200 58 C200 20 240 10 260 0" stroke="#222" stroke-width="10" fill="none"/>`);
+    const put = (id, svg, sh) => { if (done(id)) g += `<g class="${A.last === id ? 'asm-in' : ''}" filter="url(#${sh || 'asSh'})">${svg}</g>`; };
+    put('strap', `<path d="M40 862 C90 905 150 830 230 885" stroke="#2f6fd0" stroke-width="7" fill="none"/><path d="M40 862 C90 905 150 830 230 885" stroke="#7fb2ff" stroke-width="2" fill="none" opacity=".6"/>${box(26, 850, 30, 16, 6, 'url(#asMetal)', '#6b737b', 'rx="4"')}`);
+    put('cpu', `${box(262, 162, 128, 128, 7, 'url(#asMetal)', '#7d868e', 'rx="7"')}${R(274, 174, 104, 104, 'none', 'stroke="rgba(0,0,0,.12)" stroke-width="2" rx="6"')}<path d="M266 168 l14 0 l-14 14 z" fill="url(#asGold)"/>${T(278, 218, (prodName('pc') || 'CPU').slice(0, 13), 13, '#2b3036', 'font-weight="800"')}${T(278, 236, sock() + ' · ' + yr(), 10, '#4a5159')}${T(278, 252, 'X' + (yr() % 100) + 'K8  SRL' + yr() % 7, 9, '#5d656d', 'font-family="monospace"')}`);
+    const stick = (x) => `${box(x, 92, 14, 358, 26, 'url(#asBlack)', '#0b0d10', 'rx="2"')}${R(x + 3, 96, 8, 350, 'url(#asRgb)', 'opacity=".9" rx="2"')}${T(x + 11, 300, ddr() + ' ' + (ddr() === 'DDR5' ? '6000' : '3200'), 9, '#eef2f6', 'transform="rotate(-90 ' + (x + 11) + ' 300)"')}`;
+    put('ram1', stick(495)); put('ram2', stick(551));
+    put('ssd', `${box(214, 474, 228, 32, 5, '#173a25', '#08150d', 'rx="3"')}${R(214, 476, 10, 28, url('asGold'))}${box(236, 479, 46, 22, 3, '#15181c', '#000')}${box(290, 479, 46, 22, 3, '#15181c', '#000')}${R(344, 478, 88, 24, '#eef2f6', 'rx="2"')}${T(350, 494, 'NVMe 2TB', 11, '#111', 'font-weight="700"')}`);
+    put('screw', `${cyl(446, 484, 8, 4, 'url(#asMetal)', '#6b737b')}<path d="M441 484 h10 M446 480 v8" stroke="#3a4048" stroke-width="2"/>`);
+    if (done('paste') && !done('cooler')) put('paste', `<ellipse cx="326" cy="226" rx="15" ry="12" fill="url(#asPaste)"/>`);
+    if (done('cooler')) { let fins = ''; for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2; fins += `<line x1="${326 + Math.cos(a) * 62}" y1="${226 + Math.sin(a) * 62}" x2="${326 + Math.cos(a) * 112}" y2="${226 + Math.sin(a) * 112}" stroke="${i % 2 ? '#e9edf0' : '#9aa3ab'}" stroke-width="4"/>`; }
+      put('cooler', `<ellipse cx="326" cy="244" rx="114" ry="104" fill="#5d666f"/><circle cx="326" cy="226" r="114" fill="#8a939b"/>${fins}${fan(326, 222, 94, 9)}${[[250, 150], [402, 150], [250, 302], [402, 302]].map(p => cyl(p[0], p[1], 8, 6, 'url(#asMetal)', '#6b737b')).join('')}${T(306, 226, brand().slice(0, 6), 10, '#cfd5db', 'font-weight="700"')}`, 'asSh2'); }
+    put('fan', `<path d="M396 150 C420 118 428 98 446 76" stroke="#111" stroke-width="7" fill="none"/><path d="M396 150 C420 118 428 98 446 76" stroke="#555" stroke-width="2" fill="none"/>${box(429, 60, 32, 16, 6, '#1b1e22', '#000')}`);
+    put('gpu', `${box(86, 528, 520, 124, 34, 'url(#asBlack)', '#0b0d10', 'rx="12"')}${R(86, 652, 520, 4, '#1d6b3c')}${R(96, 536, 500, 3, '#b6ff00', 'opacity=".8"')}${fan(190, 590, 50, 11)}${fan(336, 590, 50, 11)}${R(400, 548, 196, 86, 'rgba(255,255,255,.04)', 'rx="8"')}${T(410, 586, (prodName('gpu') || 'GPU').slice(0, 14), 15, '#b6ff00', 'font-weight="800"')}${T(410, 606, 'PCIe ' + (yr() >= 2025 ? '5.0' : '4.0') + ' x16', 11, '#9aa4ad')}`, 'asSh2');
+    let wires = ''; for (let i = 0; i < 12; i++) wires += `<path d="M632 ${246 + i * 10} C668 ${246 + i * 10} 670 ${300 + i * 6} 700 ${300 + i * 6}" stroke="${i % 3 ? '#1a1a1a' : '#2c2c2c'}" stroke-width="7" fill="none"/>`;
+    put('atx', `${wires}${box(594, 238, 38, 128, 12, '#151515', '#000', 'rx="3"')}${R(598, 290, 6, 24, '#333')}`);
+    let w2 = ''; for (let i = 0; i < 4; i++) w2 += `<path d="M${188 + i * 13} 58 C${188 + i * 13} 30 ${230 + i * 6} 16 ${250 + i * 6} 0" stroke="#1a1a1a" stroke-width="7" fill="none"/>`;
+    put('eps', `${w2}${box(178, 58, 60, 30, 12, '#151515', '#000', 'rx="3"')}`);
     return g;
   }
   function aiBoard() {
-    let g = `<defs><pattern id="asmGrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="rgba(255,255,255,.06)"/></pattern></defs>${R(0, 0, 700, 900, 'url(#asmGrid)')}
-      ${R(50, 50, 600, 790, '#22282e', 'rx="6" stroke="#6b747d" stroke-width="3"')}${T(64, 44, 'REAR', 11, '#cfe7ee')}${T(64, 858, 'FRONT', 11, '#cfe7ee')}`;
-    [[90, 'Superchip board 1'], [360, 'Superchip board 2']].forEach(b => g += R(b[0], 140, 250, 530, '#0f3a2a', 'rx="6" stroke="#1f6a4a"') + T(b[0] + 8, 160, b[1], 12, '#8fd1ad'));
-    ['g1', 'g2'].forEach(k => { const s = AI.slots[k]; g += R(s[0] + 5, s[1] + 5, s[2] - 10, s[3] - 10, '#163f30', 'stroke="#2d7a58" stroke-dasharray="4 4"'); });
-    ['b1', 'b2', 'b3', 'b4'].forEach(k => { const s = AI.slots[k]; g += R(s[0] + 5, s[1] + 5, s[2] - 10, s[3] - 10, '#163f30', 'stroke="#2d7a58" stroke-dasharray="4 4"'); });
-    g += `<circle cx="100" cy="88" r="16" fill="#123" stroke="#3a7bd5" stroke-width="3"/><circle cx="160" cy="88" r="16" fill="#311" stroke="#d54a3a" stroke-width="3"/>`;
-    for (let i = 0; i < 4; i++) g += R(240 + i * 88, 68, 72, 22, '#15191d', 'stroke="#59626b" rx="3"');
-    g += R(90, 700, 250, 56, '#15191d', 'stroke="#59626b" rx="4"') + R(360, 700, 250, 56, '#15191d', 'stroke="#59626b" rx="4"') + T(98, 776, 'PCIe bays', 11, '#9aa4ad') + T(368, 776, 'E1.S drive bays', 11, '#9aa4ad');
-    g += R(52, 790, 596, 40, '#2c333a', 'rx="3"') + `<circle cx="40" cy="868" r="14" fill="#9aa4ad" stroke="#555"/>` + T(62, 873, 'rack ground', 12, '#cfe7ee');
+    let g = DEFS + R(0, 0, 700, 900, 'url(#asGrid)');
+    g += `<g filter="url(#asSh2)">${box(50, 50, 600, 790, 16, 'url(#asBrush)', '#3b4249', 'rx="6"')}</g>` + R(60, 60, 580, 770, 'rgba(255,255,255,.03)', 'rx="4"') + T(64, 44, 'REAR  (NVLink spine + liquid manifold)', 11, '#cfe7ee') + T(64, 862, 'FRONT', 11, '#cfe7ee');
+    [[90, 'Superchip board 1'], [360, 'Superchip board 2']].forEach(b => g += `<g filter="url(#asSh)">${box(b[0], 140, 250, 530, 5, 'url(#asGreen)', '#0a2a18', 'rx="6"')}</g>` + R(b[0], 140, 250, 530, 'url(#asTraceG)', 'rx="6"') + smd(b[0] + 8, 150, 234, 510, 70, Object.values(AI.slots).map(s => [s[0], s[1], s[2], s[3]]).filter(s => s[2] < 300)) + T(b[0] + 8, 160, b[1], 12, '#bff5d4', 'font-weight="700"'));
+    ['g1', 'g2', 'b1', 'b2', 'b3', 'b4'].forEach(k => { const s = AI.slots[k]; g += R(s[0] + 5, s[1] + 5, s[2] - 10, s[3] - 10, k[0] === 'g' ? 'url(#asPins)' : '#123a28', 'stroke="#58c08a" stroke-dasharray="5 4" rx="4"'); });
+    g += cyl(100, 84, 16, 8, '#13284a', '#0b0d10') + cyl(160, 84, 16, 8, '#4a1313', '#0b0d10') + `<circle cx="100" cy="84" r="7" fill="#3a7bd5"/><circle cx="160" cy="84" r="7" fill="#d54a3a"/>`;
+    for (let i = 0; i < 4; i++) g += box(240 + i * 88, 66, 72, 22, 8, '#15191d', '#000', 'rx="3"') + R(246 + i * 88, 72, 60, 8, url('asGold'), 'opacity=".5"');
+    g += box(90, 700, 250, 56, 8, 'url(#asVent)', '#2b3036', 'rx="4"') + box(360, 700, 250, 56, 8, 'url(#asVent)', '#2b3036', 'rx="4"') + T(96, 778, 'PCIe bays', 11, '#cfe7ee') + T(366, 778, 'E1.S drive bays', 11, '#cfe7ee');
+    g += box(52, 790, 596, 40, 10, 'url(#asMetal)', '#6b737b', 'rx="3"') + R(70, 800, 560, 4, 'rgba(0,0,0,.25)') + `<g filter="url(#asSh)">${cyl(40, 862, 15, 6, 'url(#asMetal)', '#6b737b')}</g>` + T(62, 873, 'rack ground', 12, '#cfe7ee');
     return g;
   }
   function aiParts() {
-    let g = ''; const put = (id, svg) => { if (done(id)) g += `<g class="${A.last === id ? 'asm-in' : ''}">${svg}</g>`; };
-    const grace = (k) => { const s = AI.slots[k]; return R(s[0] + 8, s[1] + 8, s[2] - 16, s[3] - 16, '#c3c9cf', 'rx="5"') + T(s[0] + 18, s[1] + 50, 'Grace', 15, '#222', 'font-weight="700"') + T(s[0] + 18, s[1] + 68, '72 Arm cores', 10, '#333'); };
-    const bw = (k) => { const s = AI.slots[k], x = s[0] + 8, y = s[1] + 8; let h = R(x, y, s[2] - 16, s[3] - 16, '#1a1a22', 'rx="5" stroke="#76b900"') + R(x + 34, y + 22, 46, 80, '#5b5f6a') + R(x + 84, y + 22, 46, 80, '#5b5f6a'); for (let i = 0; i < 4; i++) h += R(x + 8, y + 10 + i * 27, 20, 22, '#9aa4ad') + R(x + 136, y + 10 + i * 27, 20, 22, '#9aa4ad'); return h + T(x + 44, y + 118, 'Blackwell', 12, '#76b900', 'font-weight="700"'); };
-    put('strap', `<path d="M40 868 C120 900 160 850 220 880" stroke="#3a7bd5" stroke-width="5" fill="none"/>`);
+    let g = ''; const put = (id, svg, sh) => { if (done(id)) g += `<g class="${A.last === id ? 'asm-in' : ''}" filter="url(#${sh || 'asSh'})">${svg}</g>`; };
+    const grace = (k) => { const s = AI.slots[k]; return box(s[0] + 8, s[1] + 8, s[2] - 16, s[3] - 22, 8, 'url(#asMetal)', '#7d868e', 'rx="6"') + T(s[0] + 18, s[1] + 46, 'GRACE', 16, '#2b3036', 'font-weight="800"') + (prodName('superchip') ? T(s[0] + 18, s[1] + 92, prodName('superchip').slice(0, 14), 8, '#3a4048') : '') + T(s[0] + 18, s[1] + 66, '72 Arm cores', 10, '#4a5159') + T(s[0] + 18, s[1] + 80, '480 GB LPDDR5X', 9, '#5d656d'); };
+    const bw = (k) => { const s = AI.slots[k], x = s[0] + 8, y = s[1] + 8; let h = box(x, y, s[2] - 16, s[3] - 22, 6, '#1d4d33', '#0a2a18', 'rx="5"') + box(x + 34, y + 18, 46, 78, 5, 'url(#asDie)', '#0b0d10', 'rx="2"') + box(x + 84, y + 18, 46, 78, 5, 'url(#asDie)', '#0b0d10', 'rx="2"');
+      for (let i = 0; i < 4; i++) h += box(x + 6, y + 10 + i * 24, 22, 18, 4, 'url(#asMetal)', '#6b737b', 'rx="2"') + box(x + 136, y + 10 + i * 24, 22, 18, 4, 'url(#asMetal)', '#6b737b', 'rx="2"');
+      return h + T(x + 44, y + 112, 'BLACKWELL', 11, '#b6ff00', 'font-weight="800"'); };
+    put('strap', `<path d="M40 862 C90 905 150 830 230 885" stroke="#2f6fd0" stroke-width="7" fill="none"/>`);
     ['g1', 'g2'].forEach(k => put(k, grace(k))); ['b1', 'b2', 'b3', 'b4'].forEach(k => put(k, bw(k)));
-    put('cold', ['g1', 'b1', 'b2', 'g2', 'b3', 'b4'].map(k => { const s = AI.slots[k]; return R(s[0] + 4, s[1] + 4, s[2] - 8, s[3] - 8, 'rgba(201,122,60,.78)', 'rx="6" stroke="#e0a070" stroke-width="2"'); }).join('') + `<path d="M215 186 V120 H100 V104 M485 186 V120 H160 V104" stroke="#3a7bd5" stroke-width="6" fill="none"/>`);
-    put('qd', `<circle cx="100" cy="88" r="16" fill="#3a7bd5"/><circle cx="160" cy="88" r="16" fill="#d54a3a"/><path d="M100 72 V20 M160 72 V20" stroke="#222" stroke-width="12"/>`);
-    put('nvl', [0, 1, 2, 3].map(i => R(242 + i * 88, 70, 68, 18, '#76b900', 'rx="3"') + `<path d="M${276 + i * 88} 70 V10" stroke="#333" stroke-width="10"/>`).join(''));
-    put('nic', [0, 1, 2, 3].map(i => R(96 + i * 60, 706, 54, 44, '#1d3a5c', 'rx="3" stroke="#4a90d9"')).join('') + T(100, 734, 'CX-8  CX-8  CX-8  BF-3', 10, '#cfe7ff'));
-    put('e1s', [0, 1, 2, 3, 4, 5, 6, 7].map(i => R(366 + i * 30, 706, 26, 44, '#333a42', 'rx="2" stroke="#b6ff00"')).join(''));
-    put('tray', R(50, 50, 600, 790, 'none', 'rx="6" stroke="#b6ff00" stroke-width="6"') + T(250, 820, '✔ Installed in rack · latched', 16, '#b6ff00', 'font-weight="700"'));
+    put('cold', ['g1', 'b1', 'b2', 'g2', 'b3', 'b4'].map(k => { const s = AI.slots[k]; return box(s[0] + 4, s[1] + 4, s[2] - 8, s[3] - 16, 12, 'url(#asCopper)', '#7a3f18', 'rx="8"') + R(s[0] + 16, s[1] + 14, s[2] - 32, 6, 'rgba(255,255,255,.35)', 'rx="3"'); }).join('')
+      + `<path d="M215 186 V120 H100 V96 M485 186 V120 H160 V96" stroke="#1f4f9a" stroke-width="11" fill="none"/><path d="M215 186 V120 H100 V96 M485 186 V120 H160 V96" stroke="#6aa2ff" stroke-width="3" fill="none" opacity=".7"/>`, 'asSh2');
+    put('qd', `${cyl(100, 80, 13, 10, '#3a7bd5', '#1e4f9a')}${cyl(160, 80, 13, 10, '#d54a3a', '#8a2a1e')}<path d="M100 72 V0 M160 72 V0" stroke="#111" stroke-width="14"/>`);
+    put('nvl', [0, 1, 2, 3].map(i => box(242 + i * 88, 64, 68, 20, 8, '#76b900', '#3f6600', 'rx="3"') + `<path d="M${262 + i * 88} 64 V0 M${276 + i * 88} 64 V0 M${290 + i * 88} 64 V0" stroke="#1a1a1a" stroke-width="7"/>`).join(''));
+    put('nic', [0, 1, 2, 3].map(i => box(96 + i * 60, 704, 54, 44, 10, i === 3 ? '#3b2a5c' : '#1d3a5c', '#0b1a2b', 'rx="3"') + R(102 + i * 60, 712, 42, 10, '#0b0d10') + `<circle cx="${110 + i * 60}" cy="736" r="3" fill="#b6ff00"/>` + T(104 + i * 60, 744, i === 3 ? 'BF-3' : 'CX-8', 9, '#cfe7ff')).join(''));
+    put('e1s', [0, 1, 2, 3, 4, 5, 6, 7].map(i => box(366 + i * 30, 704, 26, 44, 10, '#2b3036', '#0b0d10', 'rx="2"') + `<circle cx="${379 + i * 30}" cy="740" r="2.5" fill="#b6ff00"/>`).join(''));
+    put('tray', R(50, 50, 600, 790, 'none', 'rx="6" stroke="#b6ff00" stroke-width="6"') + T(230, 822, '✔ Installed in the NVL72 rack · latched', 16, '#b6ff00', 'font-weight="800"'));
     return g;
   }
   function svg() {
     const K = kit(), cur = K.steps[A.step], hot = A.phase === 'build' && cur ? cur.at : null;
-    let ov = ''; Object.keys(K.slots).sort((a, b) => K.slots[b][2] * K.slots[b][3] - K.slots[a][2] * K.slots[a][3]).forEach(id => { const s = K.slots[id]; ov += `<g class="asm-slot ${id === hot ? 'hot' : ''}" data-act="asmSlot" data-v="${id}" data-slot="${id}" data-tip="${esc(s[4])}"><rect class="o" x="${s[0]}" y="${s[1]}" width="${s[2]}" height="${s[3]}" rx="6"/></g>`; });
     // big overlapping targets (socket under cooler, cold area) go first so small slots stay clickable
-    return `<svg viewBox="0 0 700 900" xmlns="http://www.w3.org/2000/svg">${A.kit === 'ai' ? aiBoard() + aiParts() : pcBoard() + pcParts()}${ov}</svg>`;
+    let ov = ''; Object.keys(K.slots).sort((a, b) => K.slots[b][2] * K.slots[b][3] - K.slots[a][2] * K.slots[a][3]).forEach(id => { const s = K.slots[id]; ov += `<g class="asm-slot ${id === hot ? 'hot' : ''}" data-act="asmSlot" data-v="${id}" data-slot="${id}" data-tip="${esc(s[4])}"><rect class="o" x="${s[0]}" y="${s[1]}" width="${s[2]}" height="${s[3]}" rx="6"/></g>`; });
+    const V = A.view || (A.view = { d3: 1, zoom: 1.1, rot: 0 });
+    const tf = `transform:perspective(1700px) rotateX(${V.d3 ? 30 : 0}deg) rotateZ(${V.rot}deg) scale(${V.zoom})`;
+    return `<div class="asm-3d" style="${tf}"><svg viewBox="0 0 700 900" xmlns="http://www.w3.org/2000/svg">${A.kit === 'ai' ? aiBoard() + aiParts() : pcBoard() + pcParts()}${ov}</svg></div>
+      <div class="asm-ctl"><button data-act="asmView" data-v="out" title="Zoom out">−</button><span>${Math.round(V.zoom * 100)} %</span><button data-act="asmView" data-v="in" title="Zoom in">+</button><button data-act="asmView" data-v="l" title="Rotate left">⟲</button><button data-act="asmView" data-v="r" title="Rotate right">⟳</button><button data-act="asmView" data-v="d3" class="${V.d3 ? 'on' : ''}" title="3D tilt on/off">3D</button></div>`;
   }
 
   /* ------------------------------------------------------------ actions */
@@ -236,6 +300,7 @@
   if (U.HELP) U.HELP.assemble = ['Build a PC motherboard or an AI compute tray step by step: the part is already picked, click the glowing slot or drag the part onto it.', 'Wrong slots explain what they are for. Finish to review every part and take a 5-question test (pass at 7/10).'];
   Object.assign(U.ACT, {
     asmSlot: (el) => place(el.dataset.v),
+    asmView: (el) => { const V = A.view || (A.view = { d3: 1, zoom: 1.1, rot: 0 }), v = el.dataset.v; if (v === 'in') V.zoom = Math.min(1.6, +(V.zoom + 0.1).toFixed(2)); else if (v === 'out') V.zoom = Math.max(0.6, +(V.zoom - 0.1).toFixed(2)); else if (v === 'l') V.rot -= 15; else if (v === 'r') V.rot += 15; else V.d3 = V.d3 ? 0 : 1; A.last = null; save(); render(); },
     asmPick: (el) => { const k = el.dataset.v; A.sel = k; const cur = kit().steps[A.step]; A.msg = cur && cur.part && cur.part !== k ? 'That part is not needed yet: this step needs the ' + kit().parts[cur.part] + '.' : ''; if (A.msg) A.sel = cur.part; render(); },
     asmKit: (el) => { if (A.kit !== el.dataset.v) reset(el.dataset.v); },
     asmReset: () => reset(),
