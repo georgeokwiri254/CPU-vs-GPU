@@ -1,4 +1,4 @@
-/* Silicon Empire phone build: 83 scripts joined in index.html order (pwa/build.js) */
+/* Silicon Empire phone build: 85 scripts joined in index.html order (pwa/build.js) */
 
 /* ==== js/data.js ==== */
 try {
@@ -10139,6 +10139,96 @@ try {
 
 } catch (e) { console.error("js/ceoall.js", e); }
 
+/* ==== js/aifmarket.js ==== */
+try {
+/* ============================================================================
+ * SILICON EMPIRE - 🏁 the AI token market as real competition (DOM-free; after ceoall.js,
+ *  also in headless_test). Replaces the old "12% + model bonus, max 50%" share.
+ *  Every seller of AI answers has an appeal = quality³ × brand × price × extras; our share is
+ *  our appeal ÷ everyone's appeal (no fixed cap).
+ *   - Rivals: REAL labs with their API start year, a quality index (1.0 = the frontier),
+ *     brand (0-100) and price index (1.0 = typical frontier price). Values are EST/SIM.
+ *   - Us: quality of our newest model (size × training research, fading 20% a year as the
+ *     frontier moves), AI brand, our token price (S.aif.priceMult, set by the CEO to earn the
+ *     most), and full-stack extras: our own AI chips (cheaper compute), enough capacity
+ *     (labs are compute-limited), developer ecosystem.
+ * ==========================================================================*/
+(function (SE) {
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  // [name, from year, quality, brand, price index, note]
+  SE.TOKEN_RIVALS = [
+    ['Google Cloud AI / Gemini', 2016, 0.97, 88, 0.8, 'Gemini models on Google\'s own TPUs.'],
+    ['Microsoft Azure AI', 2016, 0.85, 80, 1.0, 'Hosts OpenAI and open models.'],
+    ['Amazon Bedrock', 2017, 0.8, 78, 0.9, 'Hosts Anthropic, Meta and its own Nova models.'],
+    ['OpenAI', 2020, 1.0, 92, 1.0, 'GPT API since 2020, ChatGPT since Nov 2022.'],
+    ['Anthropic', 2023, 0.99, 80, 1.3, 'Claude models; strong in coding and agents.'],
+    ['Meta Llama (open, via clouds)', 2023, 0.85, 70, 0.4, 'Open-weight models served by many clouds.'],
+    ['Mistral AI', 2023, 0.8, 50, 0.6, 'Paris; open and commercial models.'],
+    ['xAI', 2023, 0.93, 65, 0.9, 'Grok models, Colossus cluster.'],
+    ['Alibaba Qwen', 2023, 0.88, 55, 0.4, 'Open-weight Qwen family.'],
+    ['DeepSeek', 2024, 0.9, 55, 0.25, 'Very low prices after efficient training (V3, R1).'],
+    ['Other AI clouds', 2016, 0.7, 40, 0.5, 'Many smaller providers (EST).']
+  ];
+  const TIER = { s: 0.55, m: 0.7, l: 0.85, x: 1.0 };
+  const S_ = () => SE.S, A_ = () => SE.aif();
+  SE.aifPriceMult = () => { const A = SE.S && SE.S.aif; return A && A.priceMult ? A.priceMult : 1; };
+  // quality of our best model on offer (closed models, and open ones we also serve)
+  SE.aifOurQuality = function () {
+    const A = A_(), y = SE.yearFrac(); let q = 0.35;              // no model: we serve other labs' open models
+    (A.models || []).forEach(m => { const v = (TIER[m.size] || 0.7) * (m.q || 1) * Math.pow(0.8, Math.max(0, y - m.y)) * (m.open ? 0.9 : 1); if (v > q) q = v; });
+    return q;
+  };
+  SE.aifOurBrand = function () {
+    const S = S_(), A = A_(), y = SE.yearFrac(), recent = (A.models || []).filter(m => y - m.y < 2);
+    const base = S.ops && S.ops.brand ? S.ops.brand : 50;
+    return clamp(0.6 * base + 8 * Math.log(1 + recent.length) + 4 * recent.filter(m => m.open).length, 10, 99);
+  };
+  SE.aifExtras = function () {
+    const capOverDemand = (SE.aif().mw || 0) >= 100, own = SE.aifOwnLine && SE.aifOwnLine(), moat = SE.ecoMoat ? SE.ecoMoat() : 0;
+    return { chips: own ? 1.15 : 1, capacity: capOverDemand ? 1.1 : 1, eco: 1 + 0.1 * moat };
+  };
+  const appeal = (q, brand, price) => Math.pow(q, 3) * (brand / 50) * Math.pow(1 / Math.max(0.1, price), 0.6);
+  SE.aifRivalsNow = () => { const y = SE.yearFrac(); return SE.TOKEN_RIVALS.filter(r => y >= r[1]).map(r => ({ name: r[0], q: r[2], brand: r[3], price: r[4], note: r[5], a: appeal(r[2], r[3], r[4]) })); };
+  // our appeal and share at a price multiplier p (1 = market price)
+  SE.aifCompete = function (p, capOK) {
+    p = p || SE.aifPriceMult();
+    const x = SE.aifExtras(), q = SE.aifOurQuality(), b = SE.aifOurBrand();
+    const ours = appeal(q, b, p) * x.chips * x.capacity * x.eco, riv = SE.aifRivalsNow(), sum = riv.reduce((s, r) => s + r.a, 0);
+    return { q, brand: b, price: p, extras: x, ours, rivals: riv, share: ours / (ours + sum) };
+  };
+  // the demand side of the factory uses this share (no fixed cap)
+  SE.aifShareCap = function () { return SE.aifOpen && SE.aifOpen() ? SE.aifCompete().share : 0.12; };
+  // our token price: market price × our multiplier
+  const basePrice = SE.aifPricePerM;
+  SE.aifPricePerM = () => basePrice() * SE.aifPriceMult();
+  SE.aifMarketPrice = () => basePrice();
+  // the CEO picks the price that earns the most, given how much we can make
+  SE.aifBestPrice = function () {
+    const A = A_(); if (!A) return 1; const old = A.priceMult || 1;
+    let best = { p: old, rev: -1 };
+    for (const p of [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5]) {
+      A.priceMult = p; const f = SE.aifForecast(), rev = f.rev - (f.lease || 0);
+      if (rev > best.rev * 1.001) best = { p, rev };
+    }
+    A.priceMult = old; return best.p;
+  };
+  const prevAfter = SE.afterMonth;
+  SE.afterMonth = function () {
+    const r = prevAfter ? prevAfter.apply(this, arguments) : undefined;
+    const S = S_(), A = S && S.aif, ceo = S && S.execs && S.execs.ceo;
+    if (A && SE.aifOpen() && ceo && ceo.power === 'act' && SE.aifCeo().on && A.priceAuto !== false) {
+      const p = SE.aifBestPrice(); if (Math.abs(p - (A.priceMult || 1)) > 1e-6) {
+        const was = A.priceMult || 1; A.priceMult = p;
+        SE.aifCeo().log.unshift({ d: S.day, who: ceo.name, role: 'ceo', t: 'Token price ' + Math.round(p * 100) + '% of the market price (was ' + Math.round(was * 100) + '%)', r: 'At this price we earn the most from what our racks can make: ' + (p < was ? 'a lower price wins more customers from rival AI labs.' : 'customers already want more than we make, so a higher price earns more.') });
+      }
+    }
+    return r;
+  };
+  SE.setAifPrice = function (p) { const A = A_(); if (p === 'auto') { A.priceAuto = true; return ''; } A.priceAuto = false; A.priceMult = clamp(+p, 0.2, 2); return ''; };
+})(window.SE);
+
+} catch (e) { console.error("js/aifmarket.js", e); }
+
 /* ==== js/aifactoryui.js ==== */
 try {
 /* ============================================================================
@@ -10168,9 +10258,9 @@ try {
   function factory() {
     const S = SE.S, A = SE.aif(), y = SE.yearFrac(); if (!SE.aifOpen()) return locked();
     const f = SE.aifForecast(), own = SE.aifOwnLine(), free = SE.aifFreeMW(), used = SE.aifUsedMW();
-    const top = `${U.aifCeoBox ? U.aifCeoBox() : ''}<div class="qstat" data-aif="stats">${stat('Site power', Math.round(A.mw).toLocaleString('en-US') + ' MW', 'c')}${stat('Racks use', used.toFixed(1) + ' MW', 'm')}${stat('Free power', free.toFixed(1) + ' MW', free > 0 ? 'a' : 'r')}${stat('Tokens / second', big(f.tps), 'c sm')}${stat('Price / million tokens', (f.price >= 0.01 ? '$' + (f.price >= 0.01 ? f.price.toFixed(3) : f.price.toPrecision(3)) : '$' + f.price.toPrecision(3)), 'g')}${stat('Utilisation', pct(f.util, 0), f.util > 0.95 ? 'a' : 'm')}${stat('Revenue / month', fm(f.rev), 'a')}${stat('Profit / month', fm(f.profit), f.profit >= 0 ? 'a' : 'r')}${(() => { const h = S.hist[S.hist.length - 1]; return h && h.rev > 0 ? stat('Share of company revenue', pct((h.aifRev || 0) / h.rev, 1), 'g') : ''; })()}</div>
+    const top = `${U.aifCeoBox ? U.aifCeoBox() : ''}${U.aifCompeteBox ? U.aifCompeteBox() : ''}<div class="qstat" data-aif="stats">${stat('Site power', Math.round(A.mw).toLocaleString('en-US') + ' MW', 'c')}${stat('Racks use', used.toFixed(1) + ' MW', 'm')}${stat('Free power', free.toFixed(1) + ' MW', free > 0 ? 'a' : 'r')}${stat('Tokens / second', big(f.tps), 'c sm')}${stat('Price / million tokens', (f.price >= 0.01 ? '$' + (f.price >= 0.01 ? f.price.toFixed(3) : f.price.toPrecision(3)) : '$' + f.price.toPrecision(3)), 'g')}${stat('Utilisation', pct(f.util, 0), f.util > 0.95 ? 'a' : 'm')}${stat('Revenue / month', fm(f.rev), 'a')}${stat('Profit / month', fm(f.profit), f.profit >= 0 ? 'a' : 'r')}${(() => { const h = S.hist[S.hist.length - 1]; return h && h.rev > 0 ? stat('Share of company revenue', pct((h.aifRev || 0) / h.rev, 1), 'g') : ''; })()}</div>
       <p class="muted">Token sales are company revenue: they go into cash, profit and tax every month, and show as their own line in 📑 Finance ("AI factory token sales").</p>
-      <p class="muted">World AI token market ${Math.floor(y)}: <b>${fm(SE.aifMarketYear())}</b>/year ${y > 2026 ? '<span class="tag est">EST</span>' : '<span class="tag real">REAL est.</span>'}. You can win up to <b>${pct(SE.aifShareCap(), 0)}</b> of it (more with closed API models). Demand for you: <b>${fm(f.demand)}</b>/month; your racks can make <b>${fm(f.cap)}</b>/month of tokens.
+      <p class="muted">World AI token market ${Math.floor(y)}: <b>${fm(SE.aifMarketYear())}</b>/year ${y > 2026 ? '<span class="tag est">EST</span>' : '<span class="tag real">REAL est.</span>'}. Our share now: <b>${pct(SE.aifShareCap(), 1)}</b>, won against rival AI labs on quality, brand and price (🏁 table below). Demand for you: <b>${fm(f.demand)}</b>/month; your racks can make <b>${fm(f.cap)}</b>/month of tokens.
       ${f.cap > f.demand * 1.05 ? ' <b class="g">Capacity is higher than demand:</b> train a paid API model (🧠 Models) to win more customers before buying more racks.' : f.cap > 0 ? ' <b class="a">Demand is higher than capacity:</b> more racks will sell.' : ''}</p>
       <p class="muted">Running costs: electricity ${fm(f.power)} + upkeep ${fm(f.upkeep)} a month. Old racks earn less every time a better rack generation lowers the token price.</p>`;
     // floor plan: one bar per rack (max 300 drawn)
@@ -11502,6 +11592,29 @@ try {
 })();
 
 } catch (e) { console.error("js/aifside.js", e); }
+
+/* ==== js/aifmarketui.js ==== */
+try {
+/* ============================================================================
+ * SILICON EMPIRE - 🏁 token-market competition panel (UI; after aifside.js)
+ * ==========================================================================*/
+(function () {
+  const U = window.UI; if (!U || !SE.aifCompete) return;
+  const H = U.h, { esc, fm, pct } = H;
+  U.aifCompeteBox = function () {
+    if (!SE.aifOpen()) return '';
+    const c = SE.aifCompete(), A = SE.aif(), all = c.rivals.concat([{ name: '⭐ ' + (SE.S.company || 'Us'), q: c.q, brand: c.brand, price: c.price, a: c.ours, me: 1 }]).sort((a, b) => b.a - a.a);
+    const sum = all.reduce((s, r) => s + r.a, 0), x = c.extras;
+    return `<div class="aifceo" data-aif="compete"><h3>🏁 Who wins the token market <span class="tag est">SIM</span></h3>
+      <p style="margin:4px 0">Customers pick an AI provider by <b>model quality</b> (counts most: ³), <b>brand</b> and <b>price per token</b>. Our share is our appeal ÷ everyone's appeal: no fixed limit.</p>
+      <table class="t"><tr><th>Provider</th><th class="n">Quality</th><th class="n">Brand</th><th class="n">Price</th><th class="n">Share</th></tr>${all.map(r => `<tr${r.me ? ' style="background:rgba(182,255,0,.08)"' : ''}><td>${r.me ? '<b class="a">' + esc(r.name) + '</b>' : esc(r.name)}</td><td class="n">${r.q.toFixed(2)}</td><td class="n">${Math.round(r.brand)}</td><td class="n">${Math.round(r.price * 100)}%</td><td class="n"><b>${pct(r.a / sum, 1)}</b></td></tr>`).join('')}</table>
+      <p class="muted" style="font-size:12px;margin:6px 0 0">Our quality = our newest model (size × training research ×${(SE.aifModelQuality ? SE.aifModelQuality() : 1).toFixed(2)}, fading 20% a year as the frontier moves). Full-stack extras: own AI chips ×${x.chips.toFixed(2)} (cheaper compute), own capacity ×${x.capacity.toFixed(2)} (most labs are short of GPUs), developer ecosystem ×${x.eco.toFixed(2)}. Price = % of the market price per token: ${A.priceAuto === false ? 'set by you' : 'the CEO picks the price that earns the most'}.</p>
+      <div class="toolbar"><span class="muted">Our price:</span>${[0.5, 0.7, 1, 1.3].map(p => `<button class="btn sm ${A.priceAuto === false && Math.abs((A.priceMult || 1) - p) < 1e-6 ? 'acid' : ''}" data-act="aifPrice" data-v="${p}">${p * 100}%</button>`).join('')}<button class="btn sm ${A.priceAuto !== false ? 'acid' : ''}" data-act="aifPrice" data-v="auto">👔 CEO decides</button></div></div>`;
+  };
+  Object.assign(U.ACT, { aifPrice: (el) => { const w = SE.setAifPrice(el.dataset.v === 'auto' ? 'auto' : +el.dataset.v); if (w) H.toast(w, 'bad'); U.refresh(true); } });
+})();
+
+} catch (e) { console.error("js/aifmarketui.js", e); }
 
 /* ==== js/benchhelp.js ==== */
 try {
