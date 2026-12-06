@@ -1,4 +1,4 @@
-/* Silicon Empire phone build: 85 scripts joined in index.html order (pwa/build.js) */
+/* Silicon Empire phone build: 87 scripts joined in index.html order (pwa/build.js) */
 
 /* ==== js/data.js ==== */
 try {
@@ -9566,6 +9566,74 @@ try {
 
 } catch (e) { console.error("js/nvstack.js", e); }
 
+/* ==== js/chipcat.js ==== */
+try {
+/* ============================================================================
+ * SILICON EMPIRE - NVIDIA + AMD chip catalogue (DOM-free data; after nvstack.js).
+ *  Latest consumer + server CPUs, GPUs and AI accelerators, plus announced and rumoured
+ *  future ones. Shown on 🧩 Ecosystem → 🧬 Chips (nvstackui.js) with a Lab-overview card.
+ *  status: REAL (shipped) · ANNOUNCED (official, not yet shipping or just ramping) ·
+ *          ROADMAP (official future slide) · RUMOR (leaks / press reports, unconfirmed)
+ *  Specs as published; '' = not public. Checked 2026-12-06 (roadmap items change often).
+ * ==========================================================================*/
+(function (SE) {
+  // [maker, segment, kind, name, year, process, transistors (B), memory, power, what is new, status]
+  // segment: dc = data center, con = consumer, ws = workstation / personal AI
+  SE.CHIP_CATALOG = [
+    // ---------- NVIDIA data center
+    ['NVIDIA', 'dc', 'GPU', 'A100 (Ampere)', 2020, 'TSMC 7 nm', 54.2, '40 / 80 GB HBM2e', '400 W', 'TF32 numbers, sparsity, one GPU split into 7 (MIG). Trained the models behind ChatGPT.', 'REAL'],
+    ['NVIDIA', 'dc', 'GPU', 'H100 (Hopper)', 2022, 'TSMC 4N', 80, '80 GB HBM3', '700 W', 'FP8 Transformer Engine, NVLink 900 GB/s: the chip of the 2023-24 AI boom.', 'REAL'],
+    ['NVIDIA', 'dc', 'CPU', 'Grace CPU Superchip', 2023, 'TSMC 4N', '', 'LPDDR5X, ~1 TB/s', '500 W', 'NVIDIA\'s first server CPU: 2 × 72 Arm Neoverse V2 cores.', 'REAL'],
+    ['NVIDIA', 'dc', 'Superchip', 'GH200 Grace Hopper', 2023, 'TSMC 4N', '', '96-144 GB HBM3/3e + 480 GB LPDDR5X', 'up to 1,000 W', 'CPU + GPU joined by a 900 GB/s NVLink-C2C link, sharing memory.', 'REAL'],
+    ['NVIDIA', 'dc', 'GPU', 'H200', 2024, 'TSMC 4N', 80, '141 GB HBM3e', '700 W', 'Same Hopper chip, much more and faster memory for big models.', 'REAL'],
+    ['NVIDIA', 'dc', 'GPU', 'B200 (Blackwell)', 2024, 'TSMC 4NP', 208, '192 GB HBM3e', '~1,000 W', 'Two reticle-size dies joined at 10 TB/s act as one GPU; FP4 numbers.', 'REAL'],
+    ['NVIDIA', 'dc', 'Rack', 'GB200 NVL72', 2024, 'TSMC 4NP', '', '13.5 TB HBM3e', '~120 kW', '72 Blackwell GPUs + 36 Grace CPUs act as one GPU (130 TB/s NVLink); liquid cooled.', 'REAL'],
+    ['NVIDIA', 'dc', 'GPU', 'B300 / GB300 (Blackwell Ultra)', 2025, 'TSMC 4NP', 208, '288 GB HBM3e', '~1,400 W', 'More FP4 compute and memory for reasoning models.', 'REAL'],
+    ['NVIDIA', 'dc', 'CPU', 'Vera CPU', 2026, 'TSMC 3 nm', '', 'LPDDR5X, 1.2 TB/s', '', '88 custom Arm "Olympus" cores; pairs with Rubin.', 'ANNOUNCED'],
+    ['NVIDIA', 'dc', 'GPU', 'Rubin (Vera Rubin NVL72)', 2026, 'TSMC 3 nm', 336, '288 GB HBM4', '', 'HBM4, NVLink 6 (about 260 TB/s per rack), cableless liquid-cooled trays; in full production mid-2026.', 'ANNOUNCED'],
+    ['NVIDIA', 'dc', 'GPU', 'Rubin CPX', 2026, '', '', '128 GB GDDR7', '', 'A GPU just for reading very long prompts (prefill) cheaply, beside Rubin; end of 2026.', 'ANNOUNCED'],
+    ['NVIDIA', 'dc', 'Rack', 'Rubin Ultra NVL576 "Kyber"', 2027, '', '', 'HBM4e', '~600 kW', '576 GPU dies in a vertical rack on 800 V DC power.', 'ROADMAP'],
+    ['NVIDIA', 'dc', 'GPU', 'Feynman', 2028, '', '', '', '', 'The generation after Rubin, with a Rosa CPU, LP40 inference chip and BlueField-5.', 'ROADMAP'],
+    // ---------- NVIDIA consumer / personal
+    ['NVIDIA', 'con', 'GPU', 'GeForce RTX 4090 (Ada)', 2022, 'TSMC 4N', 76.3, '24 GB GDDR6X', '450 W', 'DLSS 3 frame generation.', 'REAL'],
+    ['NVIDIA', 'con', 'GPU', 'GeForce RTX 5090 (Blackwell)', 2025, 'TSMC 4N', 92.2, '32 GB GDDR7', '575 W', 'DLSS 4 multi-frame generation, FP4 Tensor Cores.', 'REAL'],
+    ['NVIDIA', 'con', 'GPU', 'GeForce RTX 5080', 2025, 'TSMC 4N', 45.6, '16 GB GDDR7', '360 W', 'GB203 chip.', 'REAL'],
+    ['NVIDIA', 'con', 'GPU', 'GeForce RTX 5070', 2025, 'TSMC 4N', '', '12 GB GDDR7', '250 W', 'GB205 chip.', 'REAL'],
+    ['NVIDIA', 'con', 'GPU', 'GeForce RTX 5060', 2025, 'TSMC 4N', '', '8 GB GDDR7', '145 W', 'GB206 chip.', 'REAL'],
+    ['NVIDIA', 'ws', 'SoC', 'DGX Spark (GB10)', 2025, 'TSMC 3 nm', '', '128 GB unified LPDDR5X', '~140 W', 'A desk-size AI computer: Grace Arm CPU + Blackwell GPU, 1 petaFLOP FP4 (with MediaTek).', 'REAL'],
+    ['NVIDIA', 'con', 'SoC', 'N1X / RTX Spark (Arm Windows PC)', 2026, 'TSMC 3 nm', '', 'up to 128 GB unified', '', 'NVIDIA enters Windows PCs: 20-core Arm CPU (with MediaTek) + 6,144-core Blackwell GPU.', 'ANNOUNCED'],
+    ['NVIDIA', 'con', 'GPU', 'GeForce RTX 50 Super', 2026, 'TSMC 4N', '', 'GDDR7 (3 GB chips)', '', 'Planned refresh; reports in 2026 say it was postponed or cancelled because of memory shortages.', 'RUMOR'],
+    ['NVIDIA', 'con', 'GPU', 'GeForce RTX 60 "Rubin" (GR202)', 2028, 'TSMC 3 nm class', '', '', '', 'Leaks: four chips (GR202-GR206), much faster path tracing; timing slipped from 2027 to about 2028.', 'RUMOR'],
+    // ---------- AMD data center
+    ['AMD', 'dc', 'GPU', 'Instinct MI250X (CDNA 2)', 2021, 'TSMC 6 nm', 58.2, '128 GB HBM2e', '560 W', 'Powered Frontier, the first exascale supercomputer (2022).', 'REAL'],
+    ['AMD', 'dc', 'GPU', 'Instinct MI300X (CDNA 3)', 2023, 'TSMC 5 + 6 nm chiplets', 153, '192 GB HBM3', '750 W', '13 chiplets stacked in 3D; more memory than H100.', 'REAL'],
+    ['AMD', 'dc', 'APU', 'Instinct MI300A', 2023, 'TSMC 5 + 6 nm', 146, '128 GB HBM3 (shared)', '550 W', '24 Zen 4 CPU cores + GPU on one package; powers El Capitan, the fastest supercomputer (2024).', 'REAL'],
+    ['AMD', 'dc', 'GPU', 'Instinct MI325X', 2024, 'TSMC 5 + 6 nm', 153, '256 GB HBM3e', '1,000 W', 'MI300X with more, faster memory.', 'REAL'],
+    ['AMD', 'dc', 'GPU', 'Instinct MI355X (CDNA 4)', 2025, 'TSMC 3 nm', 185, '288 GB HBM3e', '1,400 W', 'FP4 and FP6 numbers for AI inference.', 'REAL'],
+    ['AMD', 'dc', 'CPU', 'EPYC 9004 "Genoa" (Zen 4)', 2022, 'TSMC 5 nm', '', 'DDR5, 12 channels', 'up to 360 W', 'Up to 96 cores (EPYC 9654).', 'REAL'],
+    ['AMD', 'dc', 'CPU', 'EPYC 9005 "Turin" (Zen 5 / 5c)', 2024, 'TSMC 3 + 4 nm', '', 'DDR5-6400', 'up to 500 W', 'Up to 192 cores in one socket (EPYC 9965).', 'REAL'],
+    ['AMD', 'dc', 'GPU', 'Instinct MI455X / "Helios" rack', 2026, 'TSMC 2 + 3 nm', '', '432 GB HBM4', '', 'Helios: 72 GPUs + EPYC Venice + Pensando networking, about 2.9 exaFLOPS FP4; OpenAI deploys from late 2026.', 'ANNOUNCED'],
+    ['AMD', 'dc', 'CPU', 'EPYC "Venice" (Zen 6)', 2026, 'TSMC 2 nm', '', 'up to 1.6 TB/s', '', 'Up to 256 cores; first 2 nm server CPU.', 'ANNOUNCED'],
+    ['AMD', 'dc', 'GPU', 'Instinct MI500 / Helios 500 + "Verano" CPU', 2027, '', '', '', '', 'Yearly cadence like NVIDIA\'s: next GPU with a new EPYC.', 'ROADMAP'],
+    ['AMD', 'dc', 'GPU', 'Instinct MI600', 2028, '', '', '', '', 'Named on AMD\'s 2026 roadmap.', 'ROADMAP'],
+    ['AMD', 'dc', 'CPU', 'EPYC "Florence" (Zen 7)', 2028, '1.4 nm class', '', '', '', 'Reported on a 2026 roadmap table.', 'RUMOR'],
+    // ---------- AMD consumer
+    ['AMD', 'con', 'GPU', 'Radeon RX 7900 XTX (RDNA 3)', 2022, 'TSMC 5 + 6 nm', 57.7, '24 GB GDDR6', '355 W', 'First chiplet gaming GPU (graphics die + memory dies).', 'REAL'],
+    ['AMD', 'con', 'CPU', 'Ryzen 9 9950X (Zen 5)', 2024, 'TSMC 4 nm', '', 'DDR5', '170 W', '16 cores; AVX-512 at full width.', 'REAL'],
+    ['AMD', 'con', 'SoC', 'Ryzen AI 300 "Strix Point"', 2024, 'TSMC 4 nm', '', 'LPDDR5X', '15-54 W', 'Laptop chip with Zen 5 cores, RDNA 3.5 graphics and a 50 TOPS NPU (XDNA 2).', 'REAL'],
+    ['AMD', 'con', 'CPU', 'Ryzen 9 9950X3D', 2025, 'TSMC 4 nm + 3D V-Cache', '', 'DDR5', '170 W', '16 cores with stacked cache: fastest gaming CPU of 2025.', 'REAL'],
+    ['AMD', 'con', 'SoC', 'Ryzen AI Max+ 395 "Strix Halo"', 2025, 'TSMC 4 nm', '', 'up to 128 GB unified LPDDR5X', '45-120 W', '16 Zen 5 cores + 40-CU GPU: runs big AI models on a laptop or mini PC.', 'REAL'],
+    ['AMD', 'con', 'GPU', 'Radeon RX 9070 XT (RDNA 4)', 2025, 'TSMC 4 nm', 53.9, '16 GB GDDR6', '304 W', 'Much better ray tracing and AI upscaling (FSR 4).', 'REAL'],
+    ['AMD', 'con', 'GPU', 'Radeon RX 9060 XT', 2025, 'TSMC 4 nm', '', '8 / 16 GB GDDR6', '160-182 W', 'Mainstream RDNA 4.', 'REAL'],
+    ['AMD', 'ws', 'CPU', 'Threadripper PRO 9995WX', 2025, 'TSMC 4 nm', '', 'DDR5, 8 channels', '350 W', '96 Zen 5 cores for workstations.', 'REAL'],
+    ['AMD', 'con', 'CPU', 'Ryzen "Zen 6" desktop (Olympic Ridge)', 2027, 'TSMC 2 nm class', '', 'DDR5', '', 'Reported next desktop Ryzen; more cores per chiplet.', 'RUMOR'],
+    ['AMD', 'con', 'GPU', 'Next Radeon (RDNA 5 / UDNA)', 2027, '', '', '', '', 'Reported to merge gaming and data-center GPU designs.', 'RUMOR']
+  ];
+  SE.CHIP_SEG = { dc: 'Data center', con: 'Consumer', ws: 'Workstation / personal AI' };
+})(window.SE);
+
+} catch (e) { console.error("js/chipcat.js", e); }
+
 /* ==== js/aifceo.js ==== */
 try {
 /* ============================================================================
@@ -10395,7 +10463,7 @@ try {
     const ai = ['tensorcore', 'rtcore', 'fp8', 'cowosl', 'fp4', 'hbm4', 'lpu', 'hotliquid', 'feynman', 'bspd', 'highna'];
     const tbl = `<h3>🧠 Your AI-chip and process research</h3><table class="t"><tr><th>Project</th><th>Year</th><th>Gain</th><th>Status</th></tr>${ai.map(id => { const r = SE.RESEARCH.find(x => x.id === id); return `<tr data-eco="r:${id}"><td><b>${esc(r.name)}</b><div class="muted">${esc(r.principle)}</div></td><td class="mono">${r.year}</td><td>${esc(r.gain)}</td><td>${rstate(id)}</td></tr>`; }).join('')}</table>`;
     return `<p class="lead">NVIDIA's data-center GPU generations, one roughly every two years and, since Blackwell, one a year ("big leaps, every single year"). Transistor counts grew about 500x in 20 years, but Jensen says most of the speed-up now comes from co-design: new number formats (FP8, FP4), Tensor Cores, NVLink racks and software. Hopper → Blackwell was "30x to 50x" for AI inference with only about 2.6x more transistors.</p>
-      <table class="t"><tr><th>Year</th><th>Architecture</th><th>Flagship</th><th>Process</th><th>Transistors</th><th>What was new</th></tr>${rows}</table>${tbl}`;
+      <table class="t"><tr><th>Year</th><th>Architecture</th><th>Flagship</th><th>Process</th><th>Transistors</th><th>What was new</th></tr>${rows}</table>${U.chipCatalog ? U.chipCatalog() : ''}${tbl}`;
   }
 
   function fab() {
@@ -11387,6 +11455,50 @@ try {
 })();
 
 } catch (e) { console.error("js/nvstackside.js", e); }
+
+/* ==== js/chipcatui.js ==== */
+try {
+/* ============================================================================
+ * SILICON EMPIRE - NVIDIA + AMD chip catalogue table (🧩 Ecosystem → 🧬 Chip generations)
+ *  and its LAB OVERVIEW card (click a row). Loaded after nvstackside.js (uses U.LAB).
+ * ==========================================================================*/
+(function () {
+  const U = window.UI; if (!U || !SE.CHIP_CATALOG) return;
+  const H = U.h, { esc } = H, L = U.LAB;
+  U.catF = U.catF || { maker: 'all', seg: 'all' };
+  const TAG = { REAL: 'real', ANNOUNCED: 'est', ROADMAP: 'est', RUMOR: 'syn' };
+  const PH = (c) => {
+    const [mk, seg, kind] = c, n = c[3];
+    if (mk === 'NVIDIA' && seg === 'dc') return kind === 'Rack' ? ['img/af_nvl72.jpg', 'An NVIDIA GB200 NVL72 rack (Geekerwan, CC BY 3.0)'] : /Rubin|Feynman/.test(n) ? ['img/af_gb200tray.jpg', 'Stand-in photo: a liquid-cooled GB200 tray (Geekerwan, CC BY 3.0)'] : /Blackwell|B200|B300/.test(n) ? ['img/nv_b200.jpg', 'NVIDIA DGX B200 (Javils00, CC0)'] : kind === 'CPU' || kind === 'Superchip' ? ['img/af_gb200tray.jpg', 'Grace CPUs sit next to the GPUs on this GB200 tray (Geekerwan, CC BY 3.0)'] : ['img/af_h100.jpg', 'NVIDIA H100 cards with NVLink bridges (Geekerwan, CC BY 3.0)'];
+    if (mk === 'NVIDIA') return /Spark|N1X/.test(n) ? ['img/sw_dgx.jpg', 'NVIDIA DGX Spark (Daniel Lu, CC BY-SA 4.0)'] : ['img/nv_rtx2080.jpg', 'A GeForce RTX graphics card (Jacek Halicki, CC BY-SA 4.0)'];
+    if (kind === 'GPU' || kind === 'APU') return ['img/nv_interposer.jpg', 'An AMD GPU with HBM stacks on a silicon interposer (C. Spille / PCGH, CC BY-SA 4.0)'];
+    if (seg === 'dc') return ['img/p_dc.jpg', 'AMD EPYC data-center processor (Smial, Free Art License)'];
+    return ['img/d_dc.jpg', 'AMD Zen 2 core die seen in infrared (Fritzchens Fritz, CC0)'];
+  };
+  U.chipCatalog = function () {
+    const y = SE.yearFrac(), F = U.catF;
+    const rows = SE.CHIP_CATALOG.map((c, i) => ({ c, i })).filter(({ c }) => (F.maker === 'all' || c[0] === F.maker) && (F.seg === 'all' || c[1] === F.seg)).sort((a, b) => a.c[4] - b.c[4] || a.c[0].localeCompare(b.c[0]));
+    const btn = (k, v, t) => `<button data-act="catF" data-k="${k}" data-v="${v}" class="${F[k] === v ? 'on' : ''}">${t}</button>`;
+    return `<h3>💽 NVIDIA &amp; AMD chips: consumer, server and future</h3>
+      <p class="muted">Shipped chips are <span class="tag real">REAL</span>; <span class="tag est">ANNOUNCED</span> and <span class="tag est">ROADMAP</span> come from the companies' own slides; <span class="tag syn">RUMOR</span> is from leaks and press reports. Chips after ${Math.floor(y)} are shown greyed as the future. Tap a row for a beginner explanation.</p>
+      <div class="toolbar"><div class="seg">${btn('maker', 'all', 'All')}${btn('maker', 'NVIDIA', 'NVIDIA')}${btn('maker', 'AMD', 'AMD')}</div><div class="seg">${btn('seg', 'all', 'All')}${btn('seg', 'dc', 'Data center')}${btn('seg', 'con', 'Consumer')}${btn('seg', 'ws', 'Workstation')}</div></div>
+      <table class="t"><tr><th>Year</th><th>Chip</th><th>Type</th><th>Process</th><th class="n">Transistors</th><th>Memory</th><th>Power</th></tr>${rows.map(({ c, i }) => `<tr data-eco="c:${i}" class="${c[4] > y ? 'muted' : ''}"><td class="mono">${c[4]}</td><td><b>${esc(c[0])} ${esc(c[3])}</b> <span class="tag ${TAG[c[10]]}">${c[10]}</span><div class="muted" style="font-size:12px">${esc(c[9])}</div></td><td>${esc(SE.CHIP_SEG[c[1]])} ${esc(c[2])}</td><td>${esc(c[5] || '?')}</td><td class="n">${c[6] ? c[6] + ' B' : '?'}</td><td>${esc(c[7] || '?')}</td><td>${esc(c[8] || '?')}</td></tr>`).join('')}</table>`;
+  };
+  function catCard(i) {
+    const c = SE.CHIP_CATALOG[+i]; if (!c || !L) return null; const y = SE.yearFrac();
+    const why = { GPU: 'a stadium of thousands of small calculators all doing the same kind of sum at once', CPU: 'a team of a few very clever workers, each able to do any job quickly one after another', APU: 'a CPU and a GPU sharing one desk and one filing cabinet (memory)', SoC: 'a whole computer squeezed onto one chip: CPU, graphics and AI engine together', Superchip: 'a CPU and a GPU joined by a very wide motorway so they share memory', Rack: 'a whole building of chips wired so it behaves like one giant chip' }[c[2]] || 'a specialised calculator';
+    return L.box(c[0] + ' ' + c[3], '<span class="tag ' + TAG[c[10]] + '">' + c[10] + ' · ' + c[4] + '</span>', PH(c),
+      L.sec('What it is', `<p>${esc(SE.CHIP_SEG[c[1]])} ${esc(c[2])} from ${esc(c[0])}, ${c[4]}. ${esc(c[9])}</p>`) +
+      L.sec('Think of it like…', `<p class="like">${esc(why)}.</p>`) +
+      L.sec('Numbers', `<p>Process: <b>${esc(c[5] || 'not public')}</b><br>Transistors: <b>${c[6] ? c[6] + ' billion' : 'not public'}</b><br>Memory: <b>${esc(c[7] || 'not public')}</b><br>Power: <b>${esc(c[8] || 'not public')}</b></p>`) +
+      `<div class="sec live">${c[10] === 'REAL' ? 'Shipped.' : c[10] === 'RUMOR' ? 'Not confirmed by ' + esc(c[0]) + ': from leaks and press reports, may change.' : 'Announced by ' + esc(c[0]) + '; details can still change.'} ${c[4] > y ? 'In your game this is still the future (' + c[4] + ').' : ''}</div>`, 'ecoSel');
+  }
+  const base = U.ecoSide;
+  U.ecoSide = function () { const k = U.ecoSel || ''; if (k.startsWith('c:')) { const h = catCard(k.slice(2)); if (h) return h; } return base(); };
+  Object.assign(U.ACT, { catF: (el) => { U.catF[el.dataset.k] = el.dataset.v; U.page(); } });
+})();
+
+} catch (e) { console.error("js/chipcatui.js", e); }
 
 /* ==== js/aifside.js ==== */
 try {
