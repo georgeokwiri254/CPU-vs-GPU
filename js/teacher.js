@@ -90,7 +90,7 @@
       <rect x="242" y="20" width="82" height="80" rx="8" fill="#0d1405" stroke="#B6FF00"/><text x="283" y="38" fill="#B6FF00" font-size="11" text-anchor="middle" font-weight="700">OUTPUT</text><foreignObject x="246" y="44" width="74" height="54"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#cfd5db;font-size:9px;line-height:1.2;text-align:center">${esc((r.gain || '').slice(0, 70))}</div></foreignObject>
       <text x="165" y="114" fill="#8a98a8" font-size="9" text-anchor="middle">Diagram drawn by the game (not a photo)</text></svg>`;
 
-    return `<div class="side-h"><h3 class="a">🎓 LESSON</h3><button class="btn sm" data-act="teachClose" title="Back to the lab overview">✕</button></div>
+    return `<div class="side-h"><h3 class="a">🎓 LESSON</h3>${window.desktop && window.desktop.aiStatus ? `<button class="btn sm acid" data-act="aiTopic" data-q="${esc(r.name)}" title="Ask the AI teacher about this (uses your books + Wikipedia)">🤖 Ask AI</button>` : ''}<button class="btn sm" data-act="teachClose" title="Back to the lab overview">✕</button></div>
       <div class="sec"><b style="font-size:15px">${esc(r.name)}</b><div><span class="tag real">${esc(r.cat.toUpperCase())}</span> <span class="tag ${isFuture(r) ? 'est' : 'real'}">${isFuture(r) ? 'FUTURE · EST' : 'REAL · ' + r.year}</span> ${status}</div></div>
       ${sec(1, 'The idea in plain words', `<p><b>What it is.</b> ${esc(firstSent(r.principle))}</p><p><b>Why it matters.</b> ${esc(r.gain)}</p><p><b>Where you meet it.</b> ${esc(r.apps || C.where)}.</p>
         <p><b>Think of it like…</b> ${esc(kan)}</p><p class="muted"><b>Where the comparison breaks:</b> ${esc(C.lim)}</p><p><b>The real principle.</b> ${esc(r.principle)}</p>`)}

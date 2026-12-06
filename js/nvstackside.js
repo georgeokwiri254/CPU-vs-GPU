@@ -36,7 +36,7 @@
   const fig = (p) => p ? `<figure class="hero a" style="margin:10px 14px 4px"><img src="${p[0]}" alt="" loading="lazy"><figcaption>${esc(p[1])}</figcaption></figure>` : '';
   const logos = (ids) => `<div class="ecologos">${ids.map(t => `<img src="img/logo_${t}.png" alt="${t}" onerror="this.remove()">`).join('')}</div>`;
   const chk = (q, a) => `<div class="sec"><h4>Quick check</h4><p>${esc(q)}</p><details><summary class="muted">Show the answer after you have guessed</summary><p>${esc(a)}</p></details></div>`;
-  const box = (title, tag, photo, body) => `<div class="side-h"><h3 class="a">LAB OVERVIEW</h3><button class="btn sm" data-act="ecoSel" data-v="">✕</button></div><div class="ecoside">${fig(photo)}<div class="sec"><b>${esc(title)}</b> ${tag || ''}</div>${body}</div>`;
+  const box = (title, tag, photo, body) => `<div class="side-h"><h3 class="a">LAB OVERVIEW</h3>${window.desktop && window.desktop.aiStatus ? `<button class="btn sm acid" data-act="aiTopic" data-q="${esc(title)}" title="Ask the AI teacher about this (uses your books + Wikipedia)">🤖 Ask AI</button>` : ''}<button class="btn sm" data-act="ecoSel" data-v="">✕</button></div><div class="ecoside">${fig(photo)}<div class="sec"><b>${esc(title)}</b> ${tag || ''}</div>${body}</div>`;
   const sec = (h, html) => `<div class="sec"><h4>${h}</h4>${html}</div>`;
   const rname = (id) => (SE.RESEARCH.find(r => r.id === id) || { name: id }).name;
   const done = (id) => !!(SE.S.research[id] && SE.S.research[id].state === 'done');
