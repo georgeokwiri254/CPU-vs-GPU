@@ -17,8 +17,10 @@
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
       // on the title screen nothing is being played, so a ready update is applied at once (no button needed)
       var onTitle = function () { var t = document.querySelector('.title-actions'); t = t && t.closest('.screen'); return !!(t && t.classList.contains('on')); };
+      // only reload by itself on the title screen when nobody has touched the phone for 8 s, and say so (it used to make buttons vanish and come back)
+      var lastTouch = 0; document.addEventListener('pointerdown', function () { lastTouch = Date.now(); }, true);
       function ready(w) {
-        if (onTitle()) { w.postMessage('skipWaiting'); return; }
+        if (onTitle() && Date.now() - lastTouch > 8000) { bar.querySelector('span').textContent = 'Updating Silicon Empire to the new version…'; bar.querySelector('button').style.display = 'none'; bar.classList.add('on'); setTimeout(function () { w.postMessage('skipWaiting'); }, 1200); return; }
         bar.classList.add('on'); bar.querySelector('button').onclick = function () { try { if (window.SE && SE.autosave) SE.autosave('update'); } catch (e) { } w.postMessage('skipWaiting'); };
       }
       // look for a new version every time the app is opened or brought back to the front
