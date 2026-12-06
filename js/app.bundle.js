@@ -9643,17 +9643,21 @@ try {
     const y = SE.yearFrac(), avail = SE.AIF_MODELS.filter(m => y >= m.y); if (!avail.length) return out;
     const boss = SE.aifModelBoss(), tech = boss.x && boss.x.sk ? boss.x.sk.tech || 50 : 50;
     const cash = SE.spareCash() * (0.03 + 0.04 * tech / 100);          // a tech-savvy exec spends a little more on models (3-7% of spare cash)
-    const pick = avail.filter(m => SE.aifTrainCost(m) <= cash).pop(); if (!pick) return out;
+    // ALWAYS train (player's rule): the biggest model the budget allows, else the smallest one if we can afford it at all
+    const pick = avail.filter(m => SE.aifTrainCost(m) <= cash).pop() || (SE.S.cash >= SE.aifTrainCost(avail[0]) * 2 ? avail[0] : null); if (!pick) return out;
     const f = SE.aifForecast(), own = SE.aifOwnLine();
     const lastOpen = A.models.filter(m => m.open).map(m => m.y).pop() || 0, lastAny = A.models.map(m => m.y).pop() || 0;
     const closedNow = SE.aifModelBoost(false), openNow = SE.aifModelBoost(true);
     const cost = SE.aifTrainCost(pick), tag = (o) => ({ k: 'train', id: pick.id, open: o, cost, who: boss.role });
-    if (f.cap > f.demand * 1.05 && y - lastAny >= 0.5)
-      out.push(Object.assign(tag(false), { title: 'Train a ' + pick.name + ' for our paid API', why: 'Our racks can make ' + fmt$(f.cap) + ' of tokens a month but customers only buy ' + fmt$(f.demand) + ': our share of the token market is capped at ' + Math.round(SE.aifShareCap() * 100) + '%. A closed model brings customers to our own cloud (+' + Math.round(pick.w * 100) + ' share points, halving each year). Training costs ' + fmt$(cost) + '.' }));
-    else if (own && y - lastOpen >= 1)
+    const lastWasOpen = A.models.length ? !!A.models[A.models.length - 1].open : false;
+    if (own && y - lastOpen >= 1)
       out.push(Object.assign(tag(true), { title: 'Release a ' + pick.name + ' with open weights', why: 'Developers tune open models for the chips they run on. We sell our own ' + own.name + ', so an open model lifts chip demand (+' + Math.round(pick.open * 100) + '%, now +' + Math.round(Math.min(0.25, openNow) * 100) + '% from older models) and research. The last open model was ' + (lastOpen ? (y - lastOpen).toFixed(1) + ' years ago' : 'never') + '. Training costs ' + fmt$(cost) + '.' }));
-    else if (closedNow < 0.03 && y - lastAny >= 1)
-      out.push(Object.assign(tag(false), { title: 'Refresh our paid model: ' + pick.name, why: 'Our paid models have faded to +' + Math.round(closedNow * 100) + ' share points (each one halves every year as rivals release better ones). A new model keeps our cloud competitive when the factory grows. Training costs ' + fmt$(cost) + '.' }));
+    else if (f.cap > f.demand * 1.05)
+      out.push(Object.assign(tag(false), { title: 'Train a ' + pick.name + ' for our paid API', why: 'Our racks can make ' + fmt$(f.cap) + ' of tokens a month but customers only buy ' + fmt$(f.demand) + ': our share of the token market is capped at ' + Math.round(SE.aifShareCap() * 100) + '%. A closed model brings customers to our own cloud (+' + Math.round(pick.w * 100) + ' share points, halving each year). Training costs ' + fmt$(cost) + '.' }));
+    else if (!own || lastWasOpen)
+      out.push(Object.assign(tag(false), { title: 'Train our next paid model: ' + pick.name, why: 'We always keep a model in training. Our paid models now add +' + Math.round(closedNow * 100) + ' share points (each one halves every year as rivals release better ones); a new one keeps our cloud competitive. Training costs ' + fmt$(cost) + '.' }));
+    else
+      out.push(Object.assign(tag(true), { title: 'Train our next open-weights model: ' + pick.name, why: 'We always keep a model in training, alternating paid and open. Open models make developers tune for our ' + own.name + ' (chip demand +' + Math.round(pick.open * 100) + '%). Training costs ' + fmt$(cost) + '.' }));
     return out;
   };
   const logStep = (p, who, role) => {
@@ -9694,6 +9698,14 @@ try {
     const ceo = S.execs.ceo, boss = SE.aifModelBoss();
     if (ceo && ceo.power === 'act') SE.aifCeoRun(ceo.name);                       // includes models when the CEO is the model boss
     if (boss.role === 'cto' && boss.acts) SE.aifModelRun(boss.x.name, 'cto');
+    return r;
+  };
+  // a finished model is followed by the next one the same day (models are always being trained)
+  const prevDay = SE.dailyPeople;
+  SE.dailyPeople = function () {
+    const r = prevDay ? prevDay.apply(this, arguments) : undefined;
+    const S = SE.S, A = S && S.aif; if (!A || A.training || !SE.aifOpen() || !SE.aifCeo().on) return r;
+    const b = SE.aifModelBoss(); if (b.acts) SE.aifModelRun(b.x.name, b.role);
     return r;
   };
   // otherwise the plans are advice ("Do it" runs them)
@@ -11240,7 +11252,7 @@ try {
       <div class="toolbar"><button class="btn sm ${C.models === false ? 'acid' : ''}" data-act="aifModelsOn" data-v="${C.models === false ? 1 : 0}">${C.models === false ? 'Turn on' : 'Turn off (I choose models)'}</button>${b.role && plan.length ? '<button class="btn sm gold" data-act="aifModelRun">▶ Train it now</button>' : ''}</div>
       <h4 style="margin:8px 0 2px">Choice this month</h4><div class="plan">${pl}</div>
       ${log.length ? `<details><summary class="muted">Past model decisions (${log.length})</summary><div class="log">${log.map(l => `<div><span class="mono">${SE.fmtDate(l.d)}</span> ${esc(ROLE[l.role] || '')} <b>${esc(l.t)}</b> · ${esc(l.r)}</div>`).join('')}</div></details>` : ''}
-      <p class="muted" style="font-size:12px;margin:6px 0 0">Rules: a paid (closed) model when racks sit idle because our market share is the limit; an open-weights model at most once a year when we sell our own AI chips; refresh the paid model when the old ones have faded. A CTO with a high technology skill spends a little more (3-7% of spare cash).</p></div>`;
+      <p class="muted" style="font-size:12px;margin:6px 0 0">Rules: a model is ALWAYS in training: the next one starts the day the last one finishes. Paid (closed) when racks sit idle because our market share is the limit; open weights at least once a year when we sell our own AI chips; otherwise paid and open take turns. The biggest model the budget allows, else the smallest one. A CTO with a high technology skill spends a little more (3-7% of spare cash).</p></div>`;
   };
 
   /* ---------------------------------------------------------- CEO panel on the Factory page */
