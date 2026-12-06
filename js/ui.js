@@ -446,7 +446,8 @@ window.UI = (function () {
     if (e.target.dataset.qty) U.qty[e.target.dataset.qty] = +e.target.value;
   });
   document.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    // typing in any text box (incl. the AI teacher's textarea): Space / 1 / 2 / 3 are letters, not game shortcuts
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
     if (e.key === 'Escape') { if ($('modal').classList.contains('on')) closeModal(); else if (U.sel) ACT.deselect(); }
     if (!U.running) return;
     if (e.code === 'Space') { e.preventDefault(); setSpeed(U.speed ? 0 : (U.lastSpeed || 1)); }

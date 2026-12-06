@@ -159,8 +159,9 @@
     if (SE.yearFrac() < m.y) return m.name + ' becomes practical in ' + m.y + '.';
     if (A.training) return 'Already training one model.';
     const c = SE.aifTrainCost(m); if (SE.S.cash < c) return 'Training costs ' + fmt$(c) + ' (compute, data, researchers).';
-    spend(c); A.training = { id, open: !!open, left: m.days, total: m.days };
-    SE.news('AI MODELS: started training a ' + m.name + (open ? ' to release with OPEN WEIGHTS' : ' for your paid API') + ' (' + fmt$(c) + ', ' + m.days + ' days).', 'info');
+    const days = SE.aifTrainDays ? SE.aifTrainDays(m) : m.days;
+    spend(c); A.training = { id, open: !!open, left: days, total: days };
+    SE.news('AI MODELS: started training a ' + m.name + (open ? ' to release with OPEN WEIGHTS' : ' for your paid API') + ' (' + fmt$(c) + ', ' + days + ' days).', 'info');
     return '';
   };
   SE.aifModelName = function (m, open) { const S = SE.S, b = (S.company || 'Our').split(' ')[0]; return b + (open ? '-Open ' : '-Pro ') + m.id.toUpperCase() + (SE.aif().models.length + 1); };

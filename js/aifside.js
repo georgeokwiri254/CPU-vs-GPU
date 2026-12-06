@@ -81,13 +81,14 @@
   function resCard(id) {
     const r = SE.RESEARCH.find(x => x.id === id); if (!r) return null; const s = SE.S.research[id] || {};
     return box(r.name, /FUTURE/.test(r.name) || r.year > 2026 ? '<span class="tag est">EST</span>' : '<span class="tag real">' + r.year + '</span>', /photonic|optic|cpo/i.test(r.name) ? PH.interposer : /DSX|twin/i.test(r.name) ? PH.foxconn : PH.b200,
-      sec('How it works', `<p>${esc(r.principle)}</p>`) + (RLIKE[id] ? sec('Think of it like…', `<p class="like">${esc(RLIKE[id])}</p>`) : '') + sec('In the game', `<p>${esc(r.gain)}</p>`) +
+      sec('How it works', `<p>${esc(r.principle)}</p>`) + ((RLIKE[id] || (SE.TR_LIKE || {})[id]) ? sec('Think of it like…', `<p class="like">${esc(RLIKE[id] || SE.TR_LIKE[id])}</p>`) : '') + sec('In the game', `<p>${esc(r.gain)}</p>`) +
       live(`Status: <b>${s.state === 'done' ? '✅ done' : SE.S.active.some(a => a.id === id) ? '⏳ running' : esc(s.state || 'locked')}</b>. All AI-factory research together now gives ×${SE.aifResearchMult().toFixed(2)} tokens per MW.`));
   }
   function modelCard(id) {
     const m = SE.AIF_MODELS.find(x => x.id === id); if (!m) return null;
     return box(m.name, '<span class="tag est">SIM</span>', U.AF_PH.hpc,
-      sec('What it is', `<p>A model is a huge table of numbers (weights) learned from data. ${esc(m.name)} needs ${m.days} days of training on your AI factory.</p>`) +
+      sec('What it is', `<p>A model is a huge table of numbers (weights) learned from data. ${esc(m.name)} needs ${SE.aifTrainDays(m)} days of training on your AI factory (${m.days} without the 🏋️ training research).</p>`) +
+      live(`Training research so far: days ×${SE.aifTrainSpeed().toFixed(2)}, cost ×${SE.aifTrainCostMult().toFixed(2)}, new models ×${SE.aifModelQuality().toFixed(2)} stronger. Projects are on 🚀 Accelerate (lab: AI training).`) +
       sec('Think of it like…', `<p class="like">a cookbook written by reading millions of recipes. Publishing it free (open weights) makes everyone cook with your kitchen tools; keeping it secret (paid API) makes people come to your restaurant.</p>`) +
       live(`Training cost ${fm(SE.aifTrainCost(m))}${SE.aif().mw >= 50 ? ' (half price: you own 50+ MW of compute)' : ''}. Open weights: chip demand +${Math.round(m.open * 100)}%. Paid API: +${Math.round(m.w * 100)} points of token-market share. The effect halves every year.`) +
       chk('Your factory makes twice as many tokens as you can sell. Open or closed model?', 'Closed (paid API): your share of the token market is the limit, and a closed model brings more customers to your own cloud. Open models help when you want to sell more of your own AI chips.'));
