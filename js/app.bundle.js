@@ -1240,8 +1240,9 @@ try {
   SE.fire = function () { if (SE.freeEngineers() < 1 || SE.S.engineers <= 1) return 'No free engineer to let go.'; if (SE.fireWeakest) return SE.fireWeakest(); SE.S.engineers--; return ''; };
   // buy lab experiments: money -> RP. big = the large programme: +1,000,000 RP per click at the same $100 per RP ($100M)
   SE.BIG_EXP_RP = 1000000;
-  SE.experiment = function (big) {
-    const cost = big ? SE.BIG_EXP_RP * 100 : 1500, rp = big ? SE.BIG_EXP_RP : Math.round(15 * SE.labLevel().rpMult);
+  SE.experiment = function (big, times) {   // times: how many big experiments at once (100 = the Mega experiment, +100M RP)
+    times = big ? Math.max(1, Math.round(times || 1)) : 1;
+    const cost = big ? SE.BIG_EXP_RP * 100 * times : 1500, rp = big ? SE.BIG_EXP_RP * times : Math.round(15 * SE.labLevel().rpMult);
     if (SE.S.cash < cost) return 'Not enough money (needs ' + SE.fmt$(cost) + ').';
     SE.S.cash -= cost; SE.S.month.exp += cost; SE.S.month.other = (SE.S.month.other || 0) + cost; SE.S.rp += rp;
     if (big) SE.S.totalResearch = (SE.S.totalResearch || 0) + cost;
@@ -4375,6 +4376,7 @@ window.UI = (function () {
         <button class="btn sm acid" data-act="upgrade" data-what="hire" ${SE.upgradeCheck('hire') ? 'disabled' : ''}>👷 Hire best-value engineer</button><button class="btn sm" data-act="fire" ${SE.freeEngineers() < 1 || S.engineers <= 1 ? 'disabled' : ''}>Let one go</button>
         <button class="btn sm magenta" data-act="experiment" ${S.cash < 1500 ? 'disabled' : ''} title="Pay for materials and test runs: +${Math.round(15 * SE.labLevel().rpMult)} RP">Lab experiment ($1,500 → +${Math.round(15 * SE.labLevel().rpMult)} RP)</button>
         <button class="btn sm magenta" data-act="experiment" data-big="1" ${S.cash < SE.BIG_EXP_RP * 100 ? 'disabled' : ''} title="A large test programme: +1,000,000 RP for $100M (same $100 per RP)">🧪 Big experiment ($100M → +1M RP)</button>
+        <button class="btn sm magenta" data-act="experiment" data-big="1" data-x="100" ${S.cash < SE.BIG_EXP_RP * 100 * 100 ? 'disabled' : ''} title="A huge test programme: +100,000,000 RP for $10B (same $100 per RP)">🧪 Mega experiment ($10B → +100M RP)</button>
         ${S.active.length ? `<button class="btn sm acid" data-act="finishAll" title="Rush every running project that is allowed to finish">⚡ Finish all running</button>` : ''}
         ${L2 ? `<button class="btn sm gold" data-act="upgrade" data-what="lab" ${SE.upgradeCheck('lab') ? 'disabled' : ''}>Upgrade to ${esc(L2.name)} (${fm(L2.cost)})</button>` : ''}</div>
       ${groups.map(([t, f]) => { const list = SE.RESEARCH.filter(f); return list.length ? `<h3>${t} · ${list.length}</h3><div class="cards">${list.map(card).join('')}</div>` : ''; }).join('')}`;
@@ -4597,7 +4599,7 @@ window.UI = (function () {
     fire: () => { const why = SE.fire(); if (why) toast(why, 'bad'); refresh(true); },
     finishR: (el) => { const why = SE.finishNow(el.dataset.id); if (why) toast(why, 'bad'); refresh(true); },
     finishAll: () => { const n = SE.finishAllNow(); toast(n ? '⚡ ' + n + ' project' + (n > 1 ? 's' : '') + ' finished' : 'Nothing could be rushed (waiting for breakthroughs or short of cash).', n ? 'good' : 'bad'); refresh(true); },
-    experiment: (el) => { const big = el && el.dataset && el.dataset.big === '1', why = SE.experiment(big); if (why) toast(why, 'bad'); else if (big) toast('+1,000,000 RP', 'good'); refresh(true); },
+    experiment: (el) => { const big = el && el.dataset && el.dataset.big === '1', x = big && el.dataset.x ? +el.dataset.x : 1, why = SE.experiment(big, x); if (why) toast(why, 'bad'); else if (big) toast('+' + (SE.BIG_EXP_RP * x).toLocaleString('en-US') + ' RP', 'good'); refresh(true); },
     bench: () => { U.benchRun = performance.now(); page(); setTimeout(() => { const r = SE.runBenchmark(); toast('Benchmark complete: score ' + Math.round(r.score) + ' (Intel 4004 = 100)', 'good'); refresh(true); }, 1400); },
     production: () => { SE.S.production = !SE.S.production; page(); },
     trade: (el) => { const id = el.dataset.id, q = Math.max(1, Math.floor(+(document.querySelector(`[data-qty="${id}"]`) || {}).value || 1)); U.qty[id] = q; const why = SE.trade(id, q * +el.dataset.s); if (why) toast(why, 'bad'); refresh(true); }
