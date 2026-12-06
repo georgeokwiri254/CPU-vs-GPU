@@ -129,7 +129,7 @@
     const S = SE.S, H12 = S.hist.slice(-12), last = S.hist[S.hist.length - 1] || {}, all = S.hist;
     const sum = (arr, k) => arr.reduce((a, h) => a + (h[k] || 0), 0);
     const lines = [
-      ['Revenue', 'rev', 'g', 1], ['Cost of goods sold', 'cogs', '', -1], ['=Gross profit', (h) => h.rev - h.cogs], ['Research & development projects', 'rnd', '', -1],
+      ['Revenue', 'rev', 'g', 1], ['· chips and products', (h) => Math.max(0, (h.rev || 0) - (h.aifRev || 0) - (h.ptnInc || 0))], ['· 🏭 AI factory token sales', 'aifRev'], ['· 🤝 partner licences & royalties', 'ptnInc'], ['Cost of goods sold', 'cogs', '', -1], ['· of which AI factory power & upkeep', 'aifCost', '', -1], ['=Gross profit', (h) => h.rev - h.cogs], ['Research & development projects', 'rnd', '', -1],
       ['Engineer salaries', 'sal', '', -1], ['Performance bonuses', 'bonus', '', -1], ['Executive pay', 'execPay', '', -1], ['Marketing', 'mkt', '', -1], ['Lab rent', 'rent', '', -1], ['Fab line upkeep', 'upkeep', '', -1],
       ['Equipment & upgrades (expensed)', 'capex', '', -1], ['Sales, admin & fab depreciation (15% of revenue)', 'ovh', '', -1], ['Hiring fees & other', (h) => (h.exp || 0) - ['rnd', 'sal', 'bonus', 'execPay', 'mkt', 'rent', 'upkeep', 'capex', 'ovh'].reduce((a, k) => a + (h[k] || 0), 0), '', -1],
       ['=Profit before tax', (h) => h.pre != null ? h.pre : h.rev - h.cogs - h.exp], ['Income tax', 'tax', '', -1], ['=NET PROFIT', (h) => h.profit]];

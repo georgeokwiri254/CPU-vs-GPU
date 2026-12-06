@@ -199,11 +199,18 @@
   const baseProd = SE.productsMonth;
   SE.productsMonth = function () {
     const o = baseProd ? baseProd() : { rev: 0, cogs: 0 };
-    const inc = SE.partnerIncome(); if (inc > 0) { o.rev += inc; SE.S.eco.lastInc = inc; }
+    const inc = SE.partnerIncome(); SE.S._ptnInc = inc; if (inc > 0) { o.rev += inc; SE.S.eco.lastInc = inc; }
     return o;
   };
   const prevAfter = SE.afterMonth;
-  SE.afterMonth = function () { const r = prevAfter ? prevAfter.apply(this, arguments) : undefined; SE.ecoMonth(); return r; };
+  SE.afterMonth = function () {
+    const r = prevAfter ? prevAfter.apply(this, arguments) : undefined; SE.ecoMonth();
+    // tag this month's books with the AI factory and partner money (already inside rev / cogs) so Finance can show them
+    const S = SE.S, h = S.hist[S.hist.length - 1], a = S.aif && S.aif.hist && S.aif.hist[S.aif.hist.length - 1];
+    if (h && h.d === S.day) { if (a && a.d === S.day) { h.aifRev = a.rev; h.aifCost = a.rev - a.profit; } if (S._ptnInc) h.ptnInc = S._ptnInc; }
+    S._ptnInc = 0;
+    return r;
+  };
 
   // news once when CUDA is researched (the big decision)
   const baseDone = SE.onResearchDone;
