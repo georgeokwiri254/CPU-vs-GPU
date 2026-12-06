@@ -9546,6 +9546,8 @@ try {
   const fmt$ = SE.fmt$ || ((v) => '$' + Math.round(v)), done = (id) => !!(SE.S.research[id] && SE.S.research[id].state === 'done');
   const inflK = () => SE.infl ? SE.infl() / SE.infl(2025) : 1;
   SE.AIF_CEO_PAYBACK = 24; SE.AIF_CEO_PAYBACK_BUILD = 30;
+  SE.AIF_CAP_OVER = 1.25;      // never build capacity beyond 1.25x the tokens customers buy from us
+  SE.AIF_MW_RESALE = 0.4;      // empty AI-factory power/buildings sell for 40% of the building cost
   SE.aifCeo = function () { const S = SE.S; if (!S.aifCeo) S.aifCeo = { on: true, pct: 0.2, log: [] }; S.aifCeo.log = S.aifCeo.log || []; return S.aifCeo; };
 
   // money of ONE rack of a generation at today's token price, if it is fully used
@@ -9572,6 +9574,12 @@ try {
     const avg = (1 - Math.pow(0.963, 12)) / (12 * (1 - 0.963));                        // over a year; the token price keeps falling
     return Math.max(SE.aifScrapValue(r), Math.round(Math.min(list * 0.85, e.net > 0 ? e.net * 12 * avg : 0)));
   };
+  SE.aifSellMW = function (mw) {
+    const S = SE.S, A = SE.aif(); mw = Math.min(Math.floor(mw), Math.floor(SE.aifFreeMW())); if (mw < 1) return 'No empty power to sell.';
+    const v = Math.round(SE.aifShellCost(mw) * SE.AIF_MW_RESALE); A.mw -= mw; S.cash += v; S.aifSales = (S.aifSales || 0) + v;
+    SE.news('🏗️ AI FACTORY: sold ' + mw.toLocaleString('en-US') + ' MW of empty data-centre space for ' + fmt$(v) + ' (no more upkeep on it).', 'info');
+    return '';
+  };
   SE.aifSellRacks = function (id, n) {
     const S = SE.S, A = SE.aif(), r = SE.aifRack(id); if (!r) return 'Unknown rack.';
     const free = SE.aifFreeRacks ? SE.aifFreeRacks(id) : (A.racks[id] || 0); n = Math.min(n || 1, free);
@@ -9593,31 +9601,52 @@ try {
     // GROWTH policy (default, the player's choice): always replace old racks with the newest generation and keep adding power + racks every month, even when capacity is ahead of demand
     const growth = C.growth !== false;
     const latest = SE.AIF_RACKS.filter(SE.aifRackOpen).map(r => SE.aifRackEcon(r)).sort((a, b) => b.r.eff - a.r.eff)[0];
-    // 1. retire racks that lose money, or that sit on power a much better rack could use
+    // the market: grow capacity only up to SE.AIF_CAP_OVER × what customers buy from us as tokens (rented racks are counted apart)
+    const market = Math.max(0, f.demand), target = market * SE.AIF_CAP_OVER;
+    const sellMsg = (r, e, each, scrap) => each > scrap ? 'Smaller AI clouds pay ' + fmt$(each) + ' each for what they can still earn (scrap would pay only ' + fmt$(scrap) + '). ' : (e.net > 0 ? 'What each one can still earn is worth less than its parts (' + fmt$(scrap) + ' each), so it goes to a recycler. ' : 'They lose money at today’s token price, so only the parts have value (' + fmt$(scrap) + ' each). ');
+    const selling = {}; let capNow = f.cap;
+    // 1. sell racks that lose money, that block power a much better rack needs, or (growth) that are ~2 generations old
     Object.keys(A.racks).forEach(id => {
       const r = SE.aifRack(id), n = SE.aifFreeRacks ? SE.aifFreeRacks(id) : A.racks[id]; if (!r || !n) return;   // rented racks stay
       const e = SE.aifRackEcon(r, A.own[id] || 1);
       const blocking = best && gap > 0 && free < best.mwr && e.netPerMW < 0.2 * best.netPerMW;
-      const old = growth && latest && r.eff < latest.r.eff * 0.25;      // about 2 generations behind the newest
+      const old = growth && latest && r.eff < latest.r.eff * 0.25;
       if (e.net <= 0 || blocking || old) {
-        const each = SE.aifResaleValue(r), scrap = SE.aifScrapValue(r), sold = each > scrap;
-        out.push({ k: 'sell', id, n, title: (sold ? 'Sell ' : 'Sell for parts: ') + n.toLocaleString('en-US') + ' × ' + r.name + ' for ' + fmt$(each * n), why: (sold ? 'Smaller AI clouds pay ' + fmt$(each) + ' each for what they can still earn (scrap would pay only ' + fmt$(scrap) + '). ' : (e.net > 0 ? 'What each one can still earn is worth less than its parts (' + fmt$(scrap) + ' each), so it goes to a recycler. ' : 'They lose money at today’s token price, so only the parts have value (' + fmt$(scrap) + ' each). ')) + old && e.net > 0 ? 'Growth policy: it makes only ' + Math.round(100 * r.eff / latest.r.eff) + '% of the tokens per megawatt of the newest ' + latest.r.name + '. Its power is better used by new racks.' : e.net <= 0 ? 'Each one earns ' + fmt$(e.rev) + ' a month but costs ' + fmt$(e.power + e.upkeep) + ' in electricity and upkeep: newer racks pushed the token price down, so it now loses ' + fmt$(-e.net) + ' a month.' : 'Each one earns only ' + fmt$(e.netPerMW) + ' per MW a month; the ' + best.r.name + ' earns ' + fmt$(best.netPerMW) + ' per MW from the same power, and customers are waiting.' });
-        free += n * e.mwr; gap += Math.max(0, e.rev) * n;           // freed power; the lost capacity is refilled below
+        const each = SE.aifResaleValue(r), scrap = SE.aifScrapValue(r);
+        const reason = old && e.net > 0 ? 'It makes only ' + Math.round(100 * r.eff / latest.r.eff) + '% of the tokens per megawatt of the newest ' + latest.r.name + '.' : e.net <= 0 ? 'Each one earns ' + fmt$(e.rev) + ' a month but costs ' + fmt$(e.power + e.upkeep) + ' in electricity and upkeep.' : 'Each one earns only ' + fmt$(e.netPerMW) + ' per MW a month; the ' + best.r.name + ' earns ' + fmt$(best.netPerMW) + ' from the same power, and customers are waiting.';
+        out.push({ k: 'sell', id, n, title: (each > scrap ? 'Sell ' : 'Sell for parts: ') + n.toLocaleString('en-US') + ' × ' + r.name + ' for ' + fmt$(each * n), why: sellMsg(r, e, each, scrap) + reason });
+        selling[id] = n; free += n * e.mwr; gap += Math.max(0, e.rev) * n; capNow -= Math.max(0, e.rev) * n;
       }
     });
-    if (growth && latest && f.profit < 0) out.push({ k: 'note', title: 'Growth paused: the AI factory is losing money', why: 'It makes ' + fmt$(f.profit) + ' a month: idle racks still cost power and upkeep. Growth restarts when the factory is profitable again (more demand, AI-lab rentals or paid models).' });
-    if (growth && latest && f.profit >= 0) {
-      // 2+3 (growth): fill free power with the NEWEST rack, then build more power + racks, at most +15% of the site (min 100 MW) a month, within the budget
-      const n = Math.min(Math.floor(free / latest.mwr + 1e-9), Math.floor(budget / latest.cost));
+    // 1b. far more capacity than the market (over 2× the target): sell the surplus, oldest generation first
+    if (capNow > target * 2) {
+      let excess = capNow - target;
+      Object.keys(A.racks).map(id => SE.aifRack(id)).filter(Boolean).sort((a, b) => a.eff - b.eff).forEach(r => {
+        if (excess <= 0) return; const left = (SE.aifFreeRacks ? SE.aifFreeRacks(r.id) : A.racks[r.id]) - (selling[r.id] || 0); if (left <= 0) return;
+        const e = SE.aifRackEcon(r, A.own[r.id] || 1); if (e.rev <= 0) return;
+        const k = Math.min(left, Math.ceil(excess / e.rev)), each = SE.aifResaleValue(r), scrap = SE.aifScrapValue(r);
+        out.push({ k: 'sell', id: r.id, n: k, title: 'Sell surplus: ' + k.toLocaleString('en-US') + ' × ' + r.name + ' for ' + fmt$(each * k), why: 'We can make ' + fmt$(capNow) + ' of tokens a month but customers buy only ' + fmt$(market) + ': far more racks than the market needs. ' + sellMsg(r, e, each, scrap) });
+        selling[r.id] = (selling[r.id] || 0) + k; excess -= k * e.rev; capNow -= k * e.rev; free += k * e.mwr;
+      });
+    }
+    // 1c. empty buildings still cost upkeep: sell power we do not need (keep 10% spare)
+    const usedAfter = Math.max(0, A.mw - free), spareMW = Math.floor(free - Math.max(100, usedAfter * 0.1));
+    if (capNow >= target && spareMW >= 100) out.push({ k: 'sellmw', mw: spareMW, title: 'Sell ' + spareMW.toLocaleString('en-US') + ' MW of empty AI-factory space for ' + fmt$(SE.aifShellCost(spareMW) * SE.AIF_MW_RESALE), why: 'These megawatts have no racks and the market does not need more capacity, yet each still costs upkeep every month. Data-centre buyers pay about ' + Math.round(SE.AIF_MW_RESALE * 100) + '% of the building cost.' });
+    if (growth && latest && capNow >= target) out.push({ k: 'note', title: 'No new racks: capacity already covers the market', why: 'Our racks can make ' + fmt$(capNow) + ' of tokens a month; customers buy ' + fmt$(market) + ' (limit ' + SE.AIF_CAP_OVER + '× that). New racks and power resume when demand grows.' });
+    if (growth && latest && f.profit < 0 && capNow < target) out.push({ k: 'note', title: 'Growth paused: the AI factory is losing money', why: 'It makes ' + fmt$(f.profit) + ' a month. Growth restarts when the factory is profitable again.' });
+    if (growth && latest && f.profit >= 0 && capNow < target) {
+      // 2+3 (growth): newest racks into free power, then more power + racks (max +15% of the site a month), only up to the market
+      let room = Math.ceil((target - capNow) / latest.rev);
+      const n = Math.min(room, Math.floor(free / latest.mwr + 1e-9), Math.floor(budget / latest.cost));
       if (n >= 1) {
-        out.push({ k: 'buy', id: latest.r.id, n, cost: n * latest.cost, title: 'Buy ' + n.toLocaleString('en-US') + ' × ' + latest.r.name, why: 'Growth policy: every free megawatt gets the newest rack (' + fmt$(latest.cost) + ' each, ' + fmt$(latest.rev) + ' a month of tokens at full use). ' + (gap > 0 ? 'Customers also want ' + fmt$(gap) + ' a month more than we make.' : 'Capacity beyond today’s demand is ready for tomorrow’s demand and for AI labs that rent racks.') });
-        budget -= n * latest.cost; free -= n * latest.mwr;
+        out.push({ k: 'buy', id: latest.r.id, n, cost: n * latest.cost, title: 'Buy ' + n.toLocaleString('en-US') + ' × ' + latest.r.name, why: 'Newest racks into free power (' + fmt$(latest.cost) + ' each, ' + fmt$(latest.rev) + ' a month of tokens at full use), up to what the market buys: ' + fmt$(market) + ' a month (limit ' + SE.AIF_CAP_OVER + '×).' });
+        budget -= n * latest.cost; free -= n * latest.mwr; room -= n;
       }
       const shellPer = SE.aifShellCost(latest.mwr), maxMW = Math.max(100, A.mw * 0.15);
-      const n2 = Math.min(Math.floor(maxMW / latest.mwr), Math.floor(budget / (latest.cost + shellPer)));
+      const n2 = Math.min(room, Math.floor(maxMW / latest.mwr), Math.floor(budget / (latest.cost + shellPer)));
       if (n2 >= 1) {
         const mw = Math.max(1, Math.ceil(n2 * latest.mwr - Math.max(0, free) + 1e-9));
-        out.push({ k: 'build', mw, cost: SE.aifShellCost(mw), title: 'Build ' + mw.toLocaleString('en-US') + ' MW of AI factory', why: 'Growth policy: add power every month (up to +15% of the site, now ' + Math.round(A.mw).toLocaleString('en-US') + ' MW). Land, substation, building and liquid cooling: ' + fmt$(SE.aifShellCost(1)) + ' per MW.' });
+        out.push({ k: 'build', mw, cost: SE.aifShellCost(mw), title: 'Build ' + mw.toLocaleString('en-US') + ' MW of AI factory', why: 'Customers want more tokens than we can make. Land, substation, building and liquid cooling: ' + fmt$(SE.aifShellCost(1)) + ' per MW (max +15% of the site a month).' });
         out.push({ k: 'buy', id: latest.r.id, n: n2, cost: n2 * latest.cost, title: 'Fill it with ' + n2.toLocaleString('en-US') + ' × ' + latest.r.name, why: 'New power is filled with the newest rack generation straight away.' });
         budget -= SE.aifShellCost(mw) + n2 * latest.cost;
       }
@@ -9691,6 +9720,7 @@ try {
       let w = '';
       if (p.k === 'retire') w = SE.aifRetire(p.id, p.n);
       else if (p.k === 'sell') w = SE.aifSellRacks(p.id, p.n);
+      else if (p.k === 'sellmw') w = SE.aifSellMW(p.mw);
       else if (p.k === 'buy') w = SE.aifBuyRacks(p.id, p.n);
       else if (p.k === 'build') w = SE.aifBuildMW(p.mw);
       else if (p.k === 'train') w = SE.aifTrain(p.id, p.open);
@@ -11280,14 +11310,14 @@ try {
   U.aifCeoBox = function () {
     const S = SE.S, C = SE.aifCeo(), ceo = S.execs && S.execs.ceo, plan = SE.aifCeoPlan();
     const who = !ceo ? '<b class="r">No CEO yet.</b> Hire one on the 👔 Leaders tab to run the AI factory.' : ceo.power === 'act' ? `<b class="a">👔 ${esc(ceo.name)}</b> runs the factory every month (power to act).` : `<b class="g">👔 ${esc(ceo.name)}</b> can only advise: the plan below is shown as advice. Give the CEO power to act on the 👔 Leaders tab, or press <i>Run the plan now</i>.`;
-    const pl = plan.length ? plan.map(p => `<div>${p.k === 'retire' ? '🗑️' : p.k === 'sell' ? '💱' : p.k === 'buy' ? '🗄️' : p.k === 'build' ? '⚡' : p.k === 'train' ? '🧠' : 'ℹ️'} <b>${esc(p.title)}</b>${p.cost ? ' · ' + fm(p.cost) : ''}<small>${esc(p.why)}</small></div>`).join('') : '<div class="muted">Nothing to do: supply matches demand and every rack earns its keep.</div>';
+    const pl = plan.length ? plan.map(p => `<div>${p.k === 'retire' ? '🗑️' : p.k === 'sell' ? '💱' : p.k === 'sellmw' ? '🏗️' : p.k === 'buy' ? '🗄️' : p.k === 'build' ? '⚡' : p.k === 'train' ? '🧠' : 'ℹ️'} <b>${esc(p.title)}</b>${p.cost ? ' · ' + fm(p.cost) : ''}<small>${esc(p.why)}</small></div>`).join('') : '<div class="muted">Nothing to do: supply matches demand and every rack earns its keep.</div>';
     const log = C.log.length ? `<details><summary class="muted">Last decisions (${C.log.length})</summary><div class="log">${C.log.slice(0, 12).map(l => `<div><span class="mono">${SE.fmtDate(l.d)}</span> <b>${esc(l.t)}</b> · ${esc(l.r)}</div>`).join('')}</div></details>` : '';
     return `<div class="aifceo" data-aif="ceo"><h3>👔 CEO manages the AI factory ${C.on ? '<span class="tag real">ON</span>' : '<span class="tag est">OFF</span>'}</h3><p style="margin:4px 0">${who}</p>
       <div class="toolbar"><button class="btn sm ${C.on ? '' : 'acid'}" data-act="aifCeoOn" data-v="${C.on ? 0 : 1}">${C.on ? 'Turn off (I decide)' : 'Turn on'}</button>
-      <button class="btn sm ${C.growth !== false ? 'acid' : ''}" data-act="aifCeoGrowth" data-v="${C.growth !== false ? 0 : 1}" title="Growth: always buy the newest racks and add power every month. Demand: only when customers are waiting and it pays back.">Policy: ${C.growth !== false ? '📈 Grow always' : '📊 Only when customers wait'}</button><span class="muted">Budget a month:</span>${[0.05, 0.1, 0.2, 0.5].map(v => `<button class="btn sm ${Math.abs(C.pct - v) < 1e-6 ? 'acid' : ''}" data-act="aifCeoPct" data-v="${v}">${v * 100}%</button>`).join('')}<span class="muted">of spare cash (${fm(SE.spareCash() * C.pct)})</span>
+      <button class="btn sm ${C.growth !== false ? 'acid' : ''}" data-act="aifCeoGrowth" data-v="${C.growth !== false ? 0 : 1}" title="Growth: always buy the newest racks and add power every month. Demand: only when customers are waiting and it pays back.">Policy: ${C.growth !== false ? '📈 Newest racks, grow with the market' : '📊 Only when customers wait'}</button><span class="muted">Budget a month:</span>${[0.05, 0.1, 0.2, 0.5].map(v => `<button class="btn sm ${Math.abs(C.pct - v) < 1e-6 ? 'acid' : ''}" data-act="aifCeoPct" data-v="${v}">${v * 100}%</button>`).join('')}<span class="muted">of spare cash (${fm(SE.spareCash() * C.pct)})</span>
       ${ceo && plan.some(p => p.k !== 'note') ? '<button class="btn sm gold" data-act="aifCeoRun">▶ Run the plan now</button>' : ''}</div>
       <h4 style="margin:8px 0 2px">Plan for this month</h4><div class="plan">${pl}</div>${log}
-      <p class="muted" style="font-size:12px;margin:6px 0 0">${C.growth !== false ? 'Policy 📈 Grow always: sell racks (scrap only if they lose money) that make under 25% of the newest rack’s tokens per MW; fill all free power with the newest rack; build more power + racks every month (up to +15% of the site), even when capacity is ahead of demand, within the budget. ' : ''}Demand rules: retire racks that cost more than they earn; buy the best-value rack only if it pays back within ${SE.AIF_CEO_PAYBACK} months; build megawatts (with racks) only within ${SE.AIF_CEO_PAYBACK_BUILD} months; train a paid model when capacity is idle, an open one to sell our own AI chips.</p></div>`;
+      <p class="muted" style="font-size:12px;margin:6px 0 0">${C.growth !== false ? 'Policy 📈 Newest racks: sell racks that make under 25% of the newest rack’s tokens per MW (to smaller AI clouds; for parts only if worth more); buy only the newest generation; add power + racks (max +15% a month) only until capacity reaches 1.25× what customers buy; above 2× that, sell the surplus racks (oldest first) and empty power. ' : ''}Demand rules: retire racks that cost more than they earn; buy the best-value rack only if it pays back within ${SE.AIF_CEO_PAYBACK} months; build megawatts (with racks) only within ${SE.AIF_CEO_PAYBACK_BUILD} months; train a paid model when capacity is idle, an open one to sell our own AI chips.</p></div>`;
   };
 
 
