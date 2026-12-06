@@ -172,7 +172,9 @@ var FILES = [
 ];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(SHELL).then(function (c) { return c.addAll(FILES); }));
+  // cache: 'reload' = bypass the browser's HTTP cache (GitHub Pages lets it keep files for 10 minutes), otherwise a
+  // new version could be installed with OLD game files when two updates come out within 10 minutes
+  e.waitUntil(caches.open(SHELL).then(function (c) { return c.addAll(FILES.map(function (u) { return new Request(u, { cache: 'reload' }); })); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
