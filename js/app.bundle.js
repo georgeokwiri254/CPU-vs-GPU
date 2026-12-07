@@ -1,4 +1,4 @@
-/* Silicon Empire phone build: 87 scripts joined in index.html order (pwa/build.js) */
+/* Silicon Empire phone build: 88 scripts joined in index.html order (pwa/build.js) */
 
 /* ==== js/data.js ==== */
 try {
@@ -12188,6 +12188,402 @@ try {
 })();
 
 } catch (e) { console.error("js/chipschool.js", e); }
+
+/* ==== js/logiclab.js ==== */
+try {
+/* ============================================================================
+ * SILICON EMPIRE - 🔌 Logic Lab (Phase 2: binary, transistors and logic gates)
+ *  A circuit builder. Start with only NAND gates, build NOT / AND / OR / XOR from
+ *  them, then a half adder, full adder, 2-bit adder, multiplexer, a 1-bit ALU and
+ *  a D latch (one bit of a register). Every circuit is checked against its truth
+ *  table. Each finished circuit unlocks it as a part for later levels and gives RP
+ *  once plus a permanent +1% research speed (+0.5% more for meeting the part target).
+ *  Binary trainer: flip bits to make a number (first 20 answers pay a little RP).
+ *  Engine part is DOM-free (headless test); the tab is added only when the UI exists.
+ *  State: S.logic = { done: {id: {d, parts, star}}, work: {id: circuit}, bin: {n} }
+ *  Circuit: { g: [{id, t, x, y}], w: [{a, ao, b, bi}], n } - a wire goes from output
+ *  port ao of node a (gate id or input pin 'i0') to input port bi of node b (gate id
+ *  or output lamp 'o0'). Unconnected inputs read 0.
+ * ==========================================================================*/
+(function (SE) {
+  if (!SE) return;
+  const b = (x) => x ? 1 : 0;
+  SE.GATES = {
+    NAND: { i: 2, o: 1, tr: 4, dl: 1, f: (a) => [b(!(a[0] && a[1]))], note: 'Output is 0 only when BOTH inputs are 1. 4 transistors. Every other gate can be built from NAND.' },
+    NOT: { i: 1, o: 1, tr: 2, dl: 1, f: (a) => [b(!a[0])], note: 'Flips the bit. 2 transistors: the smallest gate in a chip.' },
+    AND: { i: 2, o: 1, tr: 6, dl: 2, f: (a) => [b(a[0] && a[1])], note: '1 only when both inputs are 1. In CMOS it is NAND + NOT (6 transistors).' },
+    OR: { i: 2, o: 1, tr: 6, dl: 2, f: (a) => [b(a[0] || a[1])], note: '1 when at least one input is 1. NOR + NOT in CMOS (6 transistors).' },
+    XOR: { i: 2, o: 1, tr: 12, dl: 3, f: (a) => [a[0] ^ a[1]], note: '1 when the inputs are DIFFERENT. "Add without carry".' },
+    HA: { i: 2, o: 2, tr: 18, dl: 3, blk: 1, pin: ['A', 'B'], pout: ['S', 'C'], f: (a) => [a[0] ^ a[1], a[0] & a[1]], note: 'Half adder: adds 2 bits. S = sum bit, C = carry.' },
+    FA: { i: 3, o: 2, tr: 42, dl: 6, blk: 1, pin: ['A', 'B', 'Ci'], pout: ['S', 'Co'], f: (a) => { const s = a[0] + a[1] + a[2]; return [s & 1, s >> 1]; }, note: 'Full adder: adds 2 bits plus the carry coming in.' },
+    MUX: { i: 3, o: 1, tr: 12, dl: 2, blk: 1, pin: ['A', 'B', 'S'], pout: ['Y'], f: (a) => [a[2] ? a[1] : a[0]], note: 'Multiplexer: S = 0 lets A through, S = 1 lets B through.' }
+  };
+  const BASIC = ['NAND', 'NOT', 'AND', 'OR', 'XOR'];
+  SE.LOGIC_LEVELS = [
+    { id: 'wire', step: 'Binary', name: 'First wire', ins: ['A'], outs: ['Y'], pal: [], par: 0, rp: 10, days: 1,
+      f: (i) => [i[0]], goal: 'Connect switch A to lamp Y.',
+      teach: 'Inside a chip, 1 means "voltage on" and 0 means "voltage off" (5 V in 1971, about 1 V today). A wire simply carries a bit from one place to another.',
+      hint: 'Tap the dot next to switch A, then tap the dot next to lamp Y.',
+      real: 'Modern chips stack 10 to 20 layers of copper wiring above the transistors just to connect them.' },
+    { id: 'not', step: 'Transistor → gate', name: 'NOT from NAND', ins: ['A'], outs: ['Y'], pal: ['NAND'], par: 1, rp: 20, days: 2, unlock: 'NOT',
+      f: (i) => [1 - i[0]], goal: 'Make Y the opposite of A, using only NAND gates.',
+      teach: 'A NAND gate gives 0 only when both of its inputs are 1. If the SAME bit goes into both inputs, A = 1 gives 0 and A = 0 gives 1. That is a NOT gate.',
+      hint: 'One NAND. Wire A into both of its inputs, then its output to Y.',
+      real: 'In CMOS a NAND is 4 transistors and a NOT (inverter) is 2. Every chip is mostly inverters and NANDs.' },
+    { id: 'and', step: 'Logic gate', name: 'AND gate', ins: ['A', 'B'], outs: ['Y'], pal: ['NAND', 'NOT'], par: 2, rp: 25, days: 2, unlock: 'AND',
+      f: (i) => [i[0] & i[1]], goal: 'Y = 1 only when A AND B are both 1.',
+      teach: 'AND is "both". NAND is "NOT both". So flip a NAND and you have AND.',
+      hint: 'NAND(A, B), then a NOT.',
+      real: 'Real CMOS gates naturally invert. That is why a chip\'s AND gate is really a NAND plus an inverter, and why designers think in NANDs.' },
+    { id: 'or', step: 'Logic gate', name: 'OR gate', ins: ['A', 'B'], outs: ['Y'], pal: ['NAND', 'NOT', 'AND'], par: 3, rp: 30, days: 3, unlock: 'OR',
+      f: (i) => [i[0] | i[1]], goal: 'Y = 1 when A OR B (or both) is 1.',
+      teach: 'De Morgan\'s law: "A or B" is the same as "NOT (not A and not B)". With NAND that becomes NAND(NOT A, NOT B).',
+      hint: 'NOT A, NOT B, then NAND the two results.',
+      real: 'De Morgan\'s laws (1850s) are used by every chip design tool to swap one gate type for a cheaper one.' },
+    { id: 'xor', step: 'Logic gate', name: 'XOR gate', ins: ['A', 'B'], outs: ['Y'], pal: ['NAND', 'NOT', 'AND', 'OR'], par: 3, rp: 40, days: 3, unlock: 'XOR',
+      f: (i) => [i[0] ^ i[1]], goal: 'Y = 1 when A and B are DIFFERENT.',
+      teach: 'XOR means "one or the other, but not both". In binary adding, 1 + 1 = 0 with a carry, so XOR is exactly the sum digit.',
+      hint: '(A OR B) AND NAND(A, B): "at least one" and "not both".',
+      real: 'XOR is also the heart of encryption and of error checks (parity bits, CRC) in memory, disks and networks.' },
+    { id: 'ha', step: 'Half adder', name: 'Half adder', ins: ['A', 'B'], outs: ['S', 'C'], pal: BASIC, par: 2, rp: 50, days: 4, unlock: 'HA',
+      f: (i) => [i[0] ^ i[1], i[0] & i[1]], goal: 'Add two bits: S is the sum digit, C is the carry.',
+      teach: 'In binary, 0 + 0 = 0, 0 + 1 = 1, and 1 + 1 = 10 (two). The right digit is S and the left digit is the carry C.',
+      hint: 'S = A XOR B. C = A AND B.',
+      real: 'The Intel 4004 (1971) added 4-bit numbers with adders built from exactly this idea.' },
+    { id: 'fa', step: 'Full adder', name: 'Full adder', ins: ['A', 'B', 'Ci'], outs: ['S', 'Co'], pal: BASIC.concat(['HA']), par: 3, rp: 60, days: 5, unlock: 'FA',
+      f: (i) => { const s = i[0] + i[1] + i[2]; return [s & 1, s >> 1]; }, goal: 'Add A + B + the carry-in Ci. S = sum bit, Co = carry out.',
+      teach: 'A full adder also takes the carry coming from the bit to its right, so adders can be chained to add numbers of any size, just like carrying the 1 in school addition.',
+      hint: 'Two half adders: the first adds A + B, the second adds Ci to that sum. Co = carry 1 OR carry 2.',
+      real: 'A 64-bit adder in a CPU is 64 full adders plus "carry-lookahead" logic, so it does not have to wait for the carry to ripple across all 64 bits.' },
+    { id: 'add2', step: 'Full adder', name: '2-bit adder', ins: ['A1', 'A0', 'B1', 'B0'], outs: ['S1', 'S0', 'Co'], pal: BASIC.concat(['HA', 'FA']), par: 2, rp: 70, days: 5,
+      f: (i) => { const s = (2 * i[0] + i[1]) + (2 * i[2] + i[3]); return [(s >> 1) & 1, s & 1, s >> 2]; }, goal: 'Add two 2-bit numbers (0 to 3 each). The answer is 0 to 6: Co S1 S0.',
+      teach: 'This is a ripple-carry adder: bit 0 is added first and its carry ripples into bit 1. A1 A0 is a 2-bit number, so A1 = 1, A0 = 1 means 2 + 1 = 3.',
+      hint: 'Bit 0: a half adder (A0, B0) gives S0. Bit 1: a full adder (A1, B1, carry from bit 0) gives S1 and Co.',
+      real: 'Each extra bit adds one more delay for the carry. That delay is one of the things that limits a chip\'s clock speed.' },
+    { id: 'mux', step: 'ALU', name: 'Multiplexer', ins: ['A', 'B', 'S'], outs: ['Y'], pal: BASIC, par: 4, rp: 60, days: 4, unlock: 'MUX',
+      f: (i) => [i[2] ? i[1] : i[0]], goal: 'A switch made of gates: S = 0 → Y copies A, S = 1 → Y copies B.',
+      teach: 'A multiplexer (MUX) chooses between inputs using a control bit. CPUs use them everywhere to pick which result to keep or which register to read.',
+      hint: '(A AND NOT S) OR (B AND S).',
+      real: 'The bits of an instruction (the opcode) drive multiplexers. That is how the same hardware can do many different operations.' },
+    { id: 'alu', step: 'ALU', name: '1-bit ALU', ins: ['A', 'B', 'Ci', 'Op1', 'Op0'], outs: ['Y', 'Co'], pal: BASIC.concat(['HA', 'FA', 'MUX']), par: 7, rp: 100, days: 8,
+      f: (i) => { const s = i[0] + i[1] + i[2], op = 2 * i[3] + i[4]; return [[i[0] & i[1], i[0] | i[1], s & 1, i[0] ^ i[1]][op], s >> 1]; },
+      goal: 'Op 00 → Y = A AND B. 01 → A OR B. 10 → the sum bit of A + B + Ci. 11 → A XOR B. Co is always the adder\'s carry.',
+      teach: 'An ALU (arithmetic logic unit) works out every answer at the same time, and the operation code picks which one leaves. Chain 4 of these and you have the heart of a 4-bit CPU like the 4004.',
+      hint: 'Make AND, OR, a full adder and XOR. MUX 1 picks AND/OR with Op0, MUX 2 picks SUM/XOR with Op0, MUX 3 picks between them with Op1. Co comes straight from the full adder.',
+      real: 'The 4004\'s ALU was 4 bits wide. A modern core has several 64-bit ALUs plus vector units that work on 512 bits at once.' },
+    { id: 'latch', step: 'Register', name: 'D latch (1-bit memory)', ins: ['D', 'E'], outs: ['Q'], pal: BASIC.concat(['MUX']), par: 1, rp: 80, days: 6,
+      seq: [[[1, 1], [1]], [[0, 0], [1]], [[0, 1], [0]], [[1, 0], [0]], [[1, 1], [1]], [[1, 0], [1]], [[0, 0], [1]]],
+      goal: 'When E (enable) is 1, Q copies D. When E is 0, Q must REMEMBER its last value whatever D does.',
+      teach: 'Memory is a loop: feed a gate\'s output back into its own input and it holds a bit for as long as the power is on. A row of these latches is a register. This level is tested as a sequence of steps, not a table.',
+      hint: 'One MUX: S = E, B = D, and A = the MUX\'s own output (wire it back to itself). Q comes from the MUX.',
+      real: 'Every CPU cache is SRAM: 6-transistor cells built on this same feedback-loop idea. A big cache has over a billion of them.' }
+  ];
+  SE.logic = () => { const S = SE.S; return S.logic || (S.logic = { done: {}, work: {}, bin: { n: 0 } }); };
+  SE.logicLevel = (id) => SE.LOGIC_LEVELS.find(l => l.id === id);
+  SE.logicWork = (id) => { const L = SE.logic(); return L.work[id] || (L.work[id] = { g: [], w: [], n: 0 }); };
+  SE.logicDoneN = () => { const d = (SE.S.logic || {}).done || {}; return Object.keys(d).length; };
+  SE.logicOpen = (id) => { const k = SE.LOGIC_LEVELS.findIndex(l => l.id === id); if (k <= 0) return k === 0; const d = (SE.S.logic || {}).done || {}; return !!d[SE.LOGIC_LEVELS[k - 1].id]; };
+  SE.logicNext = () => SE.LOGIC_LEVELS.find(l => !((SE.S.logic || {}).done || {})[l.id]) || SE.LOGIC_LEVELS[SE.LOGIC_LEVELS.length - 1];
+  // permanent research bonus: +1% per circuit, +0.5% per star (never creates S.logic: saves stay byte-identical)
+  SE.logicBonus = () => { const d = ((SE.S && SE.S.logic) || {}).done || {}; let x = 0; for (const k in d) x += 0.01 + (d[k].star ? 0.005 : 0); return x; };
+  const baseRpd = SE.rpPerDay;
+  SE.logicBaseRpd = () => baseRpd();
+  SE.rpPerDay = () => baseRpd() * (1 + SE.logicBonus());
+
+  // simulate: repeat until nothing changes (handles feedback loops such as latches)
+  SE.logicSim = function (c, ins, st, nOut) {
+    const v = Object.assign({}, st || {}), into = {};
+    ins.forEach((x, k) => { v['i' + k + ':0'] = x; });
+    c.w.forEach(w => { into[w.b + ':' + w.bi] = w.a + ':' + w.ao; });
+    const get = (k) => { const s = into[k]; return s ? (v[s] || 0) : 0; };
+    let stable = false;
+    for (let it = 0; it < 40 && !stable; it++) {
+      stable = true;
+      for (const g of c.g) {
+        const G = SE.GATES[g.t]; if (!G) continue;
+        const a = []; for (let p = 0; p < G.i; p++) a.push(get(g.id + ':' + p));
+        G.f(a).forEach((x, p) => { const k = g.id + ':' + p; if ((v[k] || 0) !== x) { v[k] = x; stable = false; } });
+      }
+    }
+    const outs = []; for (let k = 0; k < nOut; k++) outs.push(get('o' + k + ':0'));
+    return { v, outs, stable };
+  };
+  SE.logicStats = function (c) {
+    let tr = 0; c.g.forEach(g => { tr += (SE.GATES[g.t] || {}).tr || 0; });
+    const into = {}; c.w.forEach(w => { (into[w.b] = into[w.b] || []).push(w.a); });
+    const memo = {}, seen = {};
+    const depth = (n) => { if (n[0] === 'i') return 0; if (memo[n] != null) return memo[n]; if (seen[n]) return 0; seen[n] = 1;
+      const g = c.g.find(x => x.id === n), own = g ? (SE.GATES[g.t] || {}).dl || 0 : 0;
+      const d = own + Math.max(0, ...(into[n] || []).map(depth)); seen[n] = 0; return (memo[n] = d); };
+    let dl = 0; c.w.forEach(w => { if (w.b[0] === 'o') dl = Math.max(dl, depth(w.a)); });
+    return { parts: c.g.length, tr, dl };
+  };
+  // check against the truth table (or the test sequence for memory levels)
+  SE.logicCheck = function (id, c) {
+    const L = SE.logicLevel(id), n = L.ins.length, rows = [];
+    if (L.seq) { let st = {}; L.seq.forEach(([i, e]) => { const r = SE.logicSim(c, i, st, L.outs.length); st = r.v; rows.push({ i, e, g: r.outs, ok: r.stable && e.every((x, k) => x === r.outs[k]), osc: !r.stable }); }); }
+    else for (let m = 0; m < (1 << n); m++) { const i = []; for (let k = 0; k < n; k++) i.push((m >> (n - 1 - k)) & 1); const e = L.f(i), r = SE.logicSim(c, i, null, L.outs.length); rows.push({ i, e, g: r.outs, ok: r.stable && e.every((x, k) => x === r.outs[k]), osc: !r.stable }); }
+    return { rows, ok: rows.every(r => r.ok), right: rows.filter(r => r.ok).length };
+  };
+  SE.logicSubmit = function (id, c) {
+    const L = SE.logicLevel(id); if (!L) return { ok: false, msg: 'Unknown circuit.' };
+    if (!SE.logicOpen(id)) return { ok: false, msg: 'Finish the circuit before this one first.' };
+    const bad = c.g.find(g => L.pal.indexOf(g.t) < 0); if (bad) return { ok: false, msg: bad.t + ' is not allowed in this circuit.' };
+    const ch = SE.logicCheck(id, c);
+    if (!ch.ok) { const osc = ch.rows.some(r => r.osc); return { ok: false, msg: osc ? 'The circuit never settles: it keeps flipping (a loop with an odd number of NOTs). Break the loop.' : ch.right + ' of ' + ch.rows.length + (L.seq ? ' steps' : ' rows') + ' are right. Look at the red rows in the table.' }; }
+    const S = SE.S, LG = SE.logic(), st = SE.logicStats(c), star = st.parts <= L.par, old = LG.done[id];
+    if (old) {
+      if (star && !old.star) { old.star = 1; old.parts = st.parts; SE.news('🔌 LOGIC LAB: ' + L.name + ' rebuilt with only ' + st.parts + ' parts ★. Research speed +0.5%.', 'good'); return { ok: true, star: true, msg: '★ Target met: ' + st.parts + ' parts. Research speed +0.5%.' }; }
+      if (st.parts < old.parts) old.parts = st.parts;
+      return { ok: true, msg: 'Correct again. ' + (old.star ? 'You already have the ★ for this circuit.' : 'Use ' + L.par + ' parts or fewer for the ★.') };
+    }
+    const rp = Math.round(Math.max(L.rp, SE.logicBaseRpd() * L.days));
+    LG.done[id] = { d: S.day, parts: st.parts, star: star ? 1 : 0 };
+    S.rp += rp;
+    SE.news('🔌 LOGIC LAB: you built a working ' + L.name + ' (' + st.tr + ' transistors). +' + rp + ' RP, research speed +' + (star ? '1.5' : '1') + '%.' + (L.unlock ? ' ' + L.unlock + ' is now a part you can use.' : ''), 'good');
+    return { ok: true, first: true, star, rp, msg: '✔ It works! +' + rp + ' RP and +' + (star ? '1.5% (★ target met)' : '1%') + ' research speed for good.' + (L.unlock ? ' New part: ' + L.unlock + '.' : '') };
+  };
+  // binary trainer: the first 20 numbers you make pay a little RP
+  SE.LOGIC_BIN_PAID = 20;
+  SE.logicBinDone = function () {
+    const B = SE.logic().bin; B.n = (B.n || 0) + 1;
+    if (B.n > SE.LOGIC_BIN_PAID) return 0;
+    const rp = Math.round(Math.max(5, SE.logicBaseRpd() * 0.5)); SE.S.rp += rp; return rp;
+  };
+})(typeof window !== 'undefined' ? window.SE : global.SE);
+
+/* ============================================================================ UI (browser only) */
+(function () {
+  if (typeof window === 'undefined' || !window.UI || !window.SE || typeof document === 'undefined') return;
+  const U = window.UI, H = U.h, esc = H.esc, W = 900;
+  const L = U.ll = U.ll || { sub: 'circ', lv: null, sel: null, pick: null, mv: false, live: [], st: {}, msg: null, hint: false, undo: [], bin: null };
+  const st = document.createElement('style');
+  st.textContent = `.llwrap{display:grid;grid-template-columns:220px 1fr;gap:14px}.llwrap>div{min-width:0}
+.lllist{display:flex;flex-direction:column;gap:6px}
+.lllv{text-align:left;background:#080c12;border:1px solid #1d2a38;border-radius:8px;padding:7px 10px;color:var(--text);cursor:pointer}
+.lllv small{display:block;color:var(--muted);font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+.lllv.cur{border-color:var(--cyan);box-shadow:0 0 12px rgba(0,229,255,.25)}.lllv.done b:after{content:' ✓';color:var(--acid)}.lllv.star b:after{content:' ✓ ★';color:var(--gold)}
+.lllv:disabled{opacity:.4;cursor:not-allowed}
+.llbonus{border:1px solid rgba(182,255,0,.35);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:12px}
+.llcanvas{border:1px solid #1d2a38;border-radius:10px;background:#04070b;overflow-x:auto}
+.llsvg{display:block;width:100%;min-width:640px;height:auto;user-select:none;-webkit-user-select:none}
+.llbg{cursor:default}.llw{fill:none;stroke:#34404e;stroke-width:3;pointer-events:none}.llw.on{stroke:#B6FF00;filter:drop-shadow(0 0 4px rgba(182,255,0,.7))}
+.llwh{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}.llwh:hover{stroke:rgba(255,59,59,.25)}
+.llg{cursor:grab;touch-action:none}.llg .body{fill:#0a1420;stroke:#00E5FF;stroke-width:2}.llg.blk .body{stroke:#FF00C8}.llg.sel .body{stroke:#FFC940;filter:drop-shadow(0 0 6px rgba(255,201,64,.8))}
+.llg text{fill:#dfe8f0;font:700 12px var(--f-head);pointer-events:none}.llg text.t{fill:#8a98a8;font:10px var(--f-mono)}.llg .hit{fill:transparent}
+.llport{fill:#0b0f14;stroke:#8a98a8;stroke-width:2;cursor:crosshair}.llport.on{fill:#B6FF00;stroke:#B6FF00}.llport.pk{stroke:#FFC940;stroke-width:4;r:9}
+.llstub{stroke:#4c5866;stroke-width:2}
+.llsw{cursor:pointer}.llsw rect{fill:#0b0f14;stroke:#4c5866;stroke-width:2}.llsw.on rect{stroke:#B6FF00;fill:#1a2608}.llsw text{fill:#dfe8f0;font:700 14px var(--f-head)}.llsw text.v{font:700 16px var(--f-mono);fill:#8a98a8}.llsw.on text.v{fill:#B6FF00}
+.lllamp{fill:#151b22;stroke:#4c5866;stroke-width:2}.lllamp.on{fill:#B6FF00;stroke:#e6ffb0;filter:drop-shadow(0 0 10px #B6FF00)}.lllbl{fill:#dfe8f0;font:700 14px var(--f-head)}
+.llpal{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.llpal button small{font-size:10px;color:var(--muted)}.llpal .sp{flex:1}
+.llmsg{border-radius:8px;padding:6px 12px;margin:6px 0;font-size:13px}.llmsg.ok{border:1px solid var(--acid);color:var(--acid);background:rgba(182,255,0,.06)}.llmsg.bad{border:1px solid var(--red);color:#ffb0b0;background:rgba(255,59,59,.06)}.llmsg.info{border:1px dashed #2a3646;color:var(--muted)}
+.lltt{max-height:300px;overflow:auto;border:1px solid #1d2a38;border-radius:8px}.lltt table{margin:0}.lltt td,.lltt th{text-align:center;padding:3px 8px}
+.lltt tr.cur td{background:rgba(0,229,255,.1)}.lltt tr.ok td.r0{color:var(--acid)}.lltt tr.no td.r0{color:var(--red)}.lltt tr[data-act]{cursor:pointer}
+.llstats{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.llstats>span{border:1px solid #1d2a38;border-radius:6px;padding:4px 8px;font-size:12px}
+.llinfo p{margin:6px 0}.llhint{border:1px dashed rgba(255,201,64,.5);border-radius:8px;padding:8px 10px;color:var(--gold)}
+.llbits{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.llbit{width:62px;text-align:center}.llbit button{width:100%;font:700 26px var(--f-mono);padding:10px 0}
+.llbit button.on{border-color:var(--acid);color:var(--acid);box-shadow:inset 0 0 14px rgba(182,255,0,.2)}.llbit small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.llladder{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}.llladder span{border:1px solid #2a3646;border-radius:6px;padding:5px 9px;font-size:12px}.llladder span.ok{border-color:var(--acid);color:var(--acid)}.llladder i{color:var(--muted);font-style:normal}
+@media (pointer:coarse){.llport{r:11}.llport.pk{r:13}}
+@media (max-width:760px){.llwrap{grid-template-columns:1fr}.lllist{flex-direction:row;overflow-x:auto;padding-bottom:4px}.lllv{min-width:140px}}`;
+  document.head.appendChild(st);
+
+  const lv = () => SE.logicLevel(L.lv) || SE.logicNext();
+  const work = () => SE.logicWork(lv().id);
+  const canH = (l) => Math.max(380, Math.max(l.ins.length, l.outs.length) * 80 + 60);
+  const pinY = (k, n, h) => Math.round(h * (k + 1) / (n + 1));
+  function geo(g) { const G = SE.GATES[g.t], h = G.blk ? Math.max(G.i, G.o) * 26 + 22 : G.i === 1 ? 44 : 56; return { G, h, w: 96, iy: (p) => h * (p + 1) / (G.i + 1), oy: (p) => h * (p + 1) / (G.o + 1) }; }
+  function portXY(n, p, k, l, c) {
+    const h = canH(l);
+    if (n[0] === 'i') return [92, pinY(+n.slice(1), l.ins.length, h)];
+    if (n[0] === 'o') return [W - 92, pinY(+n.slice(1), l.outs.length, h)];
+    const g = c.g.find(x => x.id === n); if (!g) return null; const q = geo(g);
+    return k === 'out' ? [g.x + q.w, g.y + q.oy(p)] : [g.x, g.y + q.iy(p)];
+  }
+  const curve = (a, b) => {
+    if (b[0] < a[0] + 24) { const yl = Math.max(a[1], b[1]) + 60; return `M${a[0]} ${a[1]} C${a[0] + 45} ${a[1]} ${a[0] + 45} ${yl} ${a[0]} ${yl} L${b[0]} ${yl} C${b[0] - 45} ${yl} ${b[0] - 45} ${b[1]} ${b[0]} ${b[1]}`; }
+    const dx = Math.max(30, Math.abs(b[0] - a[0]) / 2); return `M${a[0]} ${a[1]} C${a[0] + dx} ${a[1]} ${b[0] - dx} ${b[1]} ${b[0]} ${b[1]}`; };
+  function live() {
+    const l = lv(), c = work();
+    while (L.live.length < l.ins.length) L.live.push(0); L.live.length = l.ins.length;
+    const r = SE.logicSim(c, L.live, l.seq ? L.st : null, l.outs.length); if (l.seq) L.st = r.v; return r;
+  }
+  function body(t, w, h) {
+    const x0 = 16, x1 = w - 16, ym = h / 2, y0 = 4, y1 = h - 4, bub = (t === 'NAND' || t === 'NOT') ? 7 : 0, xe = x1 - bub;
+    let d;
+    if (t === 'AND' || t === 'NAND') { const r = (y1 - y0) / 2; d = `M${x0} ${y0} H${xe - r} A${r} ${r} 0 0 1 ${xe - r} ${y1} H${x0} Z`; }
+    else if (t === 'OR' || t === 'XOR') { const s = t === 'XOR' ? 7 : 0; d = `M${x0 + s} ${y0} Q${x0 + s + 16} ${ym} ${x0 + s} ${y1} Q${xe - 16} ${y1} ${xe} ${ym} Q${xe - 16} ${y0} ${x0 + s} ${y0} Z`; }
+    else if (t === 'NOT') d = `M${x0 + 8} ${y0} L${xe} ${ym} L${x0 + 8} ${y1} Z`;
+    else return `<rect class="body" x="${x0}" y="2" width="${x1 - x0}" height="${h - 4}" rx="8"/>`;
+    let s = `<path class="body" d="${d}"/>`;
+    if (t === 'XOR') s += `<path d="M${x0} ${y0} Q${x0 + 16} ${ym} ${x0} ${y1}" fill="none" stroke="#00E5FF" stroke-width="2"/>`;
+    if (bub) s += `<circle class="body" cx="${x1 - 3.5}" cy="${ym}" r="4"/>`;
+    return s;
+  }
+  function svg() {
+    const l = lv(), c = work(), r = live(), v = r.v, h = canH(l), pk = L.pick;
+    const isPk = (n, p, k) => pk && pk.n === n && pk.p === p && pk.k === k ? ' pk' : '';
+    let s = `<svg id="llSvg" viewBox="0 0 ${W} ${h}" class="llsvg"><defs><pattern id="llgrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#0f1b26" stroke-width="1"/></pattern></defs>
+      <rect class="llbg" data-act="llBg" x="0" y="0" width="${W}" height="${h}" fill="url(#llgrid)"/>`;
+    c.w.forEach((w, k) => { const a = portXY(w.a, w.ao, 'out', l, c), b2 = portXY(w.b, w.bi, 'in', l, c); if (!a || !b2) return; const d = curve(a, b2);
+      s += `<path class="llwh" d="${d}" data-act="llWire" data-k="${k}"><title>Tap to remove this wire</title></path><path class="llw ${v[w.a + ':' + w.ao] ? 'on' : ''}" d="${d}"/>`; });
+    l.ins.forEach((nm, k) => { const y = pinY(k, l.ins.length, h), on = L.live[k];
+      s += `<g class="llsw ${on ? 'on' : ''}" data-act="llIn" data-k="${k}"><rect x="8" y="${y - 20}" width="70" height="40" rx="9"/><text x="18" y="${y + 5}">${esc(nm)}</text><text class="v" x="60" y="${y + 6}" text-anchor="middle">${on}</text><title>Tap to switch ${esc(nm)} between 0 and 1</title></g>
+        <line class="llstub" x1="78" y1="${y}" x2="92" y2="${y}"/><circle class="llport ${on ? 'on' : ''}${isPk('i' + k, 0, 'out')}" cx="92" cy="${y}" r="7" data-act="llPort" data-n="i${k}" data-p="0" data-k="out"/>`; });
+    l.outs.forEach((nm, k) => { const y = pinY(k, l.outs.length, h), on = r.outs[k];
+      s += `<circle class="llport ${on ? 'on' : ''}${isPk('o' + k, 0, 'in')}" cx="${W - 92}" cy="${y}" r="7" data-act="llPort" data-n="o${k}" data-p="0" data-k="in"/><line class="llstub" x1="${W - 85}" y1="${y}" x2="${W - 66}" y2="${y}"/>
+        <circle class="lllamp ${on ? 'on' : ''}" cx="${W - 48}" cy="${y}" r="17"/><text class="lllbl" x="${W - 48}" y="${y + 38}" text-anchor="middle">${esc(nm)}</text>`; });
+    c.g.forEach(g => { const q = geo(g), G = q.G;
+      s += `<g class="llg ${G.blk ? 'blk' : ''} ${L.sel === g.id ? 'sel' : ''}" data-drag="${g.id}" transform="translate(${g.x},${g.y})">`;
+      for (let p = 0; p < G.i; p++) s += `<line class="llstub" x1="0" y1="${q.iy(p)}" x2="18" y2="${q.iy(p)}"/>`;
+      for (let p = 0; p < G.o; p++) s += `<line class="llstub" x1="${q.w - 18}" y1="${q.oy(p)}" x2="${q.w}" y2="${q.oy(p)}"/>`;
+      s += `<rect class="hit" x="10" y="0" width="${q.w - 20}" height="${q.h}" data-act="llSel" data-n="${g.id}"/>` + body(g.t, q.w, q.h).replace(/class="body"/g, `class="body" data-act="llSel" data-n="${g.id}"`);
+      s += `<text x="${q.w / 2 - (G.blk ? 0 : 6)}" y="${q.h / 2 + 4}" text-anchor="middle">${g.t}</text><text class="t" x="${q.w / 2}" y="${q.h + 12}" text-anchor="middle">${G.tr}T</text>`;
+      if (G.blk) { G.pin.forEach((nm, p) => { s += `<text class="t" x="24" y="${q.iy(p) + 3}">${nm}</text>`; }); G.pout.forEach((nm, p) => { s += `<text class="t" x="${q.w - 24}" y="${q.oy(p) + 3}" text-anchor="end">${nm}</text>`; }); }
+      for (let p = 0; p < G.i; p++) s += `<circle class="llport${isPk(g.id, p, 'in')}" cx="0" cy="${q.iy(p)}" r="7" data-act="llPort" data-n="${g.id}" data-p="${p}" data-k="in"/>`;
+      for (let p = 0; p < G.o; p++) s += `<circle class="llport ${v[g.id + ':' + p] ? 'on' : ''}${isPk(g.id, p, 'out')}" cx="${q.w}" cy="${q.oy(p)}" r="7" data-act="llPort" data-n="${g.id}" data-p="${p}" data-k="out"/>`;
+      s += '</g>'; });
+    return s + '</svg>';
+  }
+  const bits = (a) => a.join('');
+  function table(l, c) {
+    const ch = SE.logicCheck(l.id, c);
+    const head = `<tr>${l.seq ? '<th>Step</th>' : ''}${l.ins.map(n => `<th>${esc(n)}</th>`).join('')}<th class="muted">│</th>${l.outs.map(n => `<th>want ${esc(n)}</th>`).join('')}${l.outs.map(n => `<th>yours ${esc(n)}</th>`).join('')}<th></th></tr>`;
+    const rows = ch.rows.map((r, k) => { const cur = !l.seq && bits(r.i) === bits(L.live);
+      return `<tr class="${r.ok ? 'ok' : 'no'} ${cur ? 'cur' : ''}" ${l.seq ? '' : `data-act="llRow" data-v="${bits(r.i)}"`}>${l.seq ? `<td class="mono">${k + 1}</td>` : ''}${r.i.map(x => `<td class="mono">${x}</td>`).join('')}<td class="muted">│</td>${r.e.map(x => `<td class="mono">${x}</td>`).join('')}${r.g.map(x => `<td class="mono">${x}</td>`).join('')}<td class="r0">${r.ok ? '✓' : r.osc ? '∿' : '✗'}</td></tr>`; }).join('');
+    return { ch, html: `<div class="lltt"><table class="t">${head}${rows}</table></div>` };
+  }
+  function pCirc() {
+    const l = lv(), c = work(), LG = SE.logic(), done = LG.done[l.id], s = SE.logicStats(c), tb = table(l, c);
+    const list = SE.LOGIC_LEVELS.map(x => { const d = LG.done[x.id], open = SE.logicOpen(x.id);
+      return `<button class="lllv ${x.id === l.id ? 'cur' : ''} ${d ? (d.star ? 'star' : 'done') : ''}" data-act="llLv" data-v="${x.id}" ${open ? '' : 'disabled title="Finish the circuit above first"'}><small>${esc(x.step)}</small><b>${esc(x.name)}</b></button>`; }).join('');
+    const bonus = SE.logicBonus();
+    const pal = l.pal.length ? l.pal.map(t => `<button class="btn ${SE.GATES[t].blk ? 'magenta' : 'cyan'}" data-act="llAdd" data-t="${t}" title="${esc(SE.GATES[t].note)} (${SE.GATES[t].tr} transistors)">+ ${t} <small>${SE.GATES[t].tr}T</small></button>`).join('') : '<span class="muted">No parts needed here: just a wire.</span>';
+    const sel = L.sel && c.g.find(g => g.id === L.sel);
+    const tools = `<span class="sp"></span><button class="btn acid" data-act="llSubmit">✔ Test my circuit</button><button class="btn" data-act="llUndo" ${L.undo.length ? '' : 'disabled'}>↶ Undo</button><button class="btn red" data-act="llClear" ${c.g.length || c.w.length ? '' : 'disabled'}>🗑 Clear all</button>
+      ${sel ? `<span class="stat">Selected <b class="g">${sel.t}</b></span><button class="btn ${L.mv ? 'gold' : ''}" data-act="llMove">✋ ${L.mv ? 'Now tap an empty spot' : 'Move'}</button><button class="btn red" data-act="llDel">✕ Delete part</button>` : ''}
+      ${L.pick ? `<span class="stat g">Wiring from ${L.pick.n[0] === 'i' ? 'switch ' + l.ins[+L.pick.n.slice(1)] : L.pick.n[0] === 'o' ? 'lamp ' + l.outs[+L.pick.n.slice(1)] : 'a ' + (c.g.find(g => g.id === L.pick.n) || {}).t} - now tap ${L.pick.k === 'out' ? 'an input dot (left side of a part, or a lamp)' : 'an output dot (right side of a part, or a switch)'}</span><button class="btn sm" data-act="llBg">Cancel</button>` : ''}`;
+    const msg = L.msg ? `<div class="llmsg ${L.msg.k}">${esc(L.msg.t)}</div>` : `<div class="llmsg info">How to build: tap <b>+ a part</b> to add it, drag it into place (or tap ✋ Move, then a spot). To wire, tap an output dot, then an input dot. Tap a wire to remove it. Flip the switches on the left to try it live.</div>`;
+    const rp = Math.round(Math.max(l.rp, SE.logicBaseRpd() * l.days));
+    return `<div class="llwrap"><div><div class="llbonus">Research bonus from circuits: <b class="a">+${(bonus * 100).toFixed(1)}%</b> RP/day<br><span class="muted">${SE.logicDoneN()} of ${SE.LOGIC_LEVELS.length} built</span></div><div class="lllist">${list}</div></div>
+      <div><h3 style="margin:0 0 4px">${esc(l.name)} <span class="tag syn">${esc(l.step.toUpperCase())}</span> ${done ? (done.star ? '<span class="tag real">✓ BUILT ★</span>' : '<span class="tag real">✓ BUILT</span>') : `<span class="tag est">REWARD ${rp} RP + 1% RESEARCH</span>`}</h3>
+      <p class="lead" style="margin:4px 0"><b>Goal:</b> ${esc(l.goal)}</p>
+      <div class="llpal">${pal}${tools}</div>${msg}
+      <div class="llcanvas notip" id="llCanvas">${svg()}</div>
+      <div class="llstats"><span>Parts <b class="${s.parts <= l.par ? 'a' : 'g'}">${s.parts}</b> / target ${l.par} ★</span><span>Transistors <b class="c">${s.tr}</b></span><span>Slowest path <b class="m">${s.dl}</b> gate delays</span><span>${l.seq ? 'Steps' : 'Rows'} right <b class="${tb.ch.ok ? 'a' : 'g'}">${tb.ch.right} / ${tb.ch.rows.length}</b></span></div>
+      <div class="grid2"><div><h4 style="margin:8px 0 4px">${l.seq ? 'Test sequence (run top to bottom, memory carries over)' : 'Truth table - tap a row to set the switches'}</h4>${tb.html}</div>
+      <div class="llinfo"><h4 style="margin:8px 0 4px">What you are building</h4><p>${esc(l.teach)}</p><p class="muted"><b class="c">In real chips:</b> ${esc(l.real)}</p>
+      ${L.hint ? `<div class="llhint">💡 ${esc(l.hint)}</div>` : '<button class="btn sm gold" data-act="llHint">💡 Show a hint</button>'}</div></div></div></div>`;
+  }
+  function pBin() {
+    const B = SE.logic().bin, n = (B.n || 0) < 5 ? 4 : 8;
+    if (!L.bin || L.bin.w !== n) L.bin = { w: n, bits: new Array(n).fill(0), tgt: 1 + Math.floor(Math.random() * ((1 << n) - 1)), ok: false };
+    const val = L.bin.bits.reduce((a, x) => a * 2 + x, 0), places = L.bin.bits.map((x, k) => 1 << (n - 1 - k));
+    const parts = places.filter((p, k) => L.bin.bits[k]);
+    const left = Math.max(0, SE.LOGIC_BIN_PAID - (B.n || 0));
+    return `<h3>Binary: how a chip stores numbers</h3>
+      <p class="lead">A bit is one switch: 0 or 1. Each position is worth double the one to its right (1, 2, 4, 8 …), the same way decimal positions are worth 1, 10, 100. Flip the bits to make the number.</p>
+      <div class="llmsg ${L.bin.ok ? 'ok' : 'info'}" style="font-size:18px">Make <b class="g" style="font-size:24px">${L.bin.tgt}</b> ${L.bin.ok ? ' ✔ correct!' : ''}</div>
+      <div class="llbits">${L.bin.bits.map((x, k) => `<div class="llbit"><button class="btn ${x ? 'on' : ''}" data-act="llBit" data-k="${k}" ${L.bin.ok ? 'disabled' : ''}>${x}</button><small>${places[k]}</small></div>`).join('')}</div>
+      <p class="mono" style="font-size:16px">${parts.length ? parts.join(' + ') : '0'} = <b class="${L.bin.ok ? 'a' : 'c'}">${val}</b> &nbsp; <span class="muted">hex 0x${val.toString(16).toUpperCase()}</span></p>
+      ${L.bin.ok ? '<button class="btn acid big" data-act="llBinNext">Next number ▶</button>' : ''}
+      <p class="muted">${n === 4 ? '4 bits (a "nibble") count 0 to 15, the width of the 1971 Intel 4004. After 5 answers you move up to 8 bits (a byte, 0 to 255).' : '8 bits = 1 byte = 0 to 255. A 64-bit CPU register holds numbers up to about 18 quintillion.'} ${left ? 'The next ' + left + ' answers each pay a little RP.' : 'Practice only now (the RP reward is used up).'}</p>`;
+  }
+  function pLearn() {
+    const d = SE.logic().done, steps = [['Transistor', 'not'], ['Logic gate', 'xor'], ['Half adder', 'ha'], ['Full adder', 'add2'], ['ALU', 'alu'], ['Register', 'latch'], ['Control unit'], ['CPU core'], ['Multicore CPU']];
+    const rows = Object.entries(SE.GATES).map(([k, G]) => `<tr><td><b>${k}</b></td><td class="mono">${G.tr}</td><td class="mono">${G.dl}</td><td class="muted">${esc(G.note)}</td></tr>`).join('');
+    return `<h3>From one transistor to a CPU</h3>
+      <div class="llladder">${steps.map((s, k) => `${k ? '<i>→</i>' : ''}<span class="${s[1] && d[s[1]] ? 'ok' : ''}">${s[1] && d[s[1]] ? '✓ ' : ''}${s[0]}</span>`).join('')}</div>
+      <p class="lead">A transistor is a switch that one wire turns on and off. Two of them make a NOT gate, four make a NAND. With NAND alone you can build every other gate, then adders, then an ALU, then memory. The Logic Lab walks that path. The last three steps (control unit, CPU core, multicore) are what your research and products build on the main board.</p>
+      <p>Want to see the transistor itself switch? <button class="btn sm cyan" data-tab="school">🎓 Open Chip School</button></p>
+      <h3>The parts you can unlock</h3><table class="t"><tr><th>Part</th><th>Transistors</th><th>Gate delays</th><th>What it does</th></tr>${rows}</table>
+      <h3>Why "slowest path" matters</h3>
+      <p>Every gate takes a tiny time to switch (a <b>gate delay</b>, a few picoseconds today). A signal has to pass through the longest chain of gates, the <b>critical path</b>, before the next clock tick. More gates in a row means a slower possible clock. That is why real adders use carry-lookahead instead of a long ripple, and why CPUs are split into pipeline stages.</p>
+      <p class="muted">Example: a 4 GHz clock ticks every 0.25 ns. If one gate delay is about 10 ps, at most about 25 gate delays fit between two ticks.</p>`;
+  }
+  function pLogic() {
+    const subs = [['circ', '🧩 Circuits'], ['bin', '🔢 Binary'], ['learn', '📘 Transistor → CPU']];
+    return `<h2>Logic Lab <em>build a computer from NAND gates</em></h2><div class="toolbar"><div class="seg">${subs.map(s => `<button data-act="llSub" data-v="${s[0]}" class="${L.sub === s[0] ? 'on' : ''}">${s[1]}</button>`).join('')}</div></div>
+      ${({ circ: pCirc, bin: pBin, learn: pLearn })[L.sub]()}`;
+  }
+  U.PAGES.logic = pLogic;
+  U.STATIC = Object.assign(U.STATIC || {}, { logic: 1 });
+  if (U.HELP) U.HELP.logic = ['Build real logic circuits, starting from only NAND gates. Every circuit you finish unlocks it as a part for the next level.', 'Each finished circuit pays RP once and adds +1% to your research speed for good (+0.5% more if you meet the part target ★).', 'The Binary page teaches how bits make numbers; the Transistor → CPU page shows how it all adds up to a processor.'];
+
+  const go = () => U.page();
+  const snap = () => { L.undo.push(JSON.stringify(work())); if (L.undo.length > 40) L.undo.shift(); };
+  const resetLv = () => { L.sel = null; L.pick = null; L.mv = false; L.live = []; L.st = {}; L.msg = null; L.hint = false; L.undo = []; };
+  function freeSpot(c, h) {
+    for (let x = 170; x <= 650; x += 130) for (let y = 20; y <= h - 90; y += 100) if (!c.g.some(g => Math.abs(g.x - x) < 100 && Math.abs(g.y - y) < 95)) return [x, y];
+    return [170 + (c.g.length * 23) % 400, 20 + (c.g.length * 37) % Math.max(40, h - 100)];
+  }
+  const clampPos = (g, h) => { const q = geo(g); g.x = Math.round(Math.max(100, Math.min(W - 110 - q.w, g.x)) / 10) * 10; g.y = Math.round(Math.max(4, Math.min(h - q.h - 16, g.y)) / 10) * 10; };
+  Object.assign(U.ACT, {
+    llSub: (el) => { L.sub = el.dataset.v; go(); },
+    llLv: (el) => { L.lv = el.dataset.v; resetLv(); go(); },
+    llHint: () => { L.hint = true; go(); },
+    llIn: (el) => { const k = +el.dataset.k; L.live[k] = L.live[k] ? 0 : 1; go(); },
+    llRow: (el) => { L.live = el.dataset.v.split('').map(Number); go(); },
+    llAdd: (el) => { const c = work(), l = lv(); snap(); const id = 'g' + (++c.n), p = freeSpot(c, canH(l)); c.g.push({ id, t: el.dataset.t, x: p[0], y: p[1] }); L.sel = id; L.mv = false; L.pick = null; L.msg = { k: 'info', t: el.dataset.t + ' added. Drag it into place (or tap ✋ Move, then a spot), then wire it.' }; go(); },
+    llSel: (el) => { if (performance.now() - (L.dragEnd || 0) < 350) return; L.sel = L.sel === el.dataset.n ? null : el.dataset.n; L.mv = false; go(); },
+    llBg: () => { const c = work(), g = L.sel && c.g.find(x => x.id === L.sel);
+      if (g && L.mv && L.pt) { snap(); const q = geo(g); g.x = L.pt[0] - q.w / 2; g.y = L.pt[1] - q.h / 2; clampPos(g, canH(lv())); L.mv = false; }
+      else { L.sel = null; L.pick = null; L.mv = false; } go(); },
+    llMove: () => { L.mv = !L.mv; go(); },
+    llDel: () => { const c = work(); if (!L.sel) return; snap(); c.g = c.g.filter(g => g.id !== L.sel); c.w = c.w.filter(w => w.a !== L.sel && w.b !== L.sel); L.sel = null; L.mv = false; L.st = {}; go(); },
+    llWire: (el) => { const c = work(); snap(); c.w.splice(+el.dataset.k, 1); L.st = {}; L.msg = { k: 'info', t: 'Wire removed. (↶ Undo brings it back.)' }; go(); },
+    llPort: (el) => { const c = work(), n = el.dataset.n, p = +el.dataset.p, k = el.dataset.k;
+      if (!L.pick || L.pick.k === k) { L.pick = (L.pick && L.pick.n === n && L.pick.p === p && L.pick.k === k) ? null : { n, p, k }; L.sel = null; L.mv = false; go(); return; }
+      const src = k === 'out' ? { n, p } : L.pick, dst = k === 'in' ? { n, p } : L.pick;
+      snap(); c.w = c.w.filter(w => !(w.b === dst.n && w.bi === dst.p)); c.w.push({ a: src.n, ao: src.p, b: dst.n, bi: dst.p }); L.pick = null; L.st = {}; L.msg = null; go(); },
+    llUndo: () => { if (!L.undo.length) return; SE.logic().work[lv().id] = JSON.parse(L.undo.pop()); L.sel = null; L.pick = null; L.st = {}; go(); },
+    llClear: () => { snap(); const c = work(); c.g = []; c.w = []; L.sel = null; L.pick = null; L.st = {}; L.msg = { k: 'info', t: 'Cleared. (↶ Undo brings it back.)' }; go(); },
+    llSubmit: () => { const r = SE.logicSubmit(lv().id, work()); L.msg = { k: r.ok ? 'ok' : 'bad', t: r.msg }; if (r.ok && (r.first || r.star)) U.refresh(true); else go(); },
+    llBit: (el) => { const k = +el.dataset.k; L.bin.bits[k] ^= 1; const val = L.bin.bits.reduce((a, x) => a * 2 + x, 0);
+      if (val === L.bin.tgt) { L.bin.ok = true; const rp = SE.logicBinDone(); if (rp) H.toast('✔ ' + L.bin.tgt + ' = ' + L.bin.bits.join('') + '  (+' + rp + ' RP)', 'good'); U.refresh(true); } else go(); },
+    llBinNext: () => { L.bin = null; go(); }
+  });
+
+  // dragging parts (mouse and touch); a tap on an empty spot is remembered for ✋ Move
+  const svgPt = (svgEl, e) => { const m = svgEl.getScreenCTM(); if (!m) return null; const p = svgEl.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(m.inverse()); return [q.x, q.y]; };
+  document.addEventListener('pointerdown', (e) => {
+    const svgEl = e.target.closest && e.target.closest('#llSvg'); if (!svgEl || U.tab !== 'logic') return;
+    L.pt = svgPt(svgEl, e);
+    const gEl = e.target.closest('[data-drag]'); if (!gEl || e.target.closest('[data-act="llPort"]')) return;
+    const c = work(), g = c.g.find(x => x.id === gEl.dataset.drag), p0 = L.pt; if (!g || !p0) return;
+    const ox = g.x, oy = g.y, h = canH(lv()); let moved = false, snapped = false;
+    const mv = (ev) => { const cv = document.getElementById('llSvg'); const p = cv && svgPt(cv, ev); if (!p) return;
+      const dx = p[0] - p0[0], dy = p[1] - p0[1]; if (!moved && Math.hypot(dx, dy) < 6) return;
+      if (!snapped) { L.undo.push(JSON.stringify(Object.assign({}, c, { g: c.g.map(x => x.id === g.id ? Object.assign({}, x, { x: ox, y: oy }) : x) }))); snapped = true; }
+      moved = true; g.x = ox + dx; g.y = oy + dy; clampPos(g, h); L.sel = g.id; const box = document.getElementById('llCanvas'); if (box) box.innerHTML = svg(); ev.preventDefault(); };
+    const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); if (moved) { L.dragEnd = performance.now(); L.mv = false; go(); } };
+    window.addEventListener('pointermove', mv, { passive: false }); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (U.tab !== 'logic' || L.sub !== 'circ') return; const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && L.sel) { e.preventDefault(); U.ACT.llDel(); }
+    else if (e.key === 'Escape' && (L.sel || L.pick)) { L.sel = null; L.pick = null; L.mv = false; go(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); U.ACT.llUndo(); }
+  });
+  (function () {
+    const tabs = document.getElementById('tabs'), views = document.getElementById('view-research');
+    if (tabs && !tabs.querySelector('[data-tab="logic"]')) { const bt = document.createElement('button'); bt.dataset.tab = 'logic'; bt.innerHTML = '<i>🔌</i><small>Logic Lab</small>'; tabs.insertBefore(bt, tabs.querySelector('[data-tab="research"]')); }
+    if (views && !document.getElementById('view-logic')) { const v = document.createElement('div'); v.id = 'view-logic'; v.className = 'view page'; views.parentNode.insertBefore(v, views); }
+  })();
+  SE.TIPS_EXTRA = (SE.TIPS_EXTRA || []).concat([
+    [['NAND'], 'nand', 'NAND gate: "not AND". Output is 0 only when both inputs are 1. 4 transistors in CMOS, and every other gate can be built from it.'],
+    [['half adder'], 'halfadd', 'Half adder: adds two bits. Sum = A XOR B, carry = A AND B.'],
+    [['full adder', 'full adders'], 'fulladd', 'Full adder: adds two bits plus a carry coming in. Chain them to add numbers of any width.'],
+    [['multiplexer', 'multiplexers', 'MUX'], 'mux', 'Multiplexer (MUX): a switch made of gates. A select bit chooses which input goes to the output.'],
+    [['latch', 'latches'], 'latch', 'Latch: a loop of gates that remembers one bit while the power is on. A row of latches makes a register.'],
+    [['truth table'], 'truthtab', 'Truth table: every possible input with the output a circuit must give. A circuit is correct only if every row matches.'],
+    [['gate delay', 'gate delays'], 'gatedelay', 'Gate delay: the tiny time a gate needs to switch (picoseconds today). Signals must pass the slowest chain of gates before the next clock tick.'],
+    [['critical path'], 'critpath', 'Critical path: the slowest chain of gates in a circuit. It sets the highest clock speed the circuit can run at.'],
+    [['ripple-carry', 'ripple carry'], 'ripple', 'Ripple-carry adder: each bit waits for the carry from the bit to its right. Simple but slow for wide numbers; carry-lookahead fixes that.']
+  ]);
+})();
+
+} catch (e) { console.error("js/logiclab.js", e); }
 
 /* ==== js/partguide.js ==== */
 try {
