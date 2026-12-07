@@ -1,4 +1,4 @@
-/* Silicon Empire phone build: 88 scripts joined in index.html order (pwa/build.js) */
+/* Silicon Empire phone build: 89 scripts joined in index.html order (pwa/build.js) */
 
 /* ==== js/data.js ==== */
 try {
@@ -12120,6 +12120,7 @@ try {
     } }
   ];
   U.SCHOOL = L;
+  U.csKit = { photo, diagram, mech, intuition, summary, check, C };
 
   /* ---------------------------------------------------------------- the page */
   function pSchool() {
@@ -12189,6 +12190,228 @@ try {
 
 } catch (e) { console.error("js/chipschool.js", e); }
 
+/* ==== js/bocschool.js ==== */
+try {
+/* ============================================================================
+ * SILICON EMPIRE - 🎓 Chip School: 6 extra lessons based on Harry Veendrick,
+ *  "Bits on Chips" (3rd ed., Springer 2026). Loaded right after chipschool.js and
+ *  inserted before its course-summary lesson. Same teaching format (intuition ->
+ *  photos/diagrams -> mechanism -> hands-on simulator -> checkpoint -> summary).
+ *    1. A chip is a city (floor plan)            ch. 2.6
+ *    2. From sound to bits: analog-to-digital    ch. 3.5
+ *    3. Memory: registers to flash, DRAM refresh ch. 6
+ *    4. Clocks, latches and flip-flops           ch. 5.4
+ *    5. Testing, yield and chiplets (Poisson)    ch. 12
+ *    6. Packaging and heat (Tj = Ta + P x Rja)   ch. 14, 11
+ *  Explained in our own words; teaching numbers are marked SIMPLIFIED.
+ * ==========================================================================*/
+(function () {
+  const U = window.UI; if (!U || !U.SCHOOL || !U.csKit) return;
+  const H = U.h, esc = H.esc, K = U.csKit, C = K.C, { photo, diagram, mech, intuition, summary, check } = K;
+  const src = (ch) => `<p class="bc-src">📕 Based on Harry Veendrick, <i>Bits on Chips</i>, 3rd edition (Springer, 2026), ${ch}. Explained in our own words.</p>`;
+  const sim = (title, body) => `<div class="cs-sim"><h4>🧪 TRY IT · ${title}</h4>${body}</div>`;
+  const seg = (act, cur, opts) => `<div class="seg">${opts.map(o => `<button data-act="${act}" data-v="${o[0]}" class="${String(cur) === String(o[0]) ? 'on' : ''}">${o[1]}</button>`).join('')}</div>`;
+  const fmtN = (n) => Math.round(n).toLocaleString('en-US');
+
+  /* ---------------------------------------------------------------- 1. city */
+  const CITY = [
+    ['p1', 'Processor 1', 90, 70, 150, 100, '#00E5FF', '🏭 Can factory', 'Turns raw material into products: aluminium sheets become cans.', 'A processor block turns incoming data into results: adding, multiplying, encoding.'],
+    ['m1', 'Memory 1', 280, 70, 120, 100, '#FF00C8', '📦 Storehouse', 'Holds products for weeks until the next factory needs them.', 'A larger on-chip memory keeps results until another block asks for them.'],
+    ['p2', 'Processor 2', 440, 70, 130, 100, '#00E5FF', '🥤 Filling factory', 'Takes the stored cans, fills, seals and packs them.', 'A second processor block works on data that the first one produced.'],
+    ['m2', 'Memory 2', 440, 210, 130, 90, '#FF00C8', '🛒 Supermarket', 'Small stock that stays only a short time, close to the customers.', 'A small, fast memory (a buffer or cache) right next to the block that uses it.'],
+    ['bus', 'Buses', 90, 210, 310, 90, '#B6FF00', '🛣️ Roads and highways', 'Streets inside a district, highways between districts. Too little road = traffic jams.', 'Local buses connect nearby blocks, global buses cross the chip. A slow or busy bus holds everything up.'],
+    ['pwr', 'Power grid', 0, 0, 0, 0, '#FFC940', '⚡ Electricity, water and gas', 'Every building needs supply lines, fed from terminals at the city edge.', 'A mesh of supply (VDD) and ground wires runs over the whole chip, fed through power pads at the edge.'],
+    ['io', 'I/O pads', 0, 0, 0, 0, '#8a98a8', '✈️ Ports, stations and airports', 'Long-distance transport to other cities.', 'The pads around the edge carry signals to other chips on the board (memory, screen, network).'],
+    ['clk', 'Clock', 0, 0, 0, 0, '#ff6a6a', '🚦 Traffic lights', 'They carry nothing, but decide when everything is allowed to move.', 'The clock signal carries no data, but tells every block when to take the next step, so data never collides.']
+  ];
+  function citySvg() {
+    const sel = C.city || 'p1', on = (id) => sel === id;
+    let s = `<svg viewBox="0 0 660 380" class="cs-svg bc-city"><rect x="20" y="20" width="620" height="340" rx="10" fill="#0b1118" stroke="#2a3646" stroke-width="2"/>`;
+    // power grid
+    s += `<g data-act="bcCity" data-v="pwr" class="bc-hit">`; for (let x = 60; x < 640; x += 40) s += `<line x1="${x}" y1="30" x2="${x}" y2="350" stroke="#FFC940" stroke-opacity="${on('pwr') ? .55 : .12}" stroke-width="${on('pwr') ? 2.5 : 1.5}"/>`; s += `<rect x="20" y="20" width="620" height="10" fill="transparent"/></g>`;
+    // pads
+    s += `<g data-act="bcCity" data-v="io" class="bc-hit">`; for (let x = 40; x < 630; x += 30) { s += `<rect x="${x}" y="22" width="14" height="10" fill="${on('io') ? '#dfe8f0' : '#4c5866'}"/><rect x="${x}" y="348" width="14" height="10" fill="${on('io') ? '#dfe8f0' : '#4c5866'}"/>`; } for (let y = 50; y < 340; y += 30) { s += `<rect x="22" y="${y}" width="10" height="14" fill="${on('io') ? '#dfe8f0' : '#4c5866'}"/><rect x="628" y="${y}" width="10" height="14" fill="${on('io') ? '#dfe8f0' : '#4c5866'}"/>`; } s += '</g>';
+    CITY.filter(c => c[4]).forEach(c => { const [id, nm, x, y, w, h, col] = c;
+      s += `<g data-act="bcCity" data-v="${id}" class="bc-hit"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${col}" fill-opacity="${on(id) ? .3 : .1}" stroke="${col}" stroke-width="${on(id) ? 3 : 1.5}"/>`;
+      if (id === 'bus') { for (let k = 0; k < 4; k++) s += `<line x1="${x + 10}" y1="${y + 22 + k * 15}" x2="${x + w - 10}" y2="${y + 22 + k * 15}" stroke="${col}" stroke-width="3" stroke-opacity=".7"/>`; }
+      s += `<text x="${x + w / 2}" y="${y + h / 2 + 5}" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">${nm}</text></g>`; });
+    // clock tree
+    s += `<g data-act="bcCity" data-v="clk" class="bc-hit"><rect x="590" y="215" width="40" height="80" fill="transparent"/><path d="M610 290 V250 M610 250 H590 M610 250 H630 M590 250 V230 M630 250 V230" stroke="#ff6a6a" stroke-width="${on('clk') ? 4 : 2}" fill="none"/><circle cx="610" cy="290" r="7" fill="#ff6a6a"/><text x="610" y="320" fill="#ff9a9a" font-size="12" text-anchor="middle">clock</text></g>`;
+    // a few wires between blocks
+    s += `<path d="M240 120 H280 M400 120 H440 M505 170 V210" stroke="#B6FF00" stroke-width="3" stroke-opacity=".6"/></svg>`;
+    return s;
+  }
+  function lCity() {
+    const c = CITY.find(x => x[0] === (C.city || 'p1'));
+    return intuition({ what: 'A chip is a carefully planned "city" of building blocks: processors, memories, connections, a power supply, a clock and pads to the outside world.', why: 'Where the blocks go decides how far data travels, how fast the chip runs and how much power it wastes. Planning this is called the <b>floor plan</b>.', like: 'A new city of one million people, planned from scratch: factories, storehouses, shops, roads, power and traffic lights.', limit: 'A city grows over centuries and can be rebuilt; a chip\'s plan is frozen forever once it is printed, and a modern chip can have more than 200 blocks.', real: 'Blocks (also called cores or IP) are designed separately or taken from a library, then placed and wired in the smallest possible silicon area.' })
+      + `<div class="cs-gal">${photo('die4004.jpg', 'The Intel 4004 die (1971): you can see its districts - registers, ALU, control logic and the pads around the edge.')}${photo('gpudie.jpg', 'A modern GPU die: hundreds of repeated blocks, like identical neighbourhoods (Fritzchens Fritz, CC0).')}</div>`
+      + sim('Tap a part of the chip', `${citySvg()}<div class="grid2" style="margin-top:8px"><div class="cs-note"><b>In the city: ${esc(c[7])}</b><br>${esc(c[8])}</div><div class="cs-note" style="border-color:var(--cyan)"><b>On the chip: ${esc(c[1])}</b><br>${esc(c[9])}</div></div>`)
+      + mech(['Data from the pads (the outside world), electrical power, a clock signal.', 'Processors (factories), memories (storehouses and shops), buses (roads), power grid (supply lines), pads (ports and airports), clock (traffic lights).', 'Data enters at a pad, travels a bus to a processor, waits in a memory, moves to the next processor and finally leaves through a pad - one step per clock tick.', 'Blocks that talk a lot are placed close together: shorter wires mean less delay and less power.', 'Long, crowded wires slow the whole chip down. Hot spots appear where many busy blocks sit together.', 'Every chip you design in this game: the board inspector shows the same districts.'])
+      + check('bc_city', 'Which part of a chip is most like the traffic lights in a city?', ['The power grid', 'The clock signal', 'The I/O pads', 'The memory'], 1, 'The clock carries no data, just like traffic lights carry no cars, but it decides when every block may move its data.')
+      + summary(['A chip is a planned city of blocks joined by buses, fed by a power grid and paced by a clock.', 'floor plan, block (core / IP), bus, pad, power grid, clock', 'Put blocks that talk a lot close together.', 'Phone and PC chips: CPU cores, GPU, caches, memory controller and modem each have their own "district".', '"The wires are free." In modern chips wires often cost more delay and power than the transistors.'])
+      + src('chapter 2.6, "Similarity between chip floor plan and city plan"');
+  }
+
+  /* ---------------------------------------------------------------- 2. analog to digital */
+  function adcSvg(bits, n) {
+    const W = 640, Hh = 240, x0 = 30, w = 590, mid = 120, amp = 95, periods = 2, Lv = Math.pow(2, bits);
+    const q = (v) => { const k = Math.round((v + 1) / 2 * (Lv - 1)); return k / (Lv - 1) * 2 - 1; };
+    let sine = '', st = '', dots = '', err = 0, cnt = 0;
+    for (let i = 0; i <= 200; i++) { const t = i / 200, v = Math.sin(2 * Math.PI * periods * t); sine += (i ? 'L' : 'M') + (x0 + t * w).toFixed(1) + ' ' + (mid - v * amp).toFixed(1); }
+    const N = n * periods;
+    for (let k = 0; k < N; k++) { const t0 = k / N, t1 = (k + 1) / N, v = q(Math.sin(2 * Math.PI * periods * t0)), y = (mid - v * amp).toFixed(1);
+      st += (k ? 'L' : 'M') + (x0 + t0 * w).toFixed(1) + ' ' + y + ' L' + (x0 + t1 * w).toFixed(1) + ' ' + y;
+      dots += `<circle cx="${(x0 + t0 * w).toFixed(1)}" cy="${y}" r="4" fill="#FF00C8"/>`;
+      for (let j = 0; j < 10; j++) { const tt = t0 + (t1 - t0) * j / 10, d = Math.sin(2 * Math.PI * periods * tt) - v; err += d * d; cnt++; } }
+    let grid = ''; if (Lv <= 16) for (let k = 0; k < Lv; k++) { const y = (mid - (k / (Lv - 1) * 2 - 1) * amp).toFixed(1); grid += `<line x1="${x0}" y1="${y}" x2="${x0 + w}" y2="${y}" stroke="#1d2a38"/><text x="${x0 - 4}" y="${+y + 4}" fill="#4c5866" font-size="10" text-anchor="end">${k.toString(2).padStart(bits, '0')}</text>`; }
+    return { svg: `<svg viewBox="0 0 ${W} ${Hh}" class="cs-svg">${grid}<path d="${sine}" fill="none" stroke="#00E5FF" stroke-width="2.5" stroke-opacity=".8"/><path d="${st}" fill="none" stroke="#B6FF00" stroke-width="2.5"/>${dots}</svg>`, rms: Math.sqrt(err / cnt), Lv };
+  }
+  function lAdc() {
+    const bits = C.adcB || 3, n = C.adcN || 8, r = adcSvg(bits, n), qe = 50 / (r.Lv - 1), rate = n * 1000 * bits;
+    return intuition({ what: 'Sound, light and temperature are <b>analog</b>: they change smoothly. Chips work with <b>digital</b> numbers. An analog-to-digital converter (ADC) measures the signal at fixed moments and writes each measurement as a binary number.', why: 'Every microphone, camera, phone call and sensor goes through an ADC. Afterwards a DAC turns the numbers back into sound or pictures.', like: 'Taking photos of a moving dancer: more photos per second and sharper photos give a truer copy.', limit: 'Photos capture everything in the frame; an ADC captures only one number per sample, and anything that happens between samples is lost.', real: 'Two settings decide the quality: the <b>sample rate</b> (how often you measure) and the <b>number of bits</b> (how many levels each measurement can have: n bits = 2ⁿ levels).' })
+      + sim('Digitise a sound wave', `<div class="toolbar"><span class="stat">Bits per sample</span>${seg('bcAdcB', bits, [[1, '1'], [2, '2'], [3, '3 (book example)'], [4, '4'], [8, '8'], [16, '16 (CD)']])}</div>
+        <div class="toolbar"><span class="stat">Samples per wave</span>${seg('bcAdcN', n, [[2, '2'], [4, '4'], [8, '8'], [16, '16'], [32, '32']])}</div>
+        ${r.svg}<p><span class="c">Blue</span> = the real sound. <span class="m">Pink dots</span> = the measurements. <span class="a">Green</span> = what the chip stores and plays back. Levels: <b>${fmtN(r.Lv)}</b>. Rounding error: at most <b class="${qe < 1 ? 'a' : qe < 10 ? 'g' : 'r'}">${qe < 0.01 ? qe.toExponential(1) : qe.toFixed(qe < 1 ? 2 : 1)}%</b> of the wave height. For a 1,000 Hz tone this is <b>${fmtN(n * 1000)}</b> samples/s = <b>${fmtN(rate)}</b> bits/s. <span class="muted">(After the DAC, a filter smooths the green steps back into a curve.)</span></p>
+        ${n <= 2 ? '<p class="cs-note">With only 2 samples per wave you can catch the wave at its zero crossings and record silence. You need MORE than 2 samples for every wave (the Nyquist rule), so CDs sample 44,100 times a second to capture sounds up to about 20,000 Hz.</p>' : ''}`)
+      + `<table class="t"><tr><th>Use</th><th>Sample rate</th><th>Bits</th><th>Data per second</th></tr><tr><td>Phone call (classic)</td><td class="mono">8,000 /s</td><td class="mono">8</td><td class="mono">64 kbit/s</td></tr><tr><td>Music CD (stereo)</td><td class="mono">44,100 /s</td><td class="mono">16</td><td class="mono">1,411 kbit/s</td></tr><tr><td>Studio / hi-res audio</td><td class="mono">96,000 /s</td><td class="mono">24</td><td class="mono">4,608 kbit/s (stereo)</td></tr></table>`
+      + mech(['A smooth (analog) voltage from a microphone or sensor.', 'Sample-and-hold circuit (freezes the voltage), comparators (compare it with reference levels), a clock (sets the sample rate).', 'At every clock tick the voltage is frozen, compared with the levels, and the nearest level is written out as a binary number.', 'More bits → smaller steps → less "staircase" error. Higher sample rate → faster changes are caught.', 'Every extra bit doubles the levels but also the precision the circuit needs. The book notes ADCs today top out around 24 bits.', 'Phones, cameras, cars, medical sensors, music. Bits on Chips: 4-8 bit words in the 1970s, 16 bits in the 1980s-90s.'])
+      + check('bc_adc', 'You want a more faithful recording. Which change helps?', ['Fewer bits, so the file is smaller', 'More bits per sample and a higher sample rate', 'A slower clock', 'Only 2 samples per wave'], 1, 'Accuracy needs both: more bits (finer steps) and more samples per second (catching fast changes). The price is more data to store and process.')
+      + summary(['Analog signals become numbers by sampling them in time and rounding each sample to one of 2ⁿ levels.', 'analog, digital, ADC, DAC, sample rate, bits, quantisation, Nyquist', 'levels = 2^bits · data rate = sample rate × bits × channels', 'Your phone runs this thousands of times a second for every call and photo.', '"More bits always fixes it." If you sample too slowly, extra bits do not bring back what happened between samples.'])
+      + src('chapter 3.5, "Analog-to-digital conversion"');
+  }
+
+  /* ---------------------------------------------------------------- 3. memory */
+  const TAU = 110;
+  function lMem() {
+    const t = C.dt || 0, v = C.dv == null ? 1 : C.dv, q = v ? Math.exp(-t / TAU) : 0, ok = v ? q >= 0.5 : true, read = v ? (q >= 0.5 ? 1 : 0) : 0;
+    const cap = `<svg viewBox="0 0 640 210" class="cs-svg"><text x="20" y="24" fill="#8a98a8" font-size="13">DRAM cell = 1 transistor (the door) + 1 capacitor (the bucket of charge)</text>
+      <line x1="60" y1="60" x2="60" y2="190" stroke="#4c5866" stroke-width="3"/><text x="44" y="200" fill="#8a98a8" font-size="11">bit line</text>
+      <rect x="110" y="95" width="60" height="40" rx="6" fill="#0a1420" stroke="#00E5FF" stroke-width="2"/><text x="140" y="120" fill="#fff" font-size="12" text-anchor="middle">switch</text><line x1="60" y1="115" x2="110" y2="115" stroke="#4c5866" stroke-width="3"/><line x1="170" y1="115" x2="250" y2="115" stroke="#4c5866" stroke-width="3"/>
+      <rect x="250" y="55" width="110" height="130" rx="10" fill="#05080c" stroke="#FF00C8" stroke-width="2"/><rect x="254" y="${181 - 122 * q}" width="102" height="${122 * q}" rx="6" fill="${q >= 0.5 ? '#B6FF00' : '#ff3b3b'}" fill-opacity=".75"/>
+      <line x1="245" y1="${181 - 122 * 0.5}" x2="365" y2="${181 - 122 * 0.5}" stroke="#FFC940" stroke-dasharray="5 4"/><text x="372" y="${185 - 61}" fill="#FFC940" font-size="12">reads as 1 above this line</text>
+      <text x="305" y="200" fill="#dfe8f0" font-size="12" text-anchor="middle">charge ${(q * 100).toFixed(0)}%</text>
+      <text x="420" y="80" fill="#dfe8f0" font-size="14">Since refresh: <tspan fill="#00E5FF" font-weight="700">${t} ms</tspan></text>
+      <text x="420" y="108" fill="#dfe8f0" font-size="14">Stored: ${v} · Read now: <tspan fill="${ok ? '#B6FF00' : '#ff3b3b'}" font-weight="700">${read} ${ok ? '✓' : '✗'}</tspan></text>${ok ? '' : '<text x="420" y="136" fill="#ff3b3b" font-size="14" font-weight="700">DATA LOST: the 1 became a 0</text>'}</svg>`;
+    const rows = [['Registers', 'inside the CPU core', 'a few KB', '< 1 ns', 'flip-flops'], ['L1 / L2 / L3 cache', 'on the CPU chip', 'KB to ~100 MB', '1-15 ns', 'SRAM (6 transistors per bit)'], ['Main memory', 'DIMM sticks / HBM stacks', 'GBs', '~50-100 ns', 'DRAM (1 transistor + 1 capacitor)'], ['SSD storage', 'drive', 'TBs', '~0.1 ms', 'Flash (floating gate / charge trap)'], ['Hard disk', 'drive', 'TBs', '~10 ms', 'magnetic (not a chip)']];
+    return intuition({ what: 'Memory chips store bits. Computers use a <b>hierarchy</b>: a few tiny, very fast memories next to the processor and ever bigger, slower and cheaper ones further away.', why: 'A processor can only work on data that is in its registers, caches or main memory. Waiting for slow memory wastes most of its time, so the hierarchy decides real-world speed.', like: 'Your desk (registers), a shelf in the room (cache), the library downstairs (main memory) and the warehouse across town (storage).', limit: 'You can choose what goes on your desk; caches choose automatically, keeping what was used most often or most recently.', real: 'Three cell types dominate: SRAM (a latch of 6 transistors, fast, big), DRAM (charge in a tiny capacitor, dense, leaks and must be refreshed) and Flash (charge trapped on a floating gate, keeps data with the power off).' })
+      + `<div class="cs-gal">${photo('dram.jpg', 'DRAM memory chips on a module: billions of 1-transistor, 1-capacitor cells.')}${photo('ram4002.jpg', 'Intel 4002 (1971): 320 bits of memory in one chip.')}${photo('nv_p100hbm.jpg', 'High-bandwidth memory: DRAM dies stacked right next to a GPU.')}</div>`
+      + `<table class="t"><tr><th>Level</th><th>Where</th><th>Size</th><th>Access time</th><th>Made from</th></tr>${rows.map(r => `<tr>${r.map((x, i) => `<td class="${i ? 'mono' : ''}">${esc(x)}</td>`).join('')}</tr>`).join('')}</table><p class="muted" style="font-size:12px"><span class="tag syn">SIMPLIFIED</span> typical present-day orders of magnitude.</p>`
+      + sim('Keep a DRAM bit alive', `${cap}<div class="toolbar"><button class="btn cyan" data-act="bcDram" data-v="wait">⏩ Wait 16 ms</button><button class="btn acid" data-act="bcDram" data-v="ref">🔄 Refresh (read + write back)</button><button class="btn" data-act="bcDram" data-v="w1">✍ Write 1</button><button class="btn" data-act="bcDram" data-v="w0">✍ Write 0</button></div>
+        <p class="muted">The charge leaks away a little every millisecond. Refresh before it drops below the line, or the 1 turns into a 0. Real DRAM refreshes every row at least every 64 ms. <span class="tag syn">SIMPLIFIED</span> leak speed.</p>`)
+      + mech(['An address (which cell), data to write, a read or write command, power (and, for DRAM, refresh commands).', 'Cells in a grid of rows (word lines) and columns (bit lines), address decoders, sense amplifiers that detect tiny charges, refresh logic.', 'The decoder opens one row; every cell in that row connects to its bit line; sense amplifiers read the tiny voltages; the chosen bits go out.', 'Smaller cells → more bits per chip but tinier charges → harder to read and quicker to leak.', 'DRAM loses data without refresh; SRAM loses it when power is off; Flash wears out after many thousands of writes.', 'Caches (SRAM), PC and GPU memory (DRAM, HBM), phones and SSDs (Flash).'])
+      + check('bc_mem', 'Why are CPU caches made of SRAM, not DRAM?', ['SRAM is cheaper per bit', 'SRAM is much faster and needs no refresh, even though it takes more area per bit', 'SRAM keeps data with the power off', 'DRAM cannot be put on a chip'], 1, 'An SRAM cell is a latch of 6 transistors: fast and stable while powered, but large. That is fine for a few MB of cache next to the core; gigabytes of main memory use the much denser DRAM.')
+      + summary(['Memory is a hierarchy from tiny fast registers to huge slow storage. SRAM, DRAM and Flash store bits in very different ways.', 'register, cache, SRAM, DRAM, refresh, Flash, floating gate, volatile, non-volatile', 'Closer to the processor = faster, smaller, more expensive per bit.', 'More cache and faster memory often speed a computer up more than a faster clock.', '"RAM keeps my files." DRAM and SRAM are volatile: power off = data gone. Files live in Flash or on disk.'])
+      + src('chapter 6, "Memory circuits and IP"');
+  }
+
+  /* ---------------------------------------------------------------- 4. clock and flip-flop */
+  const FF0 = [0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 0];
+  function lClock() {
+    const D = C.ffD || (C.ffD = FF0.slice()), n = D.length, ck = (k) => k % 2, ql = [], qf = [];
+    for (let k = 0; k < n; k++) { ql[k] = ck(k) ? D[k] : (k ? ql[k - 1] : 0); qf[k] = ck(k) ? (k ? D[k - 1] : 0) : (k ? qf[k - 1] : 0); }
+    const x0 = 120, sw = 30, row = (y, arr, col, lab, act) => { let p = ''; arr.forEach((v, k) => { const yy = y + (v ? 0 : 30); p += (k ? 'L' : 'M') + (x0 + k * sw) + ' ' + yy + ' L' + (x0 + (k + 1) * sw) + ' ' + yy; });
+      let hits = ''; if (act) arr.forEach((v, k) => { hits += `<rect x="${x0 + k * sw}" y="${y - 6}" width="${sw}" height="42" fill="transparent" data-act="bcFF" data-i="${k}" class="bc-hit"><title>Tap to flip D here</title></rect>`; });
+      return `<text x="10" y="${y + 21}" fill="${col}" font-size="13" font-weight="700">${lab}</text><path d="${p}" fill="none" stroke="${col}" stroke-width="3"/>${hits}`; };
+    let edges = ''; for (let k = 1; k < n; k += 2) edges += `<line x1="${x0 + k * sw}" y1="15" x2="${x0 + k * sw}" y2="255" stroke="#FFC940" stroke-opacity=".35" stroke-dasharray="3 4"/>`;
+    const svg = `<svg viewBox="0 0 620 270" class="cs-svg">${edges}${row(20, D.map((v, k) => ck(k)), '#FFC940', 'Clock', false)}${row(80, D, '#00E5FF', 'D (data)', true)}${row(140, ql, '#FF00C8', 'Latch Q', false)}${row(200, qf, '#B6FF00', 'Flip-flop Q', false)}</svg>`;
+    return intuition({ what: 'Most chips are <b>synchronous</b>: a clock signal ticks billions of times a second and every block moves its results only on a tick. <b>Latches</b> and <b>flip-flops</b> hold the results between ticks.', why: 'Gates need different times to settle. Without the clock, half-finished answers would race ahead and mix with old ones.', like: 'Traffic lights: the cars (data) may only cross on green, so they never crash in the junction.', limit: 'Traffic lights wait for slow cars to clear; a clock does not wait, so the slowest path of gates must always finish before the next tick.', real: 'A latch is two inverters in a feedback loop: it keeps whatever state it was forced into. A flip-flop is two latches (master and slave) that take in new data only at the clock edge and hold it for one full clock period.' })
+      + `<div class="cs-gal">${photo('crystal.jpg', 'A quartz crystal: the "heartbeat" that the chip\'s clock is made from.')}${diagram(`<svg viewBox="0 0 400 190" class="cs-svg"><rect x="20" y="40" width="140" height="110" rx="10" fill="#0a1420" stroke="#00E5FF" stroke-width="2"/><text x="90" y="30" fill="#00E5FF" font-size="13" text-anchor="middle">MASTER latch</text><rect x="240" y="40" width="140" height="110" rx="10" fill="#0a1420" stroke="#B6FF00" stroke-width="2"/><text x="310" y="30" fill="#B6FF00" font-size="13" text-anchor="middle">SLAVE latch</text><path d="M50 95 l25 -15 v30 z M130 95 l-25 -15 v30 z" fill="none" stroke="#dfe8f0" stroke-width="2"/><path d="M270 95 l25 -15 v30 z M350 95 l-25 -15 v30 z" fill="none" stroke="#dfe8f0" stroke-width="2"/><line x1="160" y1="95" x2="240" y2="95" stroke="#dfe8f0" stroke-width="2"/><text x="200" y="85" fill="#FFC940" font-size="11" text-anchor="middle">pass gate</text><text x="200" y="175" fill="#8a98a8" font-size="11" text-anchor="middle">clock low: master samples · clock high: slave copies</text></svg>`, 'A flip-flop = two latches. Each latch keeps its value with two inverters feeding each other.')}</div>`
+      + sim('Latch vs flip-flop', `${svg}<p>Tap the <b class="c">D</b> line to change the data. The <b class="m">latch</b> is transparent while the clock is high: every wiggle of D goes straight through. The <b class="a">flip-flop</b> only takes the value D had just before each rising edge (gold dashed lines) and holds it for a whole clock period, so glitches in between are ignored.</p><div class="toolbar"><button class="btn" data-act="bcFFr">↺ Reset pattern</button><button class="btn cyan" data-tab="logic">🔌 Build a latch in the Logic Lab</button></div>`)
+      + mech(['Data from logic gates, the clock signal.', 'Latches (2 inverters + pass gates), flip-flops (master + slave latch), the clock tree that delivers the clock everywhere at the same moment.', 'Clock low: the master copies D. Clock rises: the master locks, the slave copies the master to Q. Q stays fixed for the whole period while the gates compute the next value.', 'Slowest gate path longer than one clock period → the flip-flop catches a half-finished value → wrong answer. That sets the maximum clock frequency.', 'Clock skew (the tick arriving at slightly different times) and glitches; the clock network itself burns a large share of chip power.', 'Every register in every CPU and GPU; pipelines are rows of flip-flops between stages of logic.'])
+      + check('bc_ff', 'A chip runs at 2 GHz. How long do the gates between two rows of flip-flops have to finish their work?', ['2 ns', '0.5 ns', '2 µs', 'As long as they need'], 1, 'One period = 1 / 2,000,000,000 s = 0.5 ns. If the slowest path takes longer, the clock must slow down or the work must be split into more pipeline stages.')
+      + summary(['A clock paces the chip; flip-flops capture results on each tick and hold them for one period.', 'synchronous, clock, edge, latch, flip-flop, master, slave, setup time, pipeline', 'clock period T = 1 / f; the slowest path must be shorter than T', 'Overclocking works until the slowest path no longer fits in one period - then the chip makes errors.', '"A latch and a flip-flop are the same." A latch passes data the whole time the clock is high; a flip-flop only at the edge.'])
+      + src('chapter 5.4, "Synchronous designs and flip-flops"');
+  }
+
+  /* ---------------------------------------------------------------- 5. testing, yield and chiplets */
+  function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+  function wafer(A, D0, seed, chip) {
+    const R = 150, Re = R - 3, s = Math.sqrt(chip ? A / 4 : A), sc = 400 / 300, defects = Math.round(D0 * Math.PI * 15 * 15), r = rng(seed), pts = [];
+    for (let i = 0; i < defects; i++) { const a = r() * 2 * Math.PI, rr = R * Math.sqrt(r()); pts.push([rr * Math.cos(a), rr * Math.sin(a)]); }
+    const n = Math.ceil(2 * R / s) + 1, off = -n * s / 2, dies = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = off + i * s, y = off + j * s, c = [[x, y], [x + s, y], [x, y + s], [x + s, y + s]];
+      if (c.every(([a, b]) => a * a + b * b <= Re * Re)) dies.push({ x, y, bad: false }); }
+    pts.forEach(([px, py]) => { const i = Math.floor((px - off) / s), j = Math.floor((py - off) / s); const d = dies.find(q => Math.abs(q.x - (off + i * s)) < 1e-6 && Math.abs(q.y - (off + j * s)) < 1e-6); if (d) d.bad = true; });
+    const good = dies.filter(d => !d.bad).length, X = (v) => (200 + v * sc).toFixed(1), S = (s * sc).toFixed(2);
+    let svg = `<svg viewBox="0 0 400 400" class="cs-svg" style="max-width:420px"><circle cx="200" cy="200" r="${R * sc}" fill="#1a1f2a" stroke="#8a98a8" stroke-width="2"/>`;
+    dies.forEach(d => { svg += `<rect x="${X(d.x)}" y="${X(d.y)}" width="${S}" height="${S}" fill="${d.bad ? '#ff3b3b' : '#2fbf71'}" fill-opacity="${d.bad ? .85 : .55}" stroke="#05080c" stroke-width="${dies.length > 1500 ? .3 : .8}"/>`; });
+    pts.forEach(([a, b]) => { svg += `<circle cx="${X(a)}" cy="${X(b)}" r="1.6" fill="#FFC940"/>`; });
+    return { svg: svg + '<rect x="196" y="392" width="8" height="8" fill="#05080c"/></svg>', total: dies.length, good, defects };
+  }
+  function lYield() {
+    const A = C.yA || 100, D0 = C.yD || 0.2, chip = !!C.yC, seed = C.yS || 7, w = wafer(A, D0, seed, chip), theory = Math.exp(-D0 * (chip ? A / 4 : A) / 100);
+    const sys = chip ? Math.floor(w.good / 4) : w.good, waferCost = 17000, cost = sys ? waferCost / sys : 0;
+    const mono = chip ? wafer(A, D0, seed, false) : w;
+    return intuition({ what: 'Not every chip on a wafer works. Tiny defects (a dust particle, a crystal flaw, a mis-printed line) kill the die they land on. <b>Yield</b> is the share of dies that pass testing.', why: 'Yield decides cost: a wafer costs the same whether 90% or 30% of its chips work. Big chips suffer most.', like: 'Raindrops falling on a tiled floor: with small tiles most stay dry; with huge tiles almost every tile gets hit.', limit: 'Real defects are not perfectly random: they cluster, and some losses come from design or process problems (systematic yield), not particles.', real: 'The book uses the Poisson model: random-defect yield Y = e<sup>−D₀·A</sup>, with D₀ the defects per cm² and A the die area. Smaller dies win twice: higher yield AND more dies per wafer.' })
+      + `<div class="cs-gal">${photo('waferdies.jpg', 'Dies on a wafer (Eclipse, CC BY-SA 3.0).')}${photo('prober.jpg', 'A wafer prober: needles on a probe card touch every die and run tests before the wafer is cut (GUCCIN, CC BY-SA 3.0).')}</div>`
+      + sim('Make a 300 mm wafer', `<div class="toolbar"><span class="stat">Die size</span>${seg('bcYA', A, [[50, '50 mm² (phone chip)'], [100, '100'], [200, '200'], [400, '400 (big CPU)'], [800, '800 (AI GPU)']])}</div>
+        <div class="toolbar"><span class="stat">Defects per cm²</span>${seg('bcYD', D0, [[0.05, '0.05 mature'], [0.1, '0.1'], [0.2, '0.2'], [0.5, '0.5 new process']])}</div>
+        <div class="toolbar"><button class="btn ${chip ? 'magenta' : ''}" data-act="bcYC">🧩 Chiplets: ${chip ? 'ON (4 small dies per chip)' : 'OFF (one big die)'}</button><button class="btn" data-act="bcYS">🎲 New wafer</button></div>
+        <div class="grid2"><div style="text-align:center">${w.svg}<div class="muted" style="font-size:12px"><span style="color:#2fbf71">■</span> good · <span class="r">■</span> hit by a defect · <span class="g">•</span> defect (${fmtN(w.defects)})</div></div>
+        <div><table class="kv"><tr><td>${chip ? 'Chiplets' : 'Dies'} on the wafer</td><td class="mono">${fmtN(w.total)}</td></tr><tr><td>Good ${chip ? 'chiplets' : 'dies'}</td><td class="mono a">${fmtN(w.good)} (${(w.good / Math.max(1, w.total) * 100).toFixed(0)}%)</td></tr><tr><td>Poisson model e<sup>−D₀A</sup></td><td class="mono">${(theory * 100).toFixed(0)}%</td></tr><tr><td><b>Working ${A} mm² chips</b></td><td class="mono c"><b>${fmtN(sys)}</b></td></tr>${chip ? `<tr><td>Same wafer as one big die</td><td class="mono">${fmtN(mono.good)} chips</td></tr>` : ''}<tr><td>Cost per working chip <span class="tag syn">SIMPLIFIED</span></td><td class="mono g">$${fmtN(cost)}</td></tr></table>
+        <p class="muted" style="font-size:12px">Assumes a $17,000 leading-edge wafer and 3 mm lost at the edge. ${chip ? 'Chiplets: bad pieces are thrown away one by one, and good ones are combined 4 at a time. Joining them in an advanced package costs extra (not counted here).' : 'Turn chiplets on and compare the 800 mm² chip.'}</p></div></div>`)
+      + mech(['Finished wafers, a defect density D₀ from the fab, the die area A from the designers.', 'Probe card and tester (wafer test), then a final test of every packaged chip; test patterns designed in from the start (design-for-test).', 'Each die is probed and tested; failing dies are marked and thrown away after sawing; good dies are packaged and tested again.', 'Bigger die → exponentially more likely to catch a defect. New process → high D₀ that falls as the fab learns.', 'Tests cannot try every possible state of a billion-transistor chip, so test coverage is never 100%. Some failures only show up later (failure analysis).', 'This is why AMD and Intel moved to chiplets, and why AI GPUs at the reticle limit are so expensive.'])
+      + check('bc_yield', 'D₀ = 0.2 defects/cm². What is the random-defect yield of a 100 mm² (1 cm²) die?', ['about 98%', 'about 82%', 'about 50%', 'about 20%'], 1, 'Y = e^(−0.2 × 1) = 0.82. The same process gives e^(−0.2 × 8) ≈ 20% for an 800 mm² die - which is why chiplets help.')
+      + summary(['Random defects kill dies; the chance grows exponentially with die area. Testing finds and removes the bad ones.', 'yield, defect density D₀, die area, wafer test, probe card, final test, chiplet', 'Y = Ys · e^(−D₀·A) (Poisson model)', 'Small chips and chiplets are cheaper per working chip; giant AI chips cost a fortune partly because of yield.', '"A bad die means a bad wafer." Each die is judged on its own; one wafer gives many good and some bad chips.'])
+      + src('chapter 12, "Testing and yield" (section 12.3 and 12.5 on chiplets)');
+  }
+
+  /* ---------------------------------------------------------------- 6. packaging and heat */
+  const PCHIP = [['4004', 'Intel 4004 (1971)', 1], ['p5', 'Pentium (1993)', 15], ['desk', 'Desktop CPU (2024)', 150], ['ai', 'AI GPU (2024)', 700]];
+  const PCOOL = [['dip', 'Plastic DIP, no heatsink', 60], ['bga', 'BGA, no heatsink', 20], ['sink', 'BGA + small heatsink', 4], ['tower', 'Big air cooler', 0.35], ['liq', 'Liquid cold plate', 0.07]];
+  function lPkg() {
+    const ch = PCHIP.find(x => x[0] === (C.pkC || 'p5')), co = PCOOL.find(x => x[0] === (C.pkK || 'sink')), Ta = 25, Tj = Ta + ch[2] * co[2], hot = Tj > 100, pctH = Math.min(100, (Tj - 0) / 150 * 100);
+    const eras = [['1970s', 'DIP', 'Two rows of legs pushed through holes in the board (through-hole). 16-40 pins.', 'cpu4004.jpg', 'The Intel 4004 in a ceramic DIP package.'], ['1980s-90s', 'PGA and QFP', 'Pin grids under the chip, or thin flat packages with legs on four sides, soldered on the surface (surface-mount).', null], ['late 1990s →', 'BGA and flip-chip', 'Hundreds to thousands of tiny solder balls under the package; the die itself is flipped upside down onto bumps.', null], ['2010s →', '2.5D and 3D', 'Several dies on one silicon interposer (GPU + HBM), or dies stacked on top of each other with through-silicon vias.', 'nv_hbm.png', 'HBM: DRAM dies stacked on a logic die (ScotXW, CC BY-SA 4.0).']];
+    const therm = `<svg viewBox="0 0 640 170" class="cs-svg"><rect x="40" y="30" width="460" height="34" rx="17" fill="#0b0f14" stroke="#2a3646"/><rect x="42" y="32" width="${(456 * pctH / 100).toFixed(0)}" height="30" rx="15" fill="${hot ? '#ff3b3b' : Tj > 85 ? '#FFC940' : '#B6FF00'}"/><line x1="${40 + 460 * 100 / 150}" y1="22" x2="${40 + 460 * 100 / 150}" y2="72" stroke="#ff3b3b" stroke-width="2" stroke-dasharray="4 3"/><text x="${40 + 460 * 100 / 150}" y="16" fill="#ff8a8a" font-size="11" text-anchor="middle">~100 °C limit</text>
+      <text x="520" y="54" fill="#fff" font-size="24" font-weight="700">${Tj > 999 ? '>999' : Math.round(Tj)} °C</text><text x="40" y="100" fill="#dfe8f0" font-size="14">T<tspan font-size="10">junction</tspan> = ${Ta} °C room + ${ch[2]} W × ${co[2]} °C/W = ${Tj > 99999 ? 'way too hot' : Math.round(Tj) + ' °C'}</text>
+      <text x="40" y="130" fill="${hot ? '#ff8a8a' : '#B6FF00'}" font-size="14">${hot ? '✗ The chip would throttle, fail early or burn. Use a better cooler or a lower power chip.' : '✓ Safe: the package and cooler carry the heat away fast enough.'}</text></svg>`;
+    return intuition({ what: 'A bare die is fragile, tiny and hot. The <b>package</b> protects it, connects its pads to the circuit board, and carries its heat away.', why: 'Packages now decide how many signals a chip can have, how fast they can be, and how much power it can burn. Advanced packaging is where much of the progress happens today.', like: 'A house around a person: walls for protection, doors and windows for traffic, and heating/cooling for comfort.', limit: 'A house is much bigger than its owner; a modern package can be barely bigger than the die (chip-scale packages), or hold many dies at once.', real: 'Heat flows out through a thermal resistance R<sub>JA</sub> (junction to ambient air, in °C per watt). The die temperature is T<sub>j</sub> = T<sub>ambient</sub> + P × R<sub>JA</sub>. Lower R<sub>JA</sub> (bigger heatsink, liquid cooling) lets the chip burn more power.' })
+      + `<div class="cs-gal">${eras.map(e => `<div class="panel"><b class="c">${esc(e[0])} · ${esc(e[1])}</b><p style="font-size:13px;margin:6px 0">${esc(e[2])}</p>${e[3] ? photo(e[3], e[4]) : ''}</div>`).join('')}</div>`
+      + sim('Will it overheat?', `<div class="toolbar"><span class="stat">Chip</span>${seg('bcPkC', ch[0], PCHIP.map(x => [x[0], x[1] + ' · ' + x[2] + ' W']))}</div>
+        <div class="toolbar"><span class="stat">Package + cooling</span>${seg('bcPkK', co[0], PCOOL.map(x => [x[0], x[1] + ' · ' + x[2] + ' °C/W']))}</div>${therm}
+        <p class="muted" style="font-size:12px"><span class="tag syn">SIMPLIFIED</span> typical R<sub>JA</sub> values and a fixed 25 °C room. Real chips also slow themselves down (throttle) before they get too hot.</p>
+        <div class="cs-gal">${photo('pt_cooler.jpg', 'A CPU cooler: a big metal heatsink and fan lower the thermal resistance.')}${photo('af_cooling.jpg', 'A data-center cooling tower: the last step of carrying chip heat away (Rsparks3, CC0).')}</div>`)
+      + mech(['A tested good die, a package substrate, solder bumps or bond wires, a heat spreader, a cooler.', 'Die attach, wire bonds or flip-chip bumps, the substrate (a tiny circuit board), the lid / heat spreader, thermal paste, heatsink or cold plate.', 'The wafer is thinned and sawn; each good die is attached, connected, sealed, tested again; the heat goes die → lid → paste → heatsink → air or water.', 'More power or higher R<sub>JA</sub> → hotter die → slower transistors, more leakage, shorter life.', 'Cracked bumps, warped packages and hot spots are common failures. AI GPUs at 700-1,000 W need liquid cooling.', 'Phones (chip-scale packages), PCs (BGA/LGA), AI servers (2.5D packages with HBM and liquid cold plates).'])
+      + check('bc_pkg', 'A 700 W AI chip sits on a BGA package with a small heatsink (4 °C/W). Roughly how hot does it get?', ['About 50 °C', 'About 110 °C', 'About 2,800 °C - it cannot work like that', 'Exactly 100 °C'], 2, 'T = 25 + 700 × 4 = 2,825 °C. In reality it would shut down instantly. That is why such chips need liquid cooling with a resistance below 0.1 °C/W.')
+      + summary(['The package protects the die, connects it and removes its heat. Packaging has moved from DIP legs to solder balls to 3D stacks.', 'package, DIP, QFP, BGA, flip-chip, 2.5D, 3D, interposer, TSV, thermal resistance', 'T_junction = T_ambient + P × R_JA', 'Your AI factory racks in this game are limited by exactly this: power and cooling.', '"Cooling is an afterthought." For modern chips the package and cooling often decide the maximum performance.'])
+      + src('chapter 14, "Packaging" (14.2 categories, 14.5 thermal aspects) and chapter 11, "Chip performance and power"');
+  }
+
+  /* ---------------------------------------------------------------- register */
+  const NEW = [
+    { id: 'bc_city', icon: '🏙️', t: 'A chip is a city: the floor plan', lvl: '📕 Bits on Chips · Beginner', body: lCity },
+    { id: 'bc_adc', icon: '🎵', t: 'From sound to bits: analog to digital', lvl: '📕 Bits on Chips · Beginner', body: lAdc },
+    { id: 'bc_mem', icon: '🗄️', t: 'Memory: SRAM, DRAM and Flash', lvl: '📕 Bits on Chips · Beginner → Intermediate', body: lMem },
+    { id: 'bc_clock', icon: '⏱️', t: 'Clocks, latches and flip-flops', lvl: '📕 Bits on Chips · Intermediate', body: lClock },
+    { id: 'bc_yield', icon: '🎯', t: 'Testing, yield and chiplets', lvl: '📕 Bits on Chips · Intermediate', body: lYield },
+    { id: 'bc_pkg', icon: '📦', t: 'Packaging and heat', lvl: '📕 Bits on Chips · Intermediate', body: lPkg }
+  ];
+  const L = U.SCHOOL, at = L.findIndex(x => x.id === 'more');
+  if (!L.some(x => x.id === 'bc_city')) L.splice(at < 0 ? L.length : at, 0, ...NEW);
+  if (U.HELP) U.HELP.school = ['Fourteen short lessons from one transistor to a whole CPU, the factory that makes it, and the package that cools it.', 'Lessons 9-14 (📕) follow Harry Veendrick\'s book Bits on Chips: chip floor plans, analog-to-digital, memory, flip-flops, yield and packaging.', 'Each lesson has real photos, a step-by-step “how it works”, a simulator to play with, a question (answer first, then see why) and a summary.', 'Your progress is kept on this device.'];
+  const re = () => U.page();
+  Object.assign(U.ACT, {
+    bcCity: (el) => { C.city = el.dataset.v; re(); },
+    bcAdcB: (el) => { C.adcB = +el.dataset.v; re(); },
+    bcAdcN: (el) => { C.adcN = +el.dataset.v; re(); },
+    bcDram: (el) => { const v = el.dataset.v; if (v === 'wait') C.dt = (C.dt || 0) + 16; else if (v === 'ref') { const q = (C.dv == null ? 1 : C.dv) ? Math.exp(-(C.dt || 0) / TAU) : 0; C.dv = q >= 0.5 ? (C.dv == null ? 1 : C.dv) : 0; C.dt = 0; } else { C.dv = v === 'w1' ? 1 : 0; C.dt = 0; } re(); },
+    bcFF: (el) => { const D = C.ffD || (C.ffD = FF0.slice()); D[+el.dataset.i] ^= 1; re(); },
+    bcFFr: () => { C.ffD = FF0.slice(); re(); },
+    bcYA: (el) => { C.yA = +el.dataset.v; re(); },
+    bcYD: (el) => { C.yD = +el.dataset.v; re(); },
+    bcYC: () => { C.yC = !C.yC; re(); },
+    bcYS: () => { C.yS = (C.yS || 7) * 7919 % 100003 + 1; re(); },
+    bcPkC: (el) => { C.pkC = el.dataset.v; re(); },
+    bcPkK: (el) => { C.pkK = el.dataset.v; re(); }
+  });
+  const css = document.createElement('style');
+  css.textContent = `.bc-src{font-size:12px;color:var(--muted);border-top:1px solid #1d2a38;padding-top:8px;margin-top:12px}.bc-hit{cursor:pointer}.bc-city .bc-hit:hover rect{filter:brightness(1.4)}
+    .cs-sim .seg{flex-wrap:wrap}`;
+  document.head.appendChild(css);
+})();
+
+} catch (e) { console.error("js/bocschool.js", e); }
+
 /* ==== js/logiclab.js ==== */
 try {
 /* ============================================================================
@@ -12235,11 +12458,26 @@ try {
       teach: 'AND is "both". NAND is "NOT both". So flip a NAND and you have AND.',
       hint: 'NAND(A, B), then a NOT.',
       real: 'Real CMOS gates naturally invert. That is why a chip\'s AND gate is really a NAND plus an inverter, and why designers think in NANDs.' },
+    { id: 'light', book: 1, after: 'and', step: '📕 Real-world logic', name: 'Porch night light', ins: ['Dark', 'Motion'], outs: ['Lamp'], pal: ['NAND', 'NOT', 'AND'], par: 1, rp: 20, days: 2,
+      f: (i) => [i[0] & i[1]], goal: 'The porch light turns on only when it is dark AND something moves.',
+      teach: 'Real products are full of logic. The sensor has a light detector (Dark = 1 at night) and an infrared motion detector (Motion = 1 when someone walks past). The lamp needs both conditions at once.',
+      hint: 'One AND gate: Dark and Motion in, Lamp out.',
+      real: 'Bits on Chips (chapter 5) uses exactly this night light to explain the AND gate.' },
     { id: 'or', step: 'Logic gate', name: 'OR gate', ins: ['A', 'B'], outs: ['Y'], pal: ['NAND', 'NOT', 'AND'], par: 3, rp: 30, days: 3, unlock: 'OR',
       f: (i) => [i[0] | i[1]], goal: 'Y = 1 when A OR B (or both) is 1.',
       teach: 'De Morgan\'s law: "A or B" is the same as "NOT (not A and not B)". With NAND that becomes NAND(NOT A, NOT B).',
       hint: 'NOT A, NOT B, then NAND the two results.',
       real: 'De Morgan\'s laws (1850s) are used by every chip design tool to swap one gate type for a cheaper one.' },
+    { id: 'door', book: 1, after: 'or', step: '📕 Real-world logic', name: 'Hotel lift door', ins: ['Exit', 'Enter'], outs: ['Door'], pal: ['NAND', 'NOT', 'AND', 'OR'], par: 1, rp: 20, days: 2,
+      f: (i) => [i[0] | i[1]], goal: 'The lift door opens when someone inside wants to get OUT, or someone outside wants to get IN.',
+      teach: 'Either request is enough, so this is OR. In maths OR is written with a plus sign: Door = Exit + Enter.',
+      hint: 'One OR gate.',
+      real: 'Bits on Chips (chapter 5) explains the OR gate with this hotel lift door.' },
+    { id: 'lift', book: 1, after: 'or', step: '📕 Real-world logic', name: 'Lift goes up', ins: ['Closed', 'Inside', 'Call'], outs: ['Up'], pal: ['NAND', 'NOT', 'AND', 'OR'], par: 2, rp: 35, days: 3,
+      f: (i) => [i[0] & (i[1] | i[2])], goal: 'The lift (on the ground floor) may go up when the door is Closed AND (someone Inside pressed a floor button OR someone on another floor Called it).',
+      teach: 'Real rules mix AND and OR: Up = Closed · (Inside + Call). Chip libraries have ready-made combined cells for this (an AND-OR gate), built from one inverting CMOS gate plus an inverter, which uses fewer transistors than separate gates.',
+      hint: 'OR the two buttons first, then AND the result with Closed.',
+      real: 'This is the combined-gate example of Bits on Chips (chapter 5): safety rules in lifts, cars and machines are written as logic like this.' },
     { id: 'xor', step: 'Logic gate', name: 'XOR gate', ins: ['A', 'B'], outs: ['Y'], pal: ['NAND', 'NOT', 'AND', 'OR'], par: 3, rp: 40, days: 3, unlock: 'XOR',
       f: (i) => [i[0] ^ i[1]], goal: 'Y = 1 when A and B are DIFFERENT.',
       teach: 'XOR means "one or the other, but not both". In binary adding, 1 + 1 = 0 with a carry, so XOR is exactly the sum digit.',
@@ -12260,6 +12498,11 @@ try {
       teach: 'This is a ripple-carry adder: bit 0 is added first and its carry ripples into bit 1. A1 A0 is a 2-bit number, so A1 = 1, A0 = 1 means 2 + 1 = 3.',
       hint: 'Bit 0: a half adder (A0, B0) gives S0. Bit 1: a full adder (A1, B1, carry from bit 0) gives S1 and Co.',
       real: 'Each extra bit adds one more delay for the carry. That delay is one of the things that limits a chip\'s clock speed.' },
+    { id: 'mul2', book: 1, after: 'add2', step: '📕 Multiplier', name: '2-bit multiplier', ins: ['A1', 'A0', 'B1', 'B0'], outs: ['P3', 'P2', 'P1', 'P0'], pal: BASIC.concat(['HA', 'FA']), par: 6, rp: 80, days: 6,
+      f: (i) => { const p = (2 * i[0] + i[1]) * (2 * i[2] + i[3]); return [(p >> 3) & 1, (p >> 2) & 1, (p >> 1) & 1, p & 1]; }, goal: 'Multiply two 2-bit numbers (0 to 3 each). The answer P3 P2 P1 P0 is 0 to 9.',
+      teach: 'Multiplying two single bits is just AND: 1 × 1 = 1, anything × 0 = 0. A multiplier makes every bit product, shifts each one to its place, and adds them up - shift-and-add, the same as long multiplication at school.',
+      hint: 'P0 = A0·B0. P1 = half adder of A1·B0 and A0·B1. P2 = half adder of A1·B1 and the carry from P1. P3 = the last carry. (4 ANDs + 2 half adders.)',
+      real: 'Bits on Chips (chapter 5) works out 16 × 13 = 208 this way. A multiplier is mostly adders, which is why a multiply costs more transistors and time than an add.' },
     { id: 'mux', step: 'ALU', name: 'Multiplexer', ins: ['A', 'B', 'S'], outs: ['Y'], pal: BASIC, par: 4, rp: 60, days: 4, unlock: 'MUX',
       f: (i) => [i[2] ? i[1] : i[0]], goal: 'A switch made of gates: S = 0 → Y copies A, S = 1 → Y copies B.',
       teach: 'A multiplexer (MUX) chooses between inputs using a control bit. CPUs use them everywhere to pick which result to keep or which register to read.',
@@ -12282,7 +12525,10 @@ try {
   SE.logicLevel = (id) => SE.LOGIC_LEVELS.find(l => l.id === id);
   SE.logicWork = (id) => { const L = SE.logic(); return L.work[id] || (L.work[id] = { g: [], w: [], n: 0 }); };
   SE.logicDoneN = () => { const d = (SE.S.logic || {}).done || {}; return Object.keys(d).length; };
-  SE.logicOpen = (id) => { const k = SE.LOGIC_LEVELS.findIndex(l => l.id === id); if (k <= 0) return k === 0; const d = (SE.S.logic || {}).done || {}; return !!d[SE.LOGIC_LEVELS[k - 1].id]; };
+  SE.logicOpen = (id) => { const LV = SE.LOGIC_LEVELS, k = LV.findIndex(l => l.id === id); if (k < 0) return false; const l = LV[k], d = (SE.S.logic || {}).done || {};
+    if (l.after) return !!d[l.after];
+    for (let j = k - 1; j >= 0; j--) if (!LV[j].after) return !!d[LV[j].id];
+    return true; };
   SE.logicNext = () => SE.LOGIC_LEVELS.find(l => !((SE.S.logic || {}).done || {})[l.id]) || SE.LOGIC_LEVELS[SE.LOGIC_LEVELS.length - 1];
   // permanent research bonus: +1% per circuit, +0.5% per star (never creates S.logic: saves stay byte-identical)
   SE.logicBonus = () => { const d = ((SE.S && SE.S.logic) || {}).done || {}; let x = 0; for (const k in d) x += 0.01 + (d[k].star ? 0.005 : 0); return x; };
@@ -12466,7 +12712,7 @@ try {
     const msg = L.msg ? `<div class="llmsg ${L.msg.k}">${esc(L.msg.t)}</div>` : `<div class="llmsg info">How to build: tap <b>+ a part</b> to add it, drag it into place (or tap ✋ Move, then a spot). To wire, tap an output dot, then an input dot. Tap a wire to remove it. Flip the switches on the left to try it live.</div>`;
     const rp = Math.round(Math.max(l.rp, SE.logicBaseRpd() * l.days));
     return `<div class="llwrap"><div><div class="llbonus">Research bonus from circuits: <b class="a">+${(bonus * 100).toFixed(1)}%</b> RP/day<br><span class="muted">${SE.logicDoneN()} of ${SE.LOGIC_LEVELS.length} built</span></div><div class="lllist">${list}</div></div>
-      <div><h3 style="margin:0 0 4px">${esc(l.name)} <span class="tag syn">${esc(l.step.toUpperCase())}</span> ${done ? (done.star ? '<span class="tag real">✓ BUILT ★</span>' : '<span class="tag real">✓ BUILT</span>') : `<span class="tag est">REWARD ${rp} RP + 1% RESEARCH</span>`}</h3>
+      <div><h3 style="margin:0 0 4px">${esc(l.name)} <span class="tag syn">${esc(l.step.toUpperCase())}</span> ${l.book ? '<span class="tag est">📕 FROM BITS ON CHIPS</span> ' : ''}${done ? (done.star ? '<span class="tag real">✓ BUILT ★</span>' : '<span class="tag real">✓ BUILT</span>') : `<span class="tag est">REWARD ${rp} RP + 1% RESEARCH</span>`}</h3>
       <p class="lead" style="margin:4px 0"><b>Goal:</b> ${esc(l.goal)}</p>
       <div class="llpal">${pal}${tools}</div>${msg}
       <div class="llcanvas notip" id="llCanvas">${svg()}</div>
