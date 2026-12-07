@@ -1,4 +1,4 @@
-/* Silicon Empire phone build: 89 scripts joined in index.html order (pwa/build.js) */
+/* Silicon Empire phone build: 90 scripts joined in index.html order (pwa/build.js) */
 
 /* ==== js/data.js ==== */
 try {
@@ -12388,7 +12388,7 @@ try {
   ];
   const L = U.SCHOOL, at = L.findIndex(x => x.id === 'more');
   if (!L.some(x => x.id === 'bc_city')) L.splice(at < 0 ? L.length : at, 0, ...NEW);
-  if (U.HELP) U.HELP.school = ['Fourteen short lessons from one transistor to a whole CPU, the factory that makes it, and the package that cools it.', 'Lessons 9-14 (📕) follow Harry Veendrick\'s book Bits on Chips: chip floor plans, analog-to-digital, memory, flip-flops, yield and packaging.', 'Each lesson has real photos, a step-by-step “how it works”, a simulator to play with, a question (answer first, then see why) and a summary.', 'Your progress is kept on this device.'];
+  if (U.HELP) U.HELP.school = ['Fourteen short lessons from one transistor to a whole CPU, the factory that makes it, and the package that cools it.', 'Lessons 8-13 (📕) follow Harry Veendrick\'s book Bits on Chips: chip floor plans, analog-to-digital, memory, flip-flops, yield and packaging.', 'Each lesson has real photos, a step-by-step “how it works”, a simulator to play with, a question (answer first, then see why) and a summary.', 'Your progress is kept on this device.'];
   const re = () => U.page();
   Object.assign(U.ACT, {
     bcCity: (el) => { C.city = el.dataset.v; re(); },
@@ -12411,6 +12411,154 @@ try {
 })();
 
 } catch (e) { console.error("js/bocschool.js", e); }
+
+/* ==== js/schoolsims.js ==== */
+try {
+/* ============================================================================
+ * SILICON EMPIRE - 🎓 Chip School: hands-on process simulations for the lessons
+ *  that were mostly reading (loaded after bocschool.js). Each one is added to the
+ *  lesson just before its "how it works" steps:
+ *    what   -> 🔍 Zoom from a phone board down to one transistor (7 scales)
+ *    make   -> 🏭 Photolithography line: draw a mask, then coat / expose / develop /
+ *              etch / strip / fill metal, with an optional dust particle
+ *    faster -> ⚡ Power lab: voltage, clock and cores -> power, heat, stability,
+ *              performance (P = a.C.V^2.f + leakage, f_max rises with voltage)
+ *    more   -> 🏁 Final challenge: design a phone, laptop and server chip that meets
+ *              a power budget, a speed target and a cost limit (uses yield too)
+ *  All values are SIMPLIFIED teaching numbers and are labelled as such.
+ * ==========================================================================*/
+(function () {
+  const U = window.UI; if (!U || !U.SCHOOL || !U.csKit) return;
+  const H = U.h, esc = H.esc, C = U.csKit.C, L = U.SCHOOL;
+  const re = () => U.page();
+  const seg = (act, cur, opts) => `<div class="seg">${opts.map(o => `<button data-act="${act}" data-v="${o[0]}" class="${String(cur) === String(o[0]) ? 'on' : ''}">${o[1]}</button>`).join('')}</div>`;
+  const simBox = (title, body) => `<div class="cs-sim"><h4>🧪 SIMULATION · ${title}</h4>${body}</div>`;
+  const tagS = '<span class="tag syn">SIMPLIFIED</span>';
+  function inject(id, fn, first) {
+    const l = L.find(x => x.id === id); if (!l || l._sim) return; const orig = l.body; l._sim = 1;
+    l.body = () => { const h = orig(), s = fn(); if (first) return s + h; const i = h.indexOf('<div class="cs-mech">'); return i < 0 ? h + s : h.slice(0, i) + s + h.slice(i); };
+  }
+
+  /* ---------------------------------------------------------------- 1. zoom from board to transistor */
+  const ZOOM = [
+    ['Phone main board', '10 cm', 'The green board holds a few dozen chips. The big one in the middle is the processor (SoC).', 1],
+    ['The chip package', '1.5 cm', 'The black square you see is the package. Under it, thousands of tiny solder balls connect the chip to the board.', 1],
+    ['The silicon die', '1 cm', 'Inside the package is the die: a slice of silicon with CPU cores, a GPU, caches and the modem side by side.', 1e9],
+    ['One CPU core', '2 mm', 'A core has its own districts: the ALUs that calculate, registers, the control unit and its own fast cache.', 1e8],
+    ['Rows of logic gates', '10 µm', 'Zoom in on the ALU: neat rows of standard cells (gates) joined by metal wires running above them.', 1e3],
+    ['One NAND gate', '0.2 µm', 'One gate is just 4 transistors: 2 that pull the output up to 1 and 2 that pull it down to 0.', 4],
+    ['One transistor', '50 nm', 'The switch itself. Voltage on the gate (top) opens a channel so current flows from source to drain. About 1,000 of these fit across a human hair.', 1]
+  ];
+  function zoomSvg(k) {
+    let s = '<svg viewBox="0 0 640 320" class="cs-svg ss-zoom">';
+    if (k === 0) { s += '<rect x="40" y="30" width="560" height="260" rx="14" fill="#0f3d24" stroke="#1d6b40" stroke-width="3"/>'; [[80, 60, 90, 60], [430, 60, 120, 70], [90, 200, 70, 60], [470, 190, 90, 70], [200, 230, 60, 35]].forEach(r => { s += `<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" rx="4" fill="#15181d" stroke="#3a4350"/>`; }); s += '<rect x="250" y="100" width="140" height="120" rx="6" fill="#15181d" stroke="#FFC940" stroke-width="3"/><text x="320" y="166" fill="#FFC940" font-size="15" text-anchor="middle">processor</text>'; for (let i = 0; i < 12; i++) s += `<line x1="${170 + i * 7}" y1="120" x2="250" y2="${125 + i * 7}" stroke="#c8a24a" stroke-width="1.2" opacity=".6"/>`; }
+    else if (k === 1) { s += '<rect x="170" y="20" width="300" height="280" rx="8" fill="#15181d" stroke="#FFC940" stroke-width="3"/><text x="320" y="70" fill="#8a98a8" font-size="14" text-anchor="middle">package (top)</text>'; for (let i = 0; i < 12; i++) for (let j = 0; j < 9; j++) s += `<circle cx="${200 + i * 22}" cy="${110 + j * 21}" r="6" fill="#b9c2cc" opacity=".8"/>`; s += '<text x="320" y="312" fill="#8a98a8" font-size="12" text-anchor="middle">underside: solder balls (BGA)</text>'; }
+    else if (k === 2) { s += '<rect x="120" y="20" width="400" height="280" fill="#1b2230" stroke="#00E5FF" stroke-width="2"/>'; [['CPU core', 140, 40, 100, 90, '#00E5FF'], ['CPU core', 250, 40, 100, 90, '#00E5FF'], ['GPU', 360, 40, 140, 160, '#FF00C8'], ['L3 cache', 140, 140, 210, 60, '#B6FF00'], ['modem', 140, 210, 120, 70, '#FFC940'], ['memory control', 270, 210, 230, 70, '#8a98a8']].forEach(b => { s += `<rect x="${b[1]}" y="${b[2]}" width="${b[3]}" height="${b[4]}" fill="${b[5]}" fill-opacity=".15" stroke="${b[5]}" stroke-width="${b[0] === 'CPU core' && b[1] === 140 ? 3 : 1.5}"/><text x="${b[1] + b[3] / 2}" y="${b[2] + b[4] / 2 + 5}" fill="#fff" font-size="13" text-anchor="middle">${b[0]}</text>`; }); }
+    else if (k === 3) { [['ALU', 60, 40, 200, 110, '#00E5FF'], ['registers', 280, 40, 140, 110, '#B6FF00'], ['control unit', 440, 40, 150, 110, '#FFC940'], ['L1 cache', 60, 170, 260, 120, '#FF00C8'], ['L2 cache', 340, 170, 250, 120, '#FF00C8']].forEach(b => { s += `<rect x="${b[1]}" y="${b[2]}" width="${b[3]}" height="${b[4]}" rx="6" fill="${b[5]}" fill-opacity=".14" stroke="${b[5]}" stroke-width="${b[0] === 'ALU' ? 3 : 1.5}"/><text x="${b[1] + b[3] / 2}" y="${b[2] + b[4] / 2 + 5}" fill="#fff" font-size="15" text-anchor="middle">${b[0]}</text>`; }); }
+    else if (k === 4) { for (let r = 0; r < 5; r++) { let x = 40; let i = 0; while (x < 590) { const w = [36, 48, 60, 30][(r * 3 + i++) % 4]; s += `<rect x="${x}" y="${30 + r * 56}" width="${w - 4}" height="40" fill="#0a1420" stroke="${r === 2 && i === 4 ? '#FFC940' : '#00E5FF'}" stroke-width="${r === 2 && i === 4 ? 3 : 1}" stroke-opacity=".8"/>`; x += w; } } for (let i = 0; i < 9; i++) s += `<line x1="${60 + i * 62}" y1="20" x2="${60 + i * 62}" y2="300" stroke="#c8a24a" stroke-width="2" opacity=".35"/>`; }
+    else if (k === 5) { s += '<line x1="80" y1="40" x2="560" y2="40" stroke="#FFC940" stroke-width="4"/><text x="565" y="45" fill="#FFC940" font-size="12">VDD</text><line x1="80" y1="290" x2="560" y2="290" stroke="#4c5866" stroke-width="4"/><text x="565" y="295" fill="#8a98a8" font-size="12">GND</text><path d="M220 40 V150 H420 V40 M320 150 V290" stroke="#2a3646" stroke-width="3" fill="none"/>'; [[220, 90, 'pMOS'], [420, 90, 'pMOS'], [320, 195, 'nMOS'], [320, 250, 'nMOS']].forEach(t => { s += `<rect x="${t[0] - 40}" y="${t[1] - 18}" width="80" height="36" rx="6" fill="#0b0f14" stroke="${t[2] === 'pMOS' ? '#FF00C8' : '#00E5FF'}" stroke-width="2"/><text x="${t[0]}" y="${t[1] + 5}" fill="#fff" font-size="13" text-anchor="middle">${t[2]}</text>`; }); s += '<circle cx="320" cy="150" r="7" fill="#B6FF00"/><text x="335" y="145" fill="#B6FF00" font-size="13">OUT</text>'; }
+    else { s += '<rect x="60" y="210" width="520" height="90" fill="#3a2a4a"/><text x="320" y="285" fill="#c9b6e0" font-size="13" text-anchor="middle">silicon (p-type)</text><rect x="80" y="180" width="140" height="40" rx="6" fill="#00a0b4"/><text x="150" y="205" fill="#fff" font-size="13" text-anchor="middle">source (n)</text><rect x="420" y="180" width="140" height="40" rx="6" fill="#00a0b4"/><text x="490" y="205" fill="#fff" font-size="13" text-anchor="middle">drain (n)</text><rect x="230" y="170" width="180" height="10" fill="#dfe8f0"/><text x="320" y="166" fill="#8a98a8" font-size="11" text-anchor="middle">oxide (a few atoms thick)</text><rect x="230" y="110" width="180" height="56" rx="6" fill="#FFC940"/><text x="320" y="143" fill="#000" font-size="14" text-anchor="middle" font-weight="700">gate</text><rect x="220" y="182" width="200" height="12" fill="#B6FF00" opacity=".7"><animate attributeName="opacity" values=".2;.9;.2" dur="1.6s" repeatCount="indefinite"/></rect><text x="320" y="240" fill="#B6FF00" font-size="12" text-anchor="middle">channel: electrons flow when the gate is ON</text>'; for (let i = 0; i < 4; i++) s += `<circle r="4" fill="#00E5FF"><animateMotion dur="1.4s" begin="${i * 0.35}s" repeatCount="indefinite" path="M150 188 L490 188"/></circle>`; }
+    return s + '</svg>';
+  }
+  function simZoom() {
+    const k = C.zm || 0, z = ZOOM[k];
+    return simBox('Zoom from a phone into one transistor', `<div class="ss-strip">${ZOOM.map((x, i) => `<button class="pill ${i === k ? 'on' : ''}" data-act="ssZoom" data-v="${i}">${i + 1}. ${esc(x[0])}</button>`).join('')}</div>
+      <div class="ss-zwrap" key="${k}">${zoomSvg(k)}</div>
+      <div class="toolbar"><button class="btn" data-act="ssZoom" data-v="${k - 1}" ${k ? '' : 'disabled'}>➖ Zoom out</button><button class="btn cyan" data-act="ssZoom" data-v="${k + 1}" ${k < ZOOM.length - 1 ? '' : 'disabled'}>➕ Zoom in</button><span class="stat">Width shown: <b class="c">${z[1]}</b></span><span class="stat">Zoom: <b class="m">${['1×', '7×', '10×', '50×', '10,000×', '500,000×', '2,000,000×'][k]}</b></span></div>
+      <p><b class="c">${esc(z[0])}:</b> ${esc(z[2])}</p><p class="muted" style="font-size:12px">From the board to one transistor is a zoom of about 2 million times, like going from the whole of Europe down to a single house. <span class="tag syn">DIAGRAM · SIMPLIFIED</span></p>`);
+  }
+
+  /* ---------------------------------------------------------------- 2. photolithography line */
+  const LSTEP = [['Clean wafer', 'A silicon wafer with a thin glass (oxide) layer grown on top.'], ['Coat photoresist', 'The wafer spins while a light-sensitive liquid (photoresist) spreads into an even film.'], ['Expose through the mask', 'UV light shines through the mask. Where the mask is open, the light changes the resist.'], ['Develop', 'A developer washes away the resist that was exposed. The mask pattern is now printed in the resist.'], ['Etch', 'Plasma or acid removes the oxide where it is not protected by resist.'], ['Strip resist', 'The leftover resist is removed. The oxide now has exactly the mask\'s pattern.'], ['Fill with metal', 'Copper is deposited and polished flat: the openings become wires. One layer done; a modern chip repeats this 50-100 times.']];
+  function simLitho() {
+    const n = 8, m = C.lm || (C.lm = [0, 1, 1, 0, 0, 1, 0, 0]), st = C.ls || 0, dust = !!C.ldust, dc = 2;
+    const exp = (i) => m[i] && !(dust && i === dc), cw = 60, x0 = 80;
+    let s = `<svg viewBox="0 0 640 330" class="cs-svg">`;
+    // mask (always shown, clickable)
+    s += `<text x="20" y="34" fill="#8a98a8" font-size="12">mask</text>`;
+    for (let i = 0; i < n; i++) s += `<rect x="${x0 + i * cw}" y="20" width="${cw - 2}" height="20" fill="${m[i] ? '#0b0f14' : '#c9d4df'}" stroke="#4c5866" data-act="ssMask" data-i="${i}" class="ss-hit"><title>Tap to open or close this part of the mask</title></rect>`;
+    if (st === 2) for (let i = 0; i < n; i++) if (m[i]) s += `<g><line x1="${x0 + i * cw + 29}" y1="44" x2="${x0 + i * cw + 29}" y2="${dust && i === dc ? 120 : 175}" stroke="#a24dff" stroke-width="10" opacity=".55"><animate attributeName="opacity" values=".2;.8;.2" dur="1.2s" repeatCount="indefinite"/></line></g>`;
+    if (dust && st >= 2 && st <= 3) s += `<circle cx="${x0 + dc * cw + 29}" cy="128" r="9" fill="#8a6a3a"/><text x="${x0 + dc * cw + 29}" y="112" fill="#e0b070" font-size="11" text-anchor="middle">dust!</text>`;
+    // layers: silicon 230-300, oxide 200-230, resist 175-200, metal in oxide gaps
+    s += `<rect x="${x0}" y="230" width="${n * cw}" height="70" fill="#3a2a4a"/><text x="${x0 + n * cw + 8}" y="270" fill="#c9b6e0" font-size="12">silicon</text>`;
+    for (let i = 0; i < n; i++) {
+      const x = x0 + i * cw, ox = !(st >= 4 && exp(i)), rs = st >= 1 && st <= 4 && !(st >= 3 && exp(i)), metal = st >= 6 && !ox;
+      if (ox) s += `<rect x="${x}" y="200" width="${cw}" height="30" fill="#00a0b4" opacity=".85"/>`;
+      if (metal) s += `<rect x="${x}" y="200" width="${cw}" height="30" fill="#e0913a"/>`;
+      if (rs) s += `<rect x="${x}" y="176" width="${cw}" height="24" fill="${st === 2 && exp(i) ? '#a24dff' : '#FF00C8'}" opacity=".8"/>`;
+    }
+    s += `<text x="${x0 + n * cw + 8}" y="220" fill="#7fd8e4" font-size="12">oxide</text>${st >= 1 && st <= 4 ? `<text x="${x0 + n * cw + 8}" y="192" fill="#ff7fe0" font-size="12">resist</text>` : ''}${st >= 6 ? `<text x="${x0 + n * cw + 8}" y="245" fill="#e0913a" font-size="12">copper</text>` : ''}`;
+    const want = m.map((v, i) => v).join(''), got = m.map((v, i) => exp(i) ? 1 : 0).join(''), bad = st >= 4 && want !== got;
+    if (st >= 5) s += `<text x="320" y="322" fill="${bad ? '#ff6a6a' : '#B6FF00'}" font-size="13" text-anchor="middle">${bad ? '✗ Defect: the dust blocked the light, so one wire is missing. This die will fail its test.' : '✓ The printed pattern matches the mask exactly.'}</text>`;
+    s += '</svg>';
+    return simBox('The photolithography line (one layer)', `<div class="cs-phases">${LSTEP.map((x, i) => `${i ? '<i>→</i>' : ''}<span class="cs-ph2 ${i === st ? 'on' : ''}">${i + 1}. ${esc(x[0])}</span>`).join('')}</div>${s}
+      <p><b class="c">Step ${st + 1} · ${esc(LSTEP[st][0])}:</b> ${esc(LSTEP[st][1])}</p>
+      <div class="toolbar"><button class="btn" data-act="ssLs" data-v="-1" ${st ? '' : 'disabled'}>◀ Back</button><button class="btn cyan" data-act="ssLs" data-v="1" ${st < LSTEP.length - 1 ? '' : 'disabled'}>Next step ▶</button><button class="btn" data-act="ssLs" data-v="0">↺ Start again</button><button class="btn ${dust ? 'red' : ''}" data-act="ssDust">🌫 Dust particle: ${dust ? 'ON' : 'off'}</button></div>
+      <p class="muted" style="font-size:12px">Tap the mask squares (top) to draw your own wire pattern, then run the steps. Turn on the dust to see how one particle makes a defect - that is why fabs are cleaner than an operating theatre. ${tagS}</p>`);
+  }
+
+  /* ---------------------------------------------------------------- shared chip power model */
+  const fmax = (V) => Math.max(0, 5.5 * (V - 0.45) / 0.85);
+  function chipModel(V, f, n) {
+    const dyn = 0.1 * 10e-9 * V * V * f * 1e9, leak = 0.4 * V, P = n * (dyn + leak), stable = f <= fmax(V) + 1e-9;
+    return { dyn, leak, P, stable, perf: stable ? n * f : 0, single: stable ? f : 0, fm: fmax(V) };
+  }
+  /* ---------------------------------------------------------------- 3. power lab */
+  function simPower() {
+    const V = C.pV || 1.0, f = C.pF || 3, n = C.pN || 4, m = chipModel(V, f, n), T = 25 + m.P * 0.35, hot = T > 100;
+    const bar = (lab, val, max, col, txt) => `<div class="ss-bar"><span>${lab}</span><div><i style="width:${Math.min(100, val / max * 100).toFixed(1)}%;background:${col}"></i></div><b>${txt}</b></div>`;
+    const fits = [['📱 Phone', 5], ['💻 Laptop', 30], ['🖥️ Desktop', 150]].map(x => `<span class="tag ${m.P <= x[1] ? 'real' : 'est'}">${x[0]} ≤ ${x[1]} W ${m.P <= x[1] ? '✓' : '✗'}</span>`).join(' ');
+    return simBox('Voltage, clock and cores: the power lab', `<div class="toolbar"><span class="stat">Voltage</span>${seg('ssPV', V, [0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3].map(x => [x, x.toFixed(1) + ' V']))}</div>
+      <div class="toolbar"><span class="stat">Clock</span>${seg('ssPF', f, [1, 2, 3, 4, 5, 6].map(x => [x, x + ' GHz']))}</div>
+      <div class="toolbar"><span class="stat">Cores</span>${seg('ssPN', n, [1, 2, 4, 8, 16].map(x => [x, x]))}</div>
+      ${bar('Power', m.P, 200, m.P > 150 ? '#ff3b3b' : '#FFC940', m.P.toFixed(1) + ' W')}${bar('Chip temperature', T, 150, hot ? '#ff3b3b' : T > 85 ? '#FFC940' : '#B6FF00', Math.round(T) + ' °C')}${bar('Multi-core speed', m.perf, 64, '#00E5FF', m.perf.toFixed(1) + ' (cores × GHz)')}${bar('Speed per watt', m.P ? m.perf / m.P : 0, 1.2, '#FF00C8', (m.P ? m.perf / m.P : 0).toFixed(2))}
+      <div class="cs-note" style="margin-top:8px">${!m.stable ? `❌ <b>Unstable!</b> At ${V.toFixed(1)} V the transistors switch too slowly for ${f} GHz: the slowest gate path cannot finish in one tick, so the chip makes errors and crashes. The highest safe clock at this voltage is <b>${m.fm.toFixed(1)} GHz</b>. Raise the voltage or lower the clock.` : hot ? `🔥 <b>Too hot</b> (${Math.round(T)} °C with a big air cooler). The chip would throttle. Lower the voltage, or use more cores at a lower clock.` : `✅ Stable and cool enough. Max safe clock at ${V.toFixed(1)} V: ${m.fm.toFixed(1)} GHz. Each core uses ${(m.dyn + m.leak).toFixed(1)} W (${m.dyn.toFixed(1)} W switching + ${m.leak.toFixed(1)} W leakage).`}</div>
+      <p>Fits in: ${fits}</p>
+      <p class="muted" style="font-size:12px">Try it: 4 cores at 4 GHz need about 1.1 V. Now try 8 cores at 2 GHz and 0.8 V: similar total speed, far less power. That is why chips went multi-core around 2005, and why phones lower voltage and clock when idle (DVFS). Model: P = cores × (0.1 × 10 nF × V² × f + leakage), with the top clock rising with voltage. ${tagS}</p>`);
+  }
+  /* ---------------------------------------------------------------- 4. final challenge */
+  const GOALS = [['phone', '📱 Phone chip', 5, 6, 60], ['laptop', '💻 Laptop chip', 30, 20, 150], ['server', '🗄️ Server chip', 300, 120, 2000]];
+  function simFinal() {
+    const g = GOALS.find(x => x[0] === (C.fG || 'phone')), V = C.fV || 0.8, f = C.fF || 2, n = C.fN || 4, m = chipModel(V, f, n);
+    const A = 20 + 8 * n, Y = Math.exp(-0.2 * A / 100), dies = Math.floor(70686 * 0.9 / A), good = Math.max(1, Math.floor(dies * Y)), cost = 17000 / good + 10;
+    const ok = [m.stable, m.P <= g[2], m.perf >= g[3], cost <= g[4]], win = ok.every(Boolean);
+    const P = C.fWin || (C.fWin = {}); if (win) P[g[0]] = 1;
+    const row = (good2, lab, val) => `<tr><td>${good2 ? '<b class="a">✓</b>' : '<b class="r">✗</b>'}</td><td>${lab}</td><td class="mono">${val}</td></tr>`;
+    return simBox('Final challenge: design three chips', `<p>Use everything from the course: voltage and clock (lesson 7), cores, and die size and yield (lesson 12). Meet the power budget, the speed target and the cost limit.</p>
+      <div class="toolbar">${seg('ssFG', g[0], GOALS.map(x => [x[0], x[1] + (P[x[0]] ? ' 🏆' : '')]))}</div>
+      <div class="toolbar"><span class="stat">Voltage</span>${seg('ssFV', V, [0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2].map(x => [x, x.toFixed(1) + ' V']))}</div>
+      <div class="toolbar"><span class="stat">Clock</span>${seg('ssFF', f, [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5].map(x => [x, x + ' GHz']))}</div>
+      <div class="toolbar"><span class="stat">Cores</span>${seg('ssFN', n, [1, 2, 4, 8, 16, 32, 64].map(x => [x, x]))}</div>
+      <div class="grid2"><table class="t">${row(ok[0], 'Stable at this voltage (max ' + m.fm.toFixed(1) + ' GHz)', m.stable ? 'yes' : 'no - crashes')}${row(ok[1], 'Power ≤ ' + g[2] + ' W', m.P.toFixed(1) + ' W')}${row(ok[2], 'Speed ≥ ' + g[3] + ' (cores × GHz)', m.perf.toFixed(1))}${row(ok[3], 'Cost ≤ $' + g[4], '$' + Math.round(cost).toLocaleString('en-US'))}</table>
+      <table class="kv"><tr><td>Die size</td><td class="mono">${A} mm²</td></tr><tr><td>Yield (e<sup>−D₀A</sup>, D₀ = 0.2)</td><td class="mono">${(Y * 100).toFixed(0)}%</td></tr><tr><td>Good dies per wafer</td><td class="mono">${good.toLocaleString('en-US')}</td></tr></table></div>
+      <div class="llmsg ${win ? 'ok' : 'info'}" style="font-size:15px">${win ? '🏆 Design accepted! ' + esc(g[1]) + ' meets every target.' + (GOALS.every(x => P[x[0]]) ? ' You designed all three - course complete!' : ' Now try the next one.') : 'Not there yet: fix the red ✗ rows. Hint: low voltage + more cores saves power; a giant die costs more because of yield.'}</div>
+      <p class="muted" style="font-size:12px">Same simple model as the power lab, a $17,000 wafer and $10 for packaging. ${tagS}</p>`);
+  }
+
+  inject('what', simZoom);
+  inject('make', simLitho);
+  inject('faster', simPower);
+  inject('more', simFinal, true);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  Object.assign(U.ACT, {
+    ssZoom: (el) => { C.zm = clamp(+el.dataset.v, 0, ZOOM.length - 1); re(); },
+    ssMask: (el) => { const m = C.lm || (C.lm = [0, 1, 1, 0, 0, 1, 0, 0]); m[+el.dataset.i] ^= 1; C.ls = 0; re(); },
+    ssLs: (el) => { const v = +el.dataset.v; C.ls = v === 0 ? 0 : clamp((C.ls || 0) + v, 0, LSTEP.length - 1); re(); },
+    ssDust: () => { C.ldust = !C.ldust; re(); },
+    ssPV: (el) => { C.pV = +el.dataset.v; re(); }, ssPF: (el) => { C.pF = +el.dataset.v; re(); }, ssPN: (el) => { C.pN = +el.dataset.v; re(); },
+    ssFG: (el) => { C.fG = el.dataset.v; re(); }, ssFV: (el) => { C.fV = +el.dataset.v; re(); }, ssFF: (el) => { C.fF = +el.dataset.v; re(); }, ssFN: (el) => { C.fN = +el.dataset.v; re(); }
+  });
+  const css = document.createElement('style');
+  css.textContent = `.ss-strip{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}.ss-strip .pill{flex:0 0 auto}
+    .ss-zwrap svg{animation:sszoom .45s ease-out}@keyframes sszoom{from{transform:scale(.82);opacity:.2}to{transform:scale(1);opacity:1}}
+    .ss-hit{cursor:pointer}.ss-hit:hover{stroke:#FFC940;stroke-width:2}
+    .ss-bar{display:grid;grid-template-columns:150px 1fr 150px;gap:10px;align-items:center;margin:6px 0;font-size:13px}.ss-bar div{height:14px;background:#0b0f14;border:1px solid #1d2a38;border-radius:7px;overflow:hidden}.ss-bar i{display:block;height:100%;border-radius:7px;transition:width .3s}.ss-bar b{font-family:var(--f-mono);font-size:12px}
+    .cs-sim .seg{flex-wrap:wrap}
+    @media (max-width:700px){.ss-bar{grid-template-columns:96px 1fr 92px;gap:6px;font-size:12px}}`;
+  document.head.appendChild(css);
+})();
+
+} catch (e) { console.error("js/schoolsims.js", e); }
 
 /* ==== js/logiclab.js ==== */
 try {
@@ -12571,23 +12719,46 @@ try {
     else for (let m = 0; m < (1 << n); m++) { const i = []; for (let k = 0; k < n; k++) i.push((m >> (n - 1 - k)) & 1); const e = L.f(i), r = SE.logicSim(c, i, null, L.outs.length); rows.push({ i, e, g: r.outs, ok: r.stable && e.every((x, k) => x === r.outs[k]), osc: !r.stable }); }
     return { rows, ok: rows.every(r => r.ok), right: rows.filter(r => r.ok).length };
   };
+  // reference answers for the "Show answer" button: [parts, wires as 'from>to' with the port after a dot]
+  const SOLS = {
+    wire: [[], ['i0>o0']],
+    not: [['NAND'], ['i0>g1.0', 'i0>g1.1', 'g1>o0']],
+    and: [['NAND', 'NOT'], ['i0>g1.0', 'i1>g1.1', 'g1>g2.0', 'g2>o0']],
+    light: [['AND'], ['i0>g1.0', 'i1>g1.1', 'g1>o0']],
+    or: [['NOT', 'NOT', 'NAND'], ['i0>g1.0', 'i1>g2.0', 'g1>g3.0', 'g2>g3.1', 'g3>o0']],
+    door: [['OR'], ['i0>g1.0', 'i1>g1.1', 'g1>o0']],
+    lift: [['OR', 'AND'], ['i1>g1.0', 'i2>g1.1', 'i0>g2.0', 'g1>g2.1', 'g2>o0']],
+    xor: [['OR', 'NAND', 'AND'], ['i0>g1.0', 'i1>g1.1', 'i0>g2.0', 'i1>g2.1', 'g1>g3.0', 'g2>g3.1', 'g3>o0']],
+    ha: [['XOR', 'AND'], ['i0>g1.0', 'i1>g1.1', 'i0>g2.0', 'i1>g2.1', 'g1>o0', 'g2>o1']],
+    fa: [['HA', 'HA', 'OR'], ['i0>g1.0', 'i1>g1.1', 'g1.0>g2.0', 'i2>g2.1', 'g1.1>g3.0', 'g2.1>g3.1', 'g2.0>o0', 'g3>o1']],
+    add2: [['HA', 'FA'], ['i1>g1.0', 'i3>g1.1', 'g1.0>o1', 'i0>g2.0', 'i2>g2.1', 'g1.1>g2.2', 'g2.0>o0', 'g2.1>o2']],
+    mul2: [['AND', 'AND', 'AND', 'HA', 'AND', 'HA'], ['i1>g1.0', 'i3>g1.1', 'g1>o3', 'i0>g2.0', 'i3>g2.1', 'i1>g3.0', 'i2>g3.1', 'g2>g4.0', 'g3>g4.1', 'g4.0>o2', 'i0>g5.0', 'i2>g5.1', 'g5>g6.0', 'g4.1>g6.1', 'g6.0>o1', 'g6.1>o0']],
+    mux: [['NOT', 'AND', 'AND', 'OR'], ['i2>g1.0', 'i0>g2.0', 'g1>g2.1', 'i1>g3.0', 'i2>g3.1', 'g2>g4.0', 'g3>g4.1', 'g4>o0']],
+    alu: [['AND', 'OR', 'FA', 'XOR', 'MUX', 'MUX', 'MUX'], ['i0>g1.0', 'i1>g1.1', 'i0>g2.0', 'i1>g2.1', 'i0>g3.0', 'i1>g3.1', 'i2>g3.2', 'i0>g4.0', 'i1>g4.1', 'g1>g5.0', 'g2>g5.1', 'i4>g5.2', 'g3.0>g6.0', 'g4>g6.1', 'i4>g6.2', 'g5>g7.0', 'g6>g7.1', 'i3>g7.2', 'g7>o0', 'g3.1>o1']],
+    latch: [['MUX'], ['g1>g1.0', 'i0>g1.1', 'i1>g1.2', 'g1>o0']]
+  };
+  SE.logicSolution = (id) => { const s = SOLS[id]; if (!s) return null;
+    return { g: s[0].map((t, k) => ({ id: 'g' + (k + 1), t, x: 0, y: 0 })), n: s[0].length,
+      w: s[1].map(x => { const [a, b2] = x.split('>'), [an, ao] = a.split('.'), [bn, bi] = b2.split('.'); return { a: an, ao: +(ao || 0), b: bn, bi: +(bi || 0) }; }) }; };
+  // revealing the answer before the first solve costs the ★ for that circuit
+  SE.logicPeek = (id) => { const LG = SE.logic(); if (!LG.done[id]) (LG.peek = LG.peek || {})[id] = 1; };
   SE.logicSubmit = function (id, c) {
     const L = SE.logicLevel(id); if (!L) return { ok: false, msg: 'Unknown circuit.' };
     if (!SE.logicOpen(id)) return { ok: false, msg: 'Finish the circuit before this one first.' };
     const bad = c.g.find(g => L.pal.indexOf(g.t) < 0); if (bad) return { ok: false, msg: bad.t + ' is not allowed in this circuit.' };
     const ch = SE.logicCheck(id, c);
     if (!ch.ok) { const osc = ch.rows.some(r => r.osc); return { ok: false, msg: osc ? 'The circuit never settles: it keeps flipping (a loop with an odd number of NOTs). Break the loop.' : ch.right + ' of ' + ch.rows.length + (L.seq ? ' steps' : ' rows') + ' are right. Look at the red rows in the table.' }; }
-    const S = SE.S, LG = SE.logic(), st = SE.logicStats(c), star = st.parts <= L.par, old = LG.done[id];
+    const S = SE.S, LG = SE.logic(), st = SE.logicStats(c), old = LG.done[id], pk = !old && !!(LG.peek || {})[id], star = st.parts <= L.par && !pk && !(old && old.pk);
     if (old) {
       if (star && !old.star) { old.star = 1; old.parts = st.parts; SE.news('🔌 LOGIC LAB: ' + L.name + ' rebuilt with only ' + st.parts + ' parts ★. Research speed +0.5%.', 'good'); return { ok: true, star: true, msg: '★ Target met: ' + st.parts + ' parts. Research speed +0.5%.' }; }
       if (st.parts < old.parts) old.parts = st.parts;
-      return { ok: true, msg: 'Correct again. ' + (old.star ? 'You already have the ★ for this circuit.' : 'Use ' + L.par + ' parts or fewer for the ★.') };
+      return { ok: true, msg: 'Correct again. ' + (old.star ? 'You already have the ★ for this circuit.' : old.pk ? 'You used Show answer before solving it, so this circuit has no ★.' : 'Use ' + L.par + ' parts or fewer for the ★.') };
     }
     const rp = Math.round(Math.max(L.rp, SE.logicBaseRpd() * L.days));
-    LG.done[id] = { d: S.day, parts: st.parts, star: star ? 1 : 0 };
+    LG.done[id] = { d: S.day, parts: st.parts, star: star ? 1 : 0, pk: pk ? 1 : 0 };
     S.rp += rp;
     SE.news('🔌 LOGIC LAB: you built a working ' + L.name + ' (' + st.tr + ' transistors). +' + rp + ' RP, research speed +' + (star ? '1.5' : '1') + '%.' + (L.unlock ? ' ' + L.unlock + ' is now a part you can use.' : ''), 'good');
-    return { ok: true, first: true, star, rp, msg: '✔ It works! +' + rp + ' RP and +' + (star ? '1.5% (★ target met)' : '1%') + ' research speed for good.' + (L.unlock ? ' New part: ' + L.unlock + '.' : '') };
+    return { ok: true, first: true, star, rp, msg: '✔ It works! +' + rp + ' RP and +' + (star ? '1.5% (★ target met)' : '1%') + ' research speed for good.' + (L.unlock ? ' New part: ' + L.unlock + '.' : '') + (pk ? ' (No ★: you used Show answer.)' : '') };
   };
   // binary trainer: the first 20 numbers you make pay a little RP
   SE.LOGIC_BIN_PAID = 20;
@@ -12614,6 +12785,7 @@ try {
 .llcanvas{border:1px solid #1d2a38;border-radius:10px;background:#04070b;overflow-x:auto}
 .llsvg{display:block;width:100%;min-width:640px;height:auto;user-select:none;-webkit-user-select:none}
 .llbg{cursor:default}.llw{fill:none;stroke:#34404e;stroke-width:3;pointer-events:none}.llw.on{stroke:#B6FF00;filter:drop-shadow(0 0 4px rgba(182,255,0,.7))}
+.llw.unk{stroke:#4c5866;stroke-dasharray:7 6;opacity:.7}.llg.fire .body{stroke:#FFC940;filter:drop-shadow(0 0 10px rgba(255,201,64,.9))}.llg.wait{opacity:.55}.lltime{fill:#FFC940;font:700 14px var(--f-head)}.llbit button.flip{border-color:var(--gold)!important;color:var(--gold)!important;box-shadow:0 0 12px rgba(255,201,64,.5)}
 .llwh{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}.llwh:hover{stroke:rgba(255,59,59,.25)}
 .llg{cursor:grab;touch-action:none}.llg .body{fill:#0a1420;stroke:#00E5FF;stroke-width:2}.llg.blk .body{stroke:#FF00C8}.llg.sel .body{stroke:#FFC940;filter:drop-shadow(0 0 6px rgba(255,201,64,.8))}
 .llg text{fill:#dfe8f0;font:700 12px var(--f-head);pointer-events:none}.llg text.t{fill:#8a98a8;font:10px var(--f-mono)}.llg .hit{fill:transparent}
@@ -12666,29 +12838,38 @@ try {
     if (bub) s += `<circle class="body" cx="${x1 - 3.5}" cy="${ym}" r="4"/>`;
     return s;
   }
+  function arrival(c) {
+    const into = {}, memo = {}, seen = {}; c.w.forEach(w => { (into[w.b] = into[w.b] || []).push(w.a); });
+    const at = (n) => { if (n[0] === 'i') return 0; if (memo[n] != null) return memo[n]; if (seen[n]) return 0; seen[n] = 1;
+      const g = c.g.find(x => x.id === n), d = (g ? (SE.GATES[g.t] || {}).dl || 0 : 0) + Math.max(0, ...(into[n] || []).map(at)); seen[n] = 0; return (memo[n] = d); };
+    c.g.forEach(g => at(g.id)); return { at, max: Math.max(0, ...c.g.map(g => memo[g.id] || 0)) };
+  }
+  function stopSims() { if (L.animT) clearInterval(L.animT); if (L.runT) clearInterval(L.runT); L.animT = L.runT = null; L.anim = null; L.run = null; }
   function svg() {
-    const l = lv(), c = work(), r = live(), v = r.v, h = canH(l), pk = L.pick;
+    const l = lv(), c = work(), r = live(), v = r.v, h = canH(l), pk = L.pick, A = L.anim ? arrival(c) : null, known = (src) => !A || src[0] === 'i' || A.at(src) <= L.anim.t;
+    const srcOf = (b) => { const w = c.w.find(x => x.b === b); return w ? w.a : null; };
     const isPk = (n, p, k) => pk && pk.n === n && pk.p === p && pk.k === k ? ' pk' : '';
     let s = `<svg id="llSvg" viewBox="0 0 ${W} ${h}" class="llsvg"><defs><pattern id="llgrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#0f1b26" stroke-width="1"/></pattern></defs>
       <rect class="llbg" data-act="llBg" x="0" y="0" width="${W}" height="${h}" fill="url(#llgrid)"/>`;
     c.w.forEach((w, k) => { const a = portXY(w.a, w.ao, 'out', l, c), b2 = portXY(w.b, w.bi, 'in', l, c); if (!a || !b2) return; const d = curve(a, b2);
-      s += `<path class="llwh" d="${d}" data-act="llWire" data-k="${k}"><title>Tap to remove this wire</title></path><path class="llw ${v[w.a + ':' + w.ao] ? 'on' : ''}" d="${d}"/>`; });
+      s += `<path class="llwh" d="${d}" data-act="llWire" data-k="${k}"><title>Tap to remove this wire</title></path><path class="llw ${known(w.a) ? (v[w.a + ':' + w.ao] ? 'on' : '') : 'unk'}" d="${d}"/>`; });
     l.ins.forEach((nm, k) => { const y = pinY(k, l.ins.length, h), on = L.live[k];
       s += `<g class="llsw ${on ? 'on' : ''}" data-act="llIn" data-k="${k}"><rect x="8" y="${y - 20}" width="70" height="40" rx="9"/><text x="18" y="${y + 5}">${esc(nm)}</text><text class="v" x="60" y="${y + 6}" text-anchor="middle">${on}</text><title>Tap to switch ${esc(nm)} between 0 and 1</title></g>
         <line class="llstub" x1="78" y1="${y}" x2="92" y2="${y}"/><circle class="llport ${on ? 'on' : ''}${isPk('i' + k, 0, 'out')}" cx="92" cy="${y}" r="7" data-act="llPort" data-n="i${k}" data-p="0" data-k="out"/>`; });
-    l.outs.forEach((nm, k) => { const y = pinY(k, l.outs.length, h), on = r.outs[k];
+    l.outs.forEach((nm, k) => { const y = pinY(k, l.outs.length, h), sk = srcOf('o' + k), on = r.outs[k] && (!sk || known(sk));
       s += `<circle class="llport ${on ? 'on' : ''}${isPk('o' + k, 0, 'in')}" cx="${W - 92}" cy="${y}" r="7" data-act="llPort" data-n="o${k}" data-p="0" data-k="in"/><line class="llstub" x1="${W - 85}" y1="${y}" x2="${W - 66}" y2="${y}"/>
         <circle class="lllamp ${on ? 'on' : ''}" cx="${W - 48}" cy="${y}" r="17"/><text class="lllbl" x="${W - 48}" y="${y + 38}" text-anchor="middle">${esc(nm)}</text>`; });
     c.g.forEach(g => { const q = geo(g), G = q.G;
-      s += `<g class="llg ${G.blk ? 'blk' : ''} ${L.sel === g.id ? 'sel' : ''}" data-drag="${g.id}" transform="translate(${g.x},${g.y})">`;
+      s += `<g class="llg ${G.blk ? 'blk' : ''} ${L.sel === g.id ? 'sel' : ''} ${A && A.at(g.id) === L.anim.t ? 'fire' : ''} ${A && A.at(g.id) > L.anim.t ? 'wait' : ''}" data-drag="${g.id}" transform="translate(${g.x},${g.y})">`;
       for (let p = 0; p < G.i; p++) s += `<line class="llstub" x1="0" y1="${q.iy(p)}" x2="18" y2="${q.iy(p)}"/>`;
       for (let p = 0; p < G.o; p++) s += `<line class="llstub" x1="${q.w - 18}" y1="${q.oy(p)}" x2="${q.w}" y2="${q.oy(p)}"/>`;
       s += `<rect class="hit" x="10" y="0" width="${q.w - 20}" height="${q.h}" data-act="llSel" data-n="${g.id}"/>` + body(g.t, q.w, q.h).replace(/class="body"/g, `class="body" data-act="llSel" data-n="${g.id}"`);
       s += `<text x="${q.w / 2 - (G.blk ? 0 : 6)}" y="${q.h / 2 + 4}" text-anchor="middle">${g.t}</text><text class="t" x="${q.w / 2}" y="${q.h + 12}" text-anchor="middle">${G.tr}T</text>`;
       if (G.blk) { G.pin.forEach((nm, p) => { s += `<text class="t" x="24" y="${q.iy(p) + 3}">${nm}</text>`; }); G.pout.forEach((nm, p) => { s += `<text class="t" x="${q.w - 24}" y="${q.oy(p) + 3}" text-anchor="end">${nm}</text>`; }); }
       for (let p = 0; p < G.i; p++) s += `<circle class="llport${isPk(g.id, p, 'in')}" cx="0" cy="${q.iy(p)}" r="7" data-act="llPort" data-n="${g.id}" data-p="${p}" data-k="in"/>`;
-      for (let p = 0; p < G.o; p++) s += `<circle class="llport ${v[g.id + ':' + p] ? 'on' : ''}${isPk(g.id, p, 'out')}" cx="${q.w}" cy="${q.oy(p)}" r="7" data-act="llPort" data-n="${g.id}" data-p="${p}" data-k="out"/>`;
+      for (let p = 0; p < G.o; p++) s += `<circle class="llport ${v[g.id + ':' + p] && known(g.id) ? 'on' : ''}${isPk(g.id, p, 'out')}" cx="${q.w}" cy="${q.oy(p)}" r="7" data-act="llPort" data-n="${g.id}" data-p="${p}" data-k="out"/>`;
       s += '</g>'; });
+    if (A) s += `<text x="${W / 2}" y="22" text-anchor="middle" class="lltime">⏱ t = ${L.anim.t} gate delay${L.anim.t === 1 ? '' : 's'}${L.anim.t >= A.max ? ' · settled: the answer is ready' : ' · grey dashed wires are not settled yet'}</text>`;
     return s + '</svg>';
   }
   const bits = (a) => a.join('');
@@ -12706,7 +12887,7 @@ try {
     const bonus = SE.logicBonus();
     const pal = l.pal.length ? l.pal.map(t => `<button class="btn ${SE.GATES[t].blk ? 'magenta' : 'cyan'}" data-act="llAdd" data-t="${t}" title="${esc(SE.GATES[t].note)} (${SE.GATES[t].tr} transistors)">+ ${t} <small>${SE.GATES[t].tr}T</small></button>`).join('') : '<span class="muted">No parts needed here: just a wire.</span>';
     const sel = L.sel && c.g.find(g => g.id === L.sel);
-    const tools = `<span class="sp"></span><button class="btn acid" data-act="llSubmit">✔ Test my circuit</button><button class="btn" data-act="llUndo" ${L.undo.length ? '' : 'disabled'}>↶ Undo</button><button class="btn red" data-act="llClear" ${c.g.length || c.w.length ? '' : 'disabled'}>🗑 Clear all</button>
+    const tools = `<span class="sp"></span><button class="btn acid" data-act="llSubmit">✔ Test my circuit</button><button class="btn cyan" data-act="llAnim" title="Slow motion: watch the signal pass through the gates, one gate delay at a time">${L.anim ? '⏹ Stop' : '⚡ Watch the signal'}</button><button class="btn cyan" data-act="llRun" title="Plays every row of the truth table on the board">${L.run ? '⏹ Stop' : '▶ Run all ' + (l.seq ? 'steps' : 'rows')}</button><button class="btn" data-act="llUndo" ${L.undo.length ? '' : 'disabled'}>↶ Undo</button><button class="btn red" data-act="llClear" ${c.g.length || c.w.length ? '' : 'disabled'}>🗑 Clear all</button>
       ${sel ? `<span class="stat">Selected <b class="g">${sel.t}</b></span><button class="btn ${L.mv ? 'gold' : ''}" data-act="llMove">✋ ${L.mv ? 'Now tap an empty spot' : 'Move'}</button><button class="btn red" data-act="llDel">✕ Delete part</button>` : ''}
       ${L.pick ? `<span class="stat g">Wiring from ${L.pick.n[0] === 'i' ? 'switch ' + l.ins[+L.pick.n.slice(1)] : L.pick.n[0] === 'o' ? 'lamp ' + l.outs[+L.pick.n.slice(1)] : 'a ' + (c.g.find(g => g.id === L.pick.n) || {}).t} - now tap ${L.pick.k === 'out' ? 'an input dot (left side of a part, or a lamp)' : 'an output dot (right side of a part, or a switch)'}</span><button class="btn sm" data-act="llBg">Cancel</button>` : ''}`;
     const msg = L.msg ? `<div class="llmsg ${L.msg.k}">${esc(L.msg.t)}</div>` : `<div class="llmsg info">How to build: tap <b>+ a part</b> to add it, drag it into place (or tap ✋ Move, then a spot). To wire, tap an output dot, then an input dot. Tap a wire to remove it. Flip the switches on the left to try it live.</div>`;
@@ -12719,7 +12900,8 @@ try {
       <div class="llstats"><span>Parts <b class="${s.parts <= l.par ? 'a' : 'g'}">${s.parts}</b> / target ${l.par} ★</span><span>Transistors <b class="c">${s.tr}</b></span><span>Slowest path <b class="m">${s.dl}</b> gate delays</span><span>${l.seq ? 'Steps' : 'Rows'} right <b class="${tb.ch.ok ? 'a' : 'g'}">${tb.ch.right} / ${tb.ch.rows.length}</b></span></div>
       <div class="grid2"><div><h4 style="margin:8px 0 4px">${l.seq ? 'Test sequence (run top to bottom, memory carries over)' : 'Truth table - tap a row to set the switches'}</h4>${tb.html}</div>
       <div class="llinfo"><h4 style="margin:8px 0 4px">What you are building</h4><p>${esc(l.teach)}</p><p class="muted"><b class="c">In real chips:</b> ${esc(l.real)}</p>
-      ${L.hint ? `<div class="llhint">💡 ${esc(l.hint)}</div>` : '<button class="btn sm gold" data-act="llHint">💡 Show a hint</button>'}</div></div></div></div>`;
+      ${L.hint ? `<div class="llhint">💡 ${esc(l.hint)}</div>` : '<button class="btn sm gold" data-act="llHint">💡 Show a hint</button>'}
+      <div style="margin-top:8px"><button class="btn sm magenta" data-act="llAns" title="Builds a working circuit on the board. ↶ Undo brings yours back.">🧩 ${done ? 'Show the model answer' : 'Show answer'}</button> <span class="muted" style="font-size:12px">${done ? '' : (LG.peek || {})[l.id] ? 'Answer already shown: no ★ for this circuit.' : 'Using it before you solve the circuit costs the ★ (you still get the RP and +1%).'}</span></div></div></div></div></div>`;
   }
   function pBin() {
     const B = SE.logic().bin, n = (B.n || 0) < 5 ? 4 : 8;
@@ -12733,7 +12915,35 @@ try {
       <div class="llbits">${L.bin.bits.map((x, k) => `<div class="llbit"><button class="btn ${x ? 'on' : ''}" data-act="llBit" data-k="${k}" ${L.bin.ok ? 'disabled' : ''}>${x}</button><small>${places[k]}</small></div>`).join('')}</div>
       <p class="mono" style="font-size:16px">${parts.length ? parts.join(' + ') : '0'} = <b class="${L.bin.ok ? 'a' : 'c'}">${val}</b> &nbsp; <span class="muted">hex 0x${val.toString(16).toUpperCase()}</span></p>
       ${L.bin.ok ? '<button class="btn acid big" data-act="llBinNext">Next number ▶</button>' : ''}
+      ${counter()}
       <p class="muted">${n === 4 ? '4 bits (a "nibble") count 0 to 15, the width of the 1971 Intel 4004. After 5 answers you move up to 8 bits (a byte, 0 to 255).' : '8 bits = 1 byte = 0 to 255. A 64-bit CPU register holds numbers up to about 18 quintillion.'} ${left ? 'The next ' + left + ' answers each pay a little RP.' : 'Practice only now (the RP reward is used up).'}</p>`;
+  }
+  function counter() {
+    const v = L.cnt || 0, pv = L.cntP == null ? v : L.cntP, bits = [3, 2, 1, 0].map(k => (v >> k) & 1), ch = [3, 2, 1, 0].map(k => ((v ^ pv) >> k) & 1);
+    const flips = ch.reduce((a, b) => a + b, 0);
+    return `<div class="cs-sim" style="margin-top:14px"><h4>🧪 SIMULATION · A 4-bit counter adding 1</h4><div class="llbits">${bits.map((x, i) => `<div class="llbit"><button class="btn ${x ? 'on' : ''} ${ch[i] ? 'flip' : ''}" disabled>${x}</button><small>${8 >> i}</small></div>`).join('')}<div class="llbit" style="width:auto;align-self:center"><b class="c" style="font-size:22px">= ${v}</b></div></div>
+      <div class="toolbar"><button class="btn acid" data-act="llCnt" data-v="1">+1</button><button class="btn cyan" data-act="llCnt" data-v="auto">${L.cntT ? '⏹ Stop' : '▶ Count automatically'}</button><button class="btn" data-act="llCnt" data-v="0">↺ 0</button></div>
+      <p>${v === pv ? 'Press +1 and watch which bits flip.' : flips === 1 ? 'Only the last bit flipped (0 → 1): no carry.' : flips + ' bits flipped (gold): the rightmost 1s became 0 and carried 1 into the next column, exactly like 0999 + 1 = 1000 in decimal.' + (v === 0 ? ' The counter overflowed past 15 back to 0 - a 4-bit register cannot hold 16.' : '')}</p>
+      <p class="muted" style="font-size:12px">Inside a CPU this is a register plus an adder: the program counter does exactly this to move to the next instruction.</p></div>`;
+  }
+  function cmos() {
+    const t = L.cmT || 'NAND', a = L.cmA || 0, b2 = L.cmB || 0, two = t !== 'NOT';
+    const pOn = (x) => !x, nOn = (x) => !!x;
+    let up, down; if (t === 'NOT') { up = pOn(a); down = nOn(a); } else if (t === 'NAND') { up = pOn(a) || pOn(b2); down = nOn(a) && nOn(b2); } else { up = pOn(a) && pOn(b2); down = nOn(a) || nOn(b2); }
+    const out = up ? 1 : 0, col = (on) => on ? '#B6FF00' : '#4c5866', tr = (x, y, kind, inp, on) => `<g><rect x="${x - 46}" y="${y - 22}" width="92" height="44" rx="8" fill="${on ? 'rgba(182,255,0,.15)' : '#0b0f14'}" stroke="${col(on)}" stroke-width="2"/><text x="${x}" y="${y - 2}" fill="#fff" font-size="13" text-anchor="middle" font-weight="700">${kind} ${inp}</text><text x="${x}" y="${y + 14}" fill="${on ? '#B6FF00' : '#8a98a8'}" font-size="11" text-anchor="middle">${on ? 'ON (conducts)' : 'OFF'}</text></g>`;
+    let s = `<svg viewBox="0 0 640 380" class="cs-svg"><line x1="60" y1="30" x2="580" y2="30" stroke="#FFC940" stroke-width="4"/><text x="590" y="35" fill="#FFC940" font-size="13">VDD = 1</text><line x1="60" y1="350" x2="580" y2="350" stroke="#4c5866" stroke-width="4"/><text x="590" y="355" fill="#8a98a8" font-size="13">GND = 0</text>`;
+    const oy = 190, ox = 320;
+    if (t === 'NOT') { s += `<line x1="${ox}" y1="30" x2="${ox}" y2="350" stroke="#2a3646" stroke-width="3"/>` + tr(ox, 105, 'pMOS', 'A', pOn(a)) + tr(ox, 275, 'nMOS', 'A', nOn(a)); }
+    else if (t === 'NAND') { s += `<path d="M220 30 V${oy} H420 V30 M${ox} ${oy} V350" stroke="#2a3646" stroke-width="3" fill="none"/>` + tr(220, 105, 'pMOS', 'A', pOn(a)) + tr(420, 105, 'pMOS', 'B', pOn(b2)) + tr(ox, 245, 'nMOS', 'A', nOn(a)) + tr(ox, 310, 'nMOS', 'B', nOn(b2)); }
+    else { s += `<path d="M${ox} 30 V${oy} M220 ${oy} H420 M220 ${oy} V350 M420 ${oy} V350" stroke="#2a3646" stroke-width="3" fill="none"/>` + tr(ox, 70, 'pMOS', 'A', pOn(a)) + tr(ox, 135, 'pMOS', 'B', pOn(b2)) + tr(220, 275, 'nMOS', 'A', nOn(a)) + tr(420, 275, 'nMOS', 'B', nOn(b2)); }
+    s += `<circle cx="${ox}" cy="${oy}" r="9" fill="${out ? '#B6FF00' : '#151b22'}" stroke="#fff" stroke-width="2"/><line x1="${ox}" y1="${oy}" x2="560" y2="${oy}" stroke="${out ? '#B6FF00' : '#4c5866'}" stroke-width="3"/><circle cx="575" cy="${oy}" r="16" class="lllamp ${out ? 'on' : ''}"/><text x="575" y="${oy + 36}" fill="#fff" font-size="13" text-anchor="middle">OUT = ${out}</text>
+      <text x="20" y="${up ? 80 : 300}" fill="${up ? '#B6FF00' : '#ff8a8a'}" font-size="12">${up ? '↑ pull-up path open: OUT tied to 1' : '↓ pull-down path open: OUT tied to 0'}</text></svg>`;
+    const why = t === 'NOT' ? 'A = ' + a + ': the ' + (a ? 'nMOS' : 'pMOS') + ' conducts, so OUT is ' + (a ? 'pulled down to 0' : 'pulled up to 1') + '.'
+      : t === 'NAND' ? (down ? 'Both nMOS (in a row) conduct, so OUT is pulled to 0. This only happens when A AND B are 1.' : 'At least one pMOS (side by side) conducts, so OUT is pulled to 1.')
+      : (up ? 'Both pMOS (in a row) conduct, so OUT is pulled to 1. This only happens when A and B are both 0.' : 'At least one nMOS (side by side) conducts, so OUT is pulled to 0.');
+    return `<div class="cs-sim"><h4>🧪 SIMULATION · Inside a gate: CMOS transistors</h4><div class="toolbar"><div class="seg">${['NOT', 'NAND', 'NOR'].map(x => `<button data-act="llCm" data-v="${x}" class="${t === x ? 'on' : ''}">${x} (${x === 'NOT' ? 2 : 4} transistors)</button>`).join('')}</div>
+      <button class="btn ${a ? 'acid' : ''}" data-act="llCm" data-v="A">A = ${a}</button>${two ? `<button class="btn ${b2 ? 'acid' : ''}" data-act="llCm" data-v="B">B = ${b2}</button>` : ''}</div>${s}
+      <p>${why}</p><p class="muted" style="font-size:12px">pMOS transistors switch ON with a 0 at their gate and connect OUT to the supply (1). nMOS transistors switch ON with a 1 and connect OUT to ground (0). Exactly one path is open at a time, so almost no current flows except while switching: that is why CMOS chips use so little power. <span class="tag syn">DIAGRAM · SIMPLIFIED</span></p></div>`;
   }
   function pLearn() {
     const d = SE.logic().done, steps = [['Transistor', 'not'], ['Logic gate', 'xor'], ['Half adder', 'ha'], ['Full adder', 'add2'], ['ALU', 'alu'], ['Register', 'latch'], ['Control unit'], ['CPU core'], ['Multicore CPU']];
@@ -12742,6 +12952,7 @@ try {
       <div class="llladder">${steps.map((s, k) => `${k ? '<i>→</i>' : ''}<span class="${s[1] && d[s[1]] ? 'ok' : ''}">${s[1] && d[s[1]] ? '✓ ' : ''}${s[0]}</span>`).join('')}</div>
       <p class="lead">A transistor is a switch that one wire turns on and off. Two of them make a NOT gate, four make a NAND. With NAND alone you can build every other gate, then adders, then an ALU, then memory. The Logic Lab walks that path. The last three steps (control unit, CPU core, multicore) are what your research and products build on the main board.</p>
       <p>Want to see the transistor itself switch? <button class="btn sm cyan" data-tab="school">🎓 Open Chip School</button></p>
+      ${cmos()}
       <h3>The parts you can unlock</h3><table class="t"><tr><th>Part</th><th>Transistors</th><th>Gate delays</th><th>What it does</th></tr>${rows}</table>
       <h3>Why "slowest path" matters</h3>
       <p>Every gate takes a tiny time to switch (a <b>gate delay</b>, a few picoseconds today). A signal has to pass through the longest chain of gates, the <b>critical path</b>, before the next clock tick. More gates in a row means a slower possible clock. That is why real adders use carry-lookahead instead of a long ripple, and why CPUs are split into pipeline stages.</p>
@@ -12757,17 +12968,40 @@ try {
   if (U.HELP) U.HELP.logic = ['Build real logic circuits, starting from only NAND gates. Every circuit you finish unlocks it as a part for the next level.', 'Each finished circuit pays RP once and adds +1% to your research speed for good (+0.5% more if you meet the part target ★).', 'The Binary page teaches how bits make numbers; the Transistor → CPU page shows how it all adds up to a processor.'];
 
   const go = () => U.page();
-  const snap = () => { L.undo.push(JSON.stringify(work())); if (L.undo.length > 40) L.undo.shift(); };
+  const snap = () => { if (L.anim) stopSims(); L.undo.push(JSON.stringify(work())); if (L.undo.length > 40) L.undo.shift(); };
   const resetLv = () => { L.sel = null; L.pick = null; L.mv = false; L.live = []; L.st = {}; L.msg = null; L.hint = false; L.undo = []; };
+  function layout(c, l) {
+    const h = canH(l), dep = {}, into = {}; c.w.forEach(w => { (into[w.b] = into[w.b] || []).push(w); });
+    const depth = (id, seen) => { if (dep[id] != null) return dep[id]; seen = seen || {}; if (seen[id]) return 0; seen[id] = 1; let d = 1; (into[id] || []).forEach(w => { if (w.a[0] === 'g' && w.a !== id) d = Math.max(d, depth(w.a, seen) + 1); }); return (dep[id] = d); };
+    c.g.forEach(g => depth(g.id)); const maxD = Math.max(1, ...c.g.map(g => dep[g.id]));
+    const step = maxD > 1 ? Math.min(170, (W - 110 - 96 - 170) / (maxD - 1)) : 0, cy = {};
+    for (let d = 1; d <= maxD; d++) {
+      const col = c.g.filter(g => dep[g.id] === d), srcY = (g) => { const ys = (into[g.id] || []).map(w => w.a[0] === 'i' ? pinY(+w.a.slice(1), l.ins.length, h) : cy[w.a]).filter(y => y != null); return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : h / 2; };
+      col.sort((a, b) => srcY(a) - srcY(b)).forEach((g, k) => { const q = geo(g), slot = h / col.length; g.x = maxD > 1 ? 170 + (d - 1) * step : 380; g.y = slot * (k + 0.5) - q.h / 2; clampPos(g, h); cy[g.id] = g.y + q.h / 2; });
+    }
+  }
   function freeSpot(c, h) {
     for (let x = 170; x <= 650; x += 130) for (let y = 20; y <= h - 90; y += 100) if (!c.g.some(g => Math.abs(g.x - x) < 100 && Math.abs(g.y - y) < 95)) return [x, y];
     return [170 + (c.g.length * 23) % 400, 20 + (c.g.length * 37) % Math.max(40, h - 100)];
   }
   const clampPos = (g, h) => { const q = geo(g); g.x = Math.round(Math.max(100, Math.min(W - 110 - q.w, g.x)) / 10) * 10; g.y = Math.round(Math.max(4, Math.min(h - q.h - 16, g.y)) / 10) * 10; };
   Object.assign(U.ACT, {
-    llSub: (el) => { L.sub = el.dataset.v; go(); },
-    llLv: (el) => { L.lv = el.dataset.v; resetLv(); go(); },
+    llSub: (el) => { stopSims(); L.sub = el.dataset.v; go(); },
+    llLv: (el) => { stopSims(); L.lv = el.dataset.v; resetLv(); go(); },
+    llAnim: () => { if (L.anim) { stopSims(); go(); return; } stopSims(); const c = work(), A = arrival(c); if (!c.g.length) { L.msg = { k: 'info', t: 'Add some parts first: a plain wire has no gates to wait for.' }; go(); return; }
+      L.anim = { t: 0 }; L.msg = { k: 'info', t: 'Slow motion: each tick is one gate delay (a few picoseconds in a real chip). A gate flashes gold when its output settles. The slowest path here is ' + A.max + ' gate delays.' }; go();
+      L.animT = setInterval(() => { const box = document.getElementById('llCanvas'); if (U.tab !== 'logic' || !box || !L.anim) { stopSims(); return; } L.anim.t++; if (L.anim.t > A.max + 2) { stopSims(); go(); return; } box.innerHTML = svg(); }, 650); },
+    llRun: () => { if (L.run) { stopSims(); go(); return; } stopSims(); const l = lv(), n = l.ins.length;
+      const rows = l.seq ? l.seq.map(s => s[0]) : Array.from({ length: 1 << n }, (_, m) => Array.from({ length: n }, (_, k) => (m >> (n - 1 - k)) & 1));
+      L.run = { k: 0, rows }; L.st = {}; L.live = rows[0].slice(); L.msg = { k: 'info', t: (l.seq ? 'Step' : 'Row') + ' 1 of ' + rows.length + ': watch the lamps and the table.' }; go();
+      L.runT = setInterval(() => { if (U.tab !== 'logic' || !L.run) { stopSims(); return; } L.run.k++; if (L.run.k >= rows.length) { stopSims(); L.msg = { k: 'info', t: 'Played every ' + (l.seq ? 'step' : 'row') + '. Red ✗ rows show where the circuit is still wrong.' }; go(); return; }
+        L.live = rows[L.run.k].slice(); L.msg = { k: 'info', t: (l.seq ? 'Step ' : 'Row ') + (L.run.k + 1) + ' of ' + rows.length + ': inputs ' + L.live.join(' ') + '.' }; go(); }, 1100); },
+    llCnt: (el) => { const v = el.dataset.v; if (v === 'auto') { if (L.cntT) { clearInterval(L.cntT); L.cntT = null; go(); return; } L.cntT = setInterval(() => { if (U.tab !== 'logic' || L.sub !== 'bin') { clearInterval(L.cntT); L.cntT = null; return; } L.cntP = L.cnt || 0; L.cnt = ((L.cnt || 0) + 1) & 15; go(); }, 900); go(); return; }
+      if (v === '0') { L.cnt = 0; L.cntP = null; } else { L.cntP = L.cnt || 0; L.cnt = ((L.cnt || 0) + 1) & 15; } go(); },
+    llCm: (el) => { const v = el.dataset.v; if (v === 'A') L.cmA = (L.cmA || 0) ^ 1; else if (v === 'B') L.cmB = (L.cmB || 0) ^ 1; else L.cmT = v; go(); },
     llHint: () => { L.hint = true; go(); },
+    llAns: () => { const l = lv(), s = SE.logicSolution(l.id); if (!s) return; snap(); layout(s, l); SE.logicPeek(l.id); SE.logic().work[l.id] = s; L.sel = null; L.pick = null; L.mv = false; L.st = {}; L.hint = true;
+      L.msg = { k: 'info', t: 'Here is a working answer (' + s.g.length + ' part' + (s.g.length === 1 ? '' : 's') + '). Flip the switches or tap truth-table rows to watch the signals, then press ✔ Test my circuit. ↶ Undo brings your own circuit back.' }; go(); },
     llIn: (el) => { const k = +el.dataset.k; L.live[k] = L.live[k] ? 0 : 1; go(); },
     llRow: (el) => { L.live = el.dataset.v.split('').map(Number); go(); },
     llAdd: (el) => { const c = work(), l = lv(); snap(); const id = 'g' + (++c.n), p = freeSpot(c, canH(l)); c.g.push({ id, t: el.dataset.t, x: p[0], y: p[1] }); L.sel = id; L.mv = false; L.pick = null; L.msg = { k: 'info', t: el.dataset.t + ' added. Drag it into place (or tap ✋ Move, then a spot), then wire it.' }; go(); },
