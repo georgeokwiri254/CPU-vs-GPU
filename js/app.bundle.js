@@ -1,4 +1,4 @@
-/* Silicon Empire phone build: 93 scripts joined in index.html order (pwa/build.js) */
+/* Silicon Empire phone build: 94 scripts joined in index.html order (pwa/build.js) */
 
 /* ==== js/data.js ==== */
 try {
@@ -12799,7 +12799,7 @@ try {
   const Ls = U.SCHOOL, at = Ls.findIndex(x => x.id === 'more');
   if (!Ls.some(x => x.id === 'bk_pn')) Ls.splice(at < 0 ? Ls.length : at, 0, ...NEW);
   // track bar above the lesson pills
-  const TRK = [['core', '🎓 Core course', (x) => !/^(b[ck]|el)_/.test(x.id) && x.id !== 'more'], ['boc', '📕 Bits on Chips', (x) => /^bc_/.test(x.id)], ['phys', '🔬 Physics & devices', (x) => x.trk === 'phys'], ['fab', '🏭 Fab & packaging', (x) => x.trk === 'fab'], ['elec', '⚡ Electronics lab', (x) => x.trk === 'elec'], ['fly', '🚁 Drones & flight', (x) => x.trk === 'fly'], ['end', '🏁 Final challenge', (x) => x.id === 'more']];
+  const TRK = [['core', '🎓 Core course', (x) => !/^(b[ck]|el|ml)_/.test(x.id) && x.id !== 'more'], ['boc', '📕 Bits on Chips', (x) => /^bc_/.test(x.id)], ['phys', '🔬 Physics & devices', (x) => x.trk === 'phys'], ['fab', '🏭 Fab & packaging', (x) => x.trk === 'fab'], ['elec', '⚡ Electronics lab', (x) => x.trk === 'elec'], ['fly', '🚁 Drones & flight', (x) => x.trk === 'fly'], ['ml', '🤖 Data science & AI', (x) => x.trk === 'ml'], ['end', '🏁 Final challenge', (x) => x.id === 'more']];
   const pS = U.PAGES.school;
   U.PAGES.school = () => { const h = pS(), cur = Ls[(U.csKit.C.l) || 0] || {}; const bar = `<div class="bk-trk">${TRK.map(t => { const i = Ls.findIndex(t[2]), n = Ls.filter(t[2]).length; return i < 0 ? '' : `<button class="pill ${t[2](cur) ? 'on' : ''}" data-act="csL" data-i="${i}">${t[1]} <small>${n}</small></button>`; }).join('')}</div>`; const tk = TRK.find(t => t[2](cur)); return h.replace(/<div class="cs-nav">([\s\S]*?)<\/div>/, (m, inner) => bar + '<div class="cs-nav">' + inner.replace(/<button class="pill[^"]*" data-act="csL" data-i="(\d+)">[\s\S]*?<\/button>/g, (b, i) => tk && !tk[2](Ls[+i]) ? '' : b) + '</div>'); };
   if (U.HELP) U.HELP.school = ['Short lessons from one transistor to a whole CPU, in five tracks: Core course, 📕 Bits on Chips, 🔬 Physics & devices, 🏭 Fab & packaging and a final challenge.', 'Every lesson has a hands-on simulation, real photos or diagrams, a question (answer first, then see why) and a summary. The 📗 lessons each come from one book in the library.', 'More book lessons live in the AI Factory, Ecosystem and Industry tabs (🎓 Lessons button at the top).', 'Your progress is kept on this device.'];
@@ -13523,6 +13523,465 @@ try {
 })();
 
 } catch (e) { console.error("js/elecschool.js", e); }
+
+/* ==== js/mlschool.js ==== */
+try {
+/* ============================================================================
+ * SILICON EMPIRE - 🤖 Data science & AI (Chip School track)
+ *  Loaded after elecschool.js. Beginner lessons, each with a live simulation that
+ *  really runs the algorithm in the browser (seeded, so it is repeatable):
+ *    data & cleaning · supervised vs unsupervised · linear regression + gradient
+ *    descent · overfitting · k-nearest neighbours · k-means · spam-filter metrics ·
+ *    a deep neural network (DNN) trained live · a convolutional network (CNN) ·
+ *    pretraining a language model (next-word prediction) · post-training (SFT + RLHF)
+ *  Toy sizes; anything marked SIMPLIFIED is a teaching value.
+ * ==========================================================================*/
+(function () {
+  const U = window.UI; if (!U || !U.SCHOOL || !U.csKit || !U.bk) return;
+  const H = U.h, esc = H.esc, K = U.csKit, B = U.bk, { mech, intuition, summary, check } = K, { simBox, chart, tagS } = B;
+  const S = U.mlS = U.mlS || {};
+  const re = () => U.page();
+  const rng = B.rng || ((seed) => { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; });
+  const gv = (k, d) => (S[k] == null ? d : S[k]);
+  const sg = (k, cur, opts, fmt) => `<div class="seg">${opts.map(o => { const v = Array.isArray(o) ? o[0] : o, l = Array.isArray(o) ? o[1] : (fmt ? fmt(v) : v); return `<button data-act="mlSet" data-k="${k}" data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}">${l}</button>`; }).join('')}</div>`;
+  const row = (label, html) => `<div class="toolbar"><span class="stat">${label}</span>${html}</div>`;
+  const btn = (act, label, extra, cls) => `<button class="btn ${cls || ''}" data-act="${act}" ${extra || ''}>${label}</button>`;
+  const svg = (w, h, body) => `<svg viewBox="0 0 ${w} ${h}" class="cs-svg">${body}</svg>`;
+  const txt = (x, y, s, c, sz, a) => `<text x="${x}" y="${y}" fill="${c || '#dfe8f0'}" font-size="${sz || 12}" text-anchor="${a || 'middle'}">${s}</text>`;
+  const kv = (rows) => `<table class="kv">${rows.map(r => `<tr><td>${r[0]}</td><td class="mono ${r[2] || ''}">${r[1]}</td></tr>`).join('')}</table>`;
+  const note = (s) => `<p class="muted" style="font-size:12px">${s}</p>`;
+  const gauss = (r) => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+  const cl = (v, a, b) => Math.max(a == null ? 0.02 : a, Math.min(b == null ? 0.98 : b, v));
+  const mean = (a) => a.reduce((s, x) => s + x, 0) / (a.length || 1);
+  const median = (a) => { const s = a.slice().sort((x, y) => x - y), n = s.length; return !n ? NaN : n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+  const f1 = (v, d) => (isFinite(v) ? (+v).toFixed(d == null ? 1 : d) : 'NaN');
+  const pct = (v) => (isFinite(v) ? Math.round(v * 100) + '%' : '—');
+  const COLS = ['#00E5FF', '#FF00C8', '#B6FF00', '#FFC940', '#9d7bff', '#ff8a3d'];
+  // a plot box: maps data (x0..x1, y0..y1) into an SVG of W×H with a 44 px left margin
+  const box = (W, Hh, x0, x1, y0, y1) => ({ W, H: Hh, X: (x) => 44 + (x - x0) / (x1 - x0) * (W - 54), Y: (y) => Hh - 30 - (y - y0) / (y1 - y0) * (Hh - 40) });
+  const frame = (m, xl, yl, gx, gy) => `<rect x="44" y="10" width="${m.W - 54}" height="${m.H - 40}" fill="#05080c" stroke="#1d2a38"/>`
+    + (gx || []).map(x => `<line x1="${m.X(x)}" y1="10" x2="${m.X(x)}" y2="${m.H - 30}" stroke="#13202c"/>${txt(m.X(x), m.H - 16, x, '#8a98a8', 10)}`).join('')
+    + (gy || []).map(y => `<line x1="44" y1="${m.Y(y)}" x2="${m.W - 10}" y2="${m.Y(y)}" stroke="#13202c"/>${txt(40, m.Y(y) + 4, y, '#8a98a8', 10, 'end')}`).join('')
+    + txt((m.W + 44) / 2, m.H - 3, xl || '', '#8a98a8', 11) + `<text x="12" y="${m.H / 2 - 10}" fill="#8a98a8" font-size="11" text-anchor="middle" transform="rotate(-90 12 ${m.H / 2 - 10})">${yl || ''}</text>`;
+  const dot = (x, y, col, r, hollow) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r || 5}" fill="${hollow ? '#05080c' : col}" stroke="${hollow ? col : '#000'}" stroke-width="${hollow ? 2 : 1}"/>`;
+  const lesson = (o) => () => intuition(o.int) + o.sim() + mech(o.mech) + check(o.q[0], o.q[1], o.q[2], o.q[3], o.q[4]) + summary(o.sum) + `<p class="bc-src">🤖 Data science & AI · ${o.src}. Toy-sized models that really run in your browser; numbers marked SIMPLIFIED are teaching values.</p>`;
+
+  /* ================================================================ 1. data: features, labels, cleaning, split */
+  function houses() { const r = rng(11); return Array.from({ length: 20 }, (_, i) => { const size = Math.round(45 + r() * 150), rooms = Math.max(1, Math.round(size / 38 + gauss(r) * 0.6)); return { id: i + 1, size, rooms, price: Math.round(40 + size * 2.2 + gauss(r) * 30) }; }); }
+  function simData() {
+    const out = gv('dOut', 0), miss = gv('dMiss', 'fill'), sp = gv('dSplit', 80), seed = gv('dSeed', 1);
+    let D = houses(); if (out) D[6].price *= 10; D[2].rooms = null;
+    const known = D.filter(h => h.rooms != null).map(h => h.rooms);
+    if (miss === 'drop') D = D.filter(h => h.rooms != null); else if (miss === 'fill') D.forEach(h => { if (h.rooms == null) { h.rooms = median(known); h.filled = 1; } });
+    const r = rng(seed * 97 + 3), order = D.map(h => [r(), h]).sort((a, b) => a[0] - b[0]).map(x => x[1]), nTr = Math.round(D.length * sp / 100);
+    order.forEach((h, i) => { h.test = i >= nTr; });
+    const tr = D.filter(h => !h.test), te = D.filter(h => h.test), mx = mean(tr.map(h => h.size)), my = mean(tr.map(h => h.price));
+    let sxy = 0, sxx = 0; tr.forEach(h => { sxy += (h.size - mx) * (h.price - my); sxx += (h.size - mx) * (h.size - mx); });
+    const b = sxy / sxx, a = my - b * mx, mae = (arr) => mean(arr.map(h => Math.abs(a + b * h.size - h.price)));
+    const prices = D.map(h => h.price), mu = mean(prices), sd = Math.sqrt(mean(prices.map(p => (p - mu) * (p - mu)))), rooms = D.map(h => h.rooms), mRooms = rooms.some(x => x == null) ? NaN : mean(rooms);
+    const ymax = Math.max(...prices) * 1.1, m = box(620, 260, 0, 220, 0, ymax), stepY = ymax > 1500 ? 1000 : 100;
+    let pts = ''; D.forEach(h => { pts += dot(m.X(h.size), m.Y(h.price), h.test ? '#FF00C8' : '#00E5FF', 5, h.test) + (out && h.id === 7 ? `<circle cx="${m.X(h.size)}" cy="${m.Y(h.price)}" r="11" fill="none" stroke="#ff5c7a" stroke-width="2"/>` + txt(m.X(h.size) + 16, m.Y(h.price) + 4, 'typo? (×10)', '#ff5c7a', 11, 'start') : ''); });
+    const plot = svg(620, 260, frame(m, 'size (m²)  ← feature', 'price ($k) ← label', [0, 50, 100, 150, 200], Array.from({ length: Math.floor(ymax / stepY) + 1 }, (_, i) => i * stepY)) + `<line x1="${m.X(0)}" y1="${m.Y(Math.max(0, a))}" x2="${m.X(220)}" y2="${m.Y(Math.min(ymax, a + b * 220))}" stroke="#FFC940" stroke-width="2" stroke-dasharray="6 4"/>` + pts
+      + `<g font-size="11">${dot(60, 22, '#00E5FF', 4)}${txt(68, 26, 'train', '#00E5FF', 11, 'start')}${dot(110, 22, '#FF00C8', 4, 1)}${txt(118, 26, 'test (hidden from the model)', '#FF00C8', 11, 'start')}</g>`);
+    const tbl = `<div style="max-height:190px;overflow:auto"><table class="t"><tr><th>#</th><th class="n">size m² <small>(feature)</small></th><th class="n">rooms <small>(feature)</small></th><th class="n">price $k <small>(label)</small></th><th>set</th></tr>${D.map(h => `<tr><td>${h.id}</td><td class="n mono">${h.size}</td><td class="n mono ${h.rooms == null ? 'r' : h.filled ? 'a' : ''}">${h.rooms == null ? '? missing' : h.rooms + (h.filled ? ' (filled)' : '')}</td><td class="n mono ${out && h.id === 7 ? 'r' : ''}">${h.price}</td><td class="${h.test ? 'm' : 'c'}">${h.test ? 'test' : 'train'}</td></tr>`).join('')}</table></div>`;
+    return simBox('Clean a dataset, then split it', row('Typo in the data', sg('dOut', out, [[0, 'clean'], [1, 'one price typed ×10']])) + row('Missing "rooms" value', sg('dMiss', miss, [['keep', 'leave it blank'], ['drop', 'drop the row'], ['fill', 'fill with the median']]))
+      + row('Train / test split', sg('dSplit', sp, [60, 70, 80, 90], v => v + ' / ' + (100 - v)) + btn('mlSet', '🔀 Shuffle', `data-k="dSeed" data-v="${seed + 1}"`)) + plot
+      + kv([['Rows · columns', `${D.length} houses × 3 columns (2 features + 1 label)`], ['Price: mean vs median', `${f1(mu, 0)} vs ${f1(median(prices), 0)} $k ${out ? '← the typo drags the mean, the median barely moves' : ''}`, out ? 'r' : 'c'], ['Price spread (std. dev.)', f1(sd, 0) + ' $k'], ['Average rooms', isFinite(mRooms) ? f1(mRooms, 2) : 'NaN ← one blank cell breaks the maths', isFinite(mRooms) ? '' : 'r'],
+        ['Model (yellow line, fitted on TRAIN only)', `price ≈ ${f1(a, 0)} + ${f1(b, 2)} × size`, 'a'], ['Average error on train · on test', `${f1(mae(tr), 0)} $k · <b>${te.length ? f1(mae(te), 0) : '—'} $k</b>`, out ? 'r' : 'g']])
+      + tbl + note('A row = one example (a house). Feature columns are what the model sees; the label is what it must predict. The test rows are locked away until the end - they are the only honest measure of how the model does on houses it has never seen. Prices are made up. ' + tagS));
+  }
+
+  /* ================================================================ 2. supervised vs unsupervised */
+  const FR = [['🍋 lemon', 0.22, 0.25], ['🍎 apple', 0.5, 0.72], ['🍈 melon', 0.8, 0.42]];
+  function fruits() { const r = rng(5), a = []; FR.forEach((f, c) => { for (let i = 0; i < 18; i++) a.push({ x: cl(f[1] + gauss(r) * 0.07), y: cl(f[2] + gauss(r) * 0.08), c }); }); return a; }
+  // k-means, also used by lesson 6. Returns { cents, asg, inertia, hist }
+  function kmeans(pts, k, seed, maxIt) {
+    const r = rng(seed), idx = []; while (idx.length < Math.min(k, pts.length)) { const i = Math.floor(r() * pts.length); if (!idx.includes(i)) idx.push(i); }
+    let cents = idx.map(i => [pts[i].x, pts[i].y]), asg = [];
+    for (let it = 0; it < (maxIt || 50); it++) {
+      asg = pts.map(p => { let bi = 0, bd = 1e9; cents.forEach((c, j) => { const d = (p.x - c[0]) ** 2 + (p.y - c[1]) ** 2; if (d < bd) { bd = d; bi = j; } }); return bi; });
+      const nc = cents.map((c, j) => { const m = pts.filter((_, i) => asg[i] === j); return m.length ? [mean(m.map(p => p.x)), mean(m.map(p => p.y))] : c; });
+      const moved = nc.some((c, j) => Math.abs(c[0] - cents[j][0]) + Math.abs(c[1] - cents[j][1]) > 1e-9); cents = nc; if (!moved) break;
+    }
+    return { cents, asg, inertia: pts.reduce((s, p, i) => s + (p.x - cents[asg[i]][0]) ** 2 + (p.y - cents[asg[i]][1]) ** 2, 0) };
+  }
+  const kmBest = (pts, k, tries) => { let best = null; for (let s = 1; s <= (tries || 5); s++) { const o = kmeans(pts, k, s * 31 + k); if (!best || o.inertia < best.inertia) best = o; } return best; };
+  const TASKS = [['Spam or not? Learn from 10,000 emails people already marked', 'S'], ['Split customers into groups by how they shop (nobody has labelled them)', 'U'], ['Predict a house price from size and location, using past sales', 'S'], ['A robot learns to walk: it gets points for every metre it moves', 'R'], ['Find odd credit-card payments when no fraud is labelled', 'U'], ['Recognise cats in photos that people tagged "cat" / "no cat"', 'S']];
+  function simSup() {
+    const mode = gv('sM', 'sup'), P = fruits(), m = box(620, 300, 0, 1, 0, 1), q = [[0.36, 0.5], [0.62, 0.58], [0.3, 0.3], [0.7, 0.35]][gv('sQ', 0) % 4];
+    let body = frame(m, 'weight →', 'sweetness →');
+    if (mode === 'sup') {
+      const cen = FR.map((_, c) => { const g = P.filter(p => p.c === c); return [mean(g.map(p => p.x)), mean(g.map(p => p.y))]; }), near = (x, y) => { let bi = 0, bd = 9; cen.forEach((c, j) => { const d = (x - c[0]) ** 2 + (y - c[1]) ** 2; if (d < bd) { bd = d; bi = j; } }); return bi; };
+      for (let i = 0; i < 30; i++) for (let j = 0; j < 20; j++) { const x = (i + 0.5) / 30, y = (j + 0.5) / 20; body += `<rect x="${m.X(i / 30)}" y="${m.Y((j + 1) / 20)}" width="${(m.W - 54) / 30 + 0.5}" height="${(m.H - 40) / 20 + 0.5}" fill="${COLS[near(x, y)]}" opacity=".1"/>`; }
+      P.forEach(p => { body += dot(m.X(p.x), m.Y(p.y), COLS[p.c]); });
+      FR.forEach((f, c) => { body += txt(m.X(cen[c][0]), m.Y(cen[c][1]) - 26, f[0], COLS[c], 14); });
+      const pc = near(q[0], q[1]); body += `<circle cx="${m.X(q[0])}" cy="${m.Y(q[1])}" r="12" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 3"/>` + txt(m.X(q[0]), m.Y(q[1]) + 5, '?', '#fff', 14) + txt(m.X(q[0]), m.Y(q[1]) + 30, '→ ' + FR[pc][0], '#fff', 12);
+    } else {
+      const found = gv('sF', 0), km = found ? kmBest(P, 3, 6) : null;
+      P.forEach((p, i) => { body += dot(m.X(p.x), m.Y(p.y), km ? COLS[km.asg[i] + 3] : '#7d8a99'); });
+      if (km) km.cents.forEach((c, j) => { body += `<path d="M${m.X(c[0]) - 9} ${m.Y(c[1])} h18 M${m.X(c[0])} ${m.Y(c[1]) - 9} v18" stroke="${COLS[j + 3]}" stroke-width="4"/>` + txt(m.X(c[0]), m.Y(c[1]) - 16, 'group ' + (j + 1), COLS[j + 3], 13); });
+    }
+    const quiz = `<h4>Sort the jobs: which kind of learning?</h4><table class="t">${TASKS.map((t, i) => { const p = S['tk' + i]; return `<tr><td style="font-size:12.5px">${t[0]}</td><td><div class="seg">${[['S', 'Supervised'], ['U', 'Unsupervised'], ['R', 'Reinforcement']].map(o => `<button data-act="mlSet" data-k="tk${i}" data-v="${o[0]}" class="${p === o[0] ? (o[0] === t[1] ? 'on' : 'on') : ''}" style="${p === o[0] ? (o[0] === t[1] ? 'background:#1f3a10;color:#B6FF00' : 'background:#3a1018;color:#ff5c7a') : ''}">${o[1]}</button>`).join('')}</div></td><td>${p ? (p === t[1] ? '✔' : '✘') : ''}</td></tr>`; }).join('')}</table><p class="muted" style="font-size:12px">Score: ${TASKS.filter((t, i) => S['tk' + i] === t[1]).length} of ${TASKS.length}</p>`;
+    return simBox('Learn with a teacher, or find groups alone', row('Mode', sg('sM', mode, [['sup', '👩‍🏫 Supervised (labels given)'], ['uns', '🧭 Unsupervised (no labels)']]))
+      + svg(620, 300, body)
+      + (mode === 'sup' ? `<div class="toolbar">${btn('mlSet', '🎲 Another unknown fruit', `data-k="sQ" data-v="${gv('sQ', 0) + 1}"`)}</div><p>Every dot came with its <b>label</b> (lemon, apple or melon). The model learned the coloured areas from those labels, so it can name a new fruit it has never seen.</p>`
+        : `<div class="toolbar">${btn('mlSet', gv('sF', 0) ? '↺ Hide the groups' : '🔍 Find groups (k-means, k = 3)', `data-k="sF" data-v="${gv('sF', 0) ? 0 : 1}"`, gv('sF', 0) ? '' : 'acid')}</div><p>Same fruit, but <b>nobody told the computer the names</b>. It can still find 3 natural groups - but it only knows them as "group 1, 2, 3". A human must look and say "group 2 is the apples".</p>`)
+      + quiz + note('Supervised: examples come with answers (labels). Unsupervised: only examples; the algorithm finds structure (groups, outliers). Reinforcement: no answers, only a score (reward) after actions. Fruit numbers are made up.'));
+  }
+
+  /* ================================================================ 3. linear regression + gradient descent */
+  const LR = (() => { const r = rng(7); return Array.from({ length: 14 }, (_, i) => { const x = +(0.5 + i * 0.7).toFixed(1); return { x, y: Math.round(30 + 6.5 * x + gauss(r) * 6) }; }); })();
+  const lrMSE = (w, b) => mean(LR.map(p => (w * p.x + b - p.y) ** 2));
+  const lrFit = () => { const mx = mean(LR.map(p => p.x)), my = mean(LR.map(p => p.y)); let sxy = 0, sxx = 0; LR.forEach(p => { sxy += (p.x - mx) * (p.y - my); sxx += (p.x - mx) ** 2; }); const w = sxy / sxx; return { w, b: my - w * mx }; };
+  const lrState = () => S.lr || (S.lr = { w: 0, b: 50, h: [lrMSE(0, 50)] });
+  function lrGD(n) { const L = lrState(), a = gv('lrA', 0.01); for (let i = 0; i < n; i++) { if (!isFinite(L.w) || Math.abs(L.w) > 1e6) break; let dw = 0, db = 0; LR.forEach(p => { const e = L.w * p.x + L.b - p.y; dw += 2 * e * p.x; db += 2 * e; }); L.w -= a * dw / LR.length; L.b -= a * db / LR.length; L.h.push(lrMSE(L.w, L.b)); } if (L.h.length > 2000) L.h = L.h.slice(-2000); }
+  function simLR() {
+    const L = lrState(), a = gv('lrA', 0.01), best = lrFit(), mse = lrMSE(L.w, L.b), boom = !isFinite(mse) || mse > 1e8, m = box(620, 280, 0, 10, 0, 120);
+    let body = frame(m, 'hours studied (x)', 'test score (y)', [0, 2, 4, 6, 8, 10], [0, 20, 40, 60, 80, 100, 120]) + `<defs><clipPath id="mlLRc"><rect x="44" y="10" width="${m.W - 54}" height="${m.H - 40}"/></clipPath></defs><g clip-path="url(#mlLRc)">`;
+    if (!boom) { LR.forEach(p => { body += `<line x1="${m.X(p.x)}" y1="${m.Y(p.y)}" x2="${m.X(p.x)}" y2="${m.Y(L.w * p.x + L.b)}" stroke="#ff5c7a" stroke-dasharray="3 3"/>`; }); body += `<line x1="${m.X(0)}" y1="${m.Y(L.b)}" x2="${m.X(10)}" y2="${m.Y(L.w * 10 + L.b)}" stroke="#FFC940" stroke-width="3"/>`; }
+    body += '</g>' + LR.map(p => dot(m.X(p.x), m.Y(p.y), '#00E5FF')).join('') + (boom ? txt(330, 140, '💥 diverged: the steps were too big and the line flew off', '#ff5c7a', 14) : '');
+    const hist = L.h.filter(isFinite), step = Math.max(1, Math.ceil(hist.length / 300)), pts = hist.filter((_, i) => i % step === 0 || i === hist.length - 1).map((v, i, arr) => [i === arr.length - 1 ? hist.length - 1 : i * step, Math.min(1e6, Math.max(10, v))]);
+    const lossC = pts.length > 1 ? chart({ x0: 0, x1: Math.max(10, hist.length - 1), y0: 10, y1: 1e6, logy: 1, gx: [0, Math.round((hist.length - 1) / 2), hist.length - 1].filter((v, i, ar) => ar.indexOf(v) === i), gy: [10, 100, 1e3, 1e4, 1e5, 1e6], fy: (y) => y >= 1e3 ? (y / 1e3) + 'k' : y, series: [{ pts, col: '#FFC940' }, { pts: [[0, lrMSE(best.w, best.b)], [Math.max(10, hist.length - 1), lrMSE(best.w, best.b)]], col: '#B6FF00', dash: 1, w: 1.5, lab: 'best possible' }], xl: 'gradient-descent steps', yl: 'error (MSE)', h: 200 }) : '<p class="muted">Press a gradient-descent button to see the error curve.</p>';
+    return simBox('Fit a line by hand, then let gradient descent do it', svg(620, 280, body)
+      + `<div class="toolbar"><span class="stat">Slope w = <b class="a">${f1(L.w, 2)}</b></span>${btn('mlLRp', '−', 'data-k="w" data-v="-1"')}${btn('mlLRp', '+', 'data-k="w" data-v="1"')}<span class="stat">Intercept b = <b class="a">${f1(L.b, 1)}</b></span>${btn('mlLRp', '−', 'data-k="b" data-v="-5"')}${btn('mlLRp', '+', 'data-k="b" data-v="5"')}</div>`
+      + row('Learning rate (step size)', sg('lrA', a, [[0.002, '0.002 slow'], [0.01, '0.01 good'], [0.04, '0.04 too big']]))
+      + `<div class="toolbar"><span class="stat">Gradient descent</span>${btn('mlLR', '1 step', 'data-n="1"')}${btn('mlLR', '10 steps', 'data-n="10"')}${btn('mlLR', '100 steps', 'data-n="100"', 'cyan')}${btn('mlLR', '1000 steps', 'data-n="1000"')}${btn('mlLRfit', '🎯 Exact formula (least squares)')}${btn('mlLRrs', '↺ Reset')}</div>`
+      + kv([['Model', `score = ${f1(L.w, 2)} × hours + ${f1(L.b, 1)}`, 'a'], ['Error (mean squared error)', boom ? '∞' : `<b>${f1(mse, 1)}</b> (best possible ${f1(lrMSE(best.w, best.b), 1)})`, boom ? 'r' : mse < lrMSE(best.w, best.b) * 1.05 ? 'g' : 'c'], ['Steps taken', L.h.length - 1], ['Prediction: 7 hours of study →', boom ? '—' : f1(L.w * 7 + L.b, 0) + ' points']])
+      + lossC + note('The red dashed lines are the errors (residuals). MSE = the average of their squares. Gradient descent works out which way to nudge w and b to shrink the error, and takes a small step that way, again and again. Too large a learning rate overshoots and blows up. Made-up exam data. ' + tagS));
+  }
+
+  /* ================================================================ 4. overfitting */
+  function polyData(n, seed) { const r = rng(seed); return Array.from({ length: n }, () => { const x = r(); return { x, y: Math.sin(2 * Math.PI * x) + gauss(r) * 0.25 }; }); }
+  function polyFit(pts, d, lam) {
+    const n = d + 1, A = Array.from({ length: n }, () => new Array(n + 1).fill(0));
+    pts.forEach(p => { const t = 2 * p.x - 1, pw = []; for (let i = 0; i < n; i++) pw.push(Math.pow(t, i)); for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) A[i][j] += pw[i] * pw[j]; A[i][n] += pw[i] * p.y; } });
+    for (let i = 0; i < n; i++) A[i][i] += (lam || 0) * pts.length + 1e-10;
+    for (let c = 0; c < n; c++) { let p = c; for (let r2 = c + 1; r2 < n; r2++) if (Math.abs(A[r2][c]) > Math.abs(A[p][c])) p = r2; [A[c], A[p]] = [A[p], A[c]]; for (let r2 = 0; r2 < n; r2++) if (r2 !== c) { const f = A[r2][c] / A[c][c]; for (let k = c; k <= n; k++) A[r2][k] -= f * A[c][k]; } }
+    const w = A.map((rw, i) => rw[n] / rw[i]); return (x) => { const t = 2 * x - 1; let s = 0, pw = 1; for (let i = 0; i < n; i++) { s += w[i] * pw; pw *= t; } return s; };
+  }
+  function simOver() {
+    const d = gv('oD', 3), n = gv('oN', 10), lam = gv('oL', 0), tr = polyData(n, n === 10 ? 21 : 22), te = polyData(40, 99), mse = (f, a) => mean(a.map(p => (f(p.x) - p.y) ** 2));
+    const f = polyFit(tr, d, lam), m = box(620, 280, 0, 1, -2, 2);
+    let curve = ''; for (let i = 0; i <= 200; i++) { const x = i / 200; curve += (i ? 'L' : 'M') + m.X(x).toFixed(1) + ' ' + m.Y(Math.max(-2.6, Math.min(2.6, f(x)))).toFixed(1); }
+    let truth = ''; for (let i = 0; i <= 100; i++) truth += (i ? 'L' : 'M') + m.X(i / 100).toFixed(1) + ' ' + m.Y(Math.sin(2 * Math.PI * i / 100)).toFixed(1);
+    const body = frame(m, 'x', 'y', [0, 0.25, 0.5, 0.75, 1], [-2, -1, 0, 1, 2]) + `<defs><clipPath id="mlOc"><rect x="44" y="10" width="${m.W - 54}" height="${m.H - 40}"/></clipPath></defs><g clip-path="url(#mlOc)"><path d="${truth}" fill="none" stroke="#B6FF00" stroke-dasharray="5 5" opacity=".6"/><path d="${curve}" fill="none" stroke="#FFC940" stroke-width="3"/></g>` + te.map(p => dot(m.X(p.x), m.Y(p.y), '#FF00C8', 3.5, 1)).join('') + tr.map(p => dot(m.X(p.x), m.Y(p.y), '#00E5FF', 5)).join('');
+    const DS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], ct = DS.map(k => { const g = polyFit(tr, k, lam); return [k, Math.max(1e-3, Math.min(50, mse(g, tr))), Math.max(1e-3, Math.min(50, mse(g, te)))]; });
+    const trE = mse(f, tr), teE = mse(f, te), verdict = d <= 1 ? ['UNDERFITTING: too simple to follow the wave', 'a'] : teE > 2.5 * Math.max(trE, 0.05) && teE > 0.15 ? ['OVERFITTING: it memorised the noise in the blue dots', 'r'] : ['A good fit: follows the pattern, ignores the noise', 'g'];
+    return simBox('Too simple, just right, too wiggly', row('Model complexity (polynomial degree)', sg('oD', d, [0, 1, 2, 3, 4, 6, 9])) + row('Training examples', sg('oN', n, [[10, '10 points'], [30, '30 points']])) + row('Regularisation (penalty on wiggles)', sg('oL', lam, [[0, 'none'], [0.001, 'small'], [0.1, 'strong']]))
+      + svg(620, 280, body) + kv([['Verdict', verdict[0], verdict[1]], ['Error on training dots (blue)', f1(trE, 3)], ['Error on new test dots (pink rings)', '<b>' + f1(teE, 3) + '</b>', verdict[1]]])
+      + chart({ x0: 0, x1: 9, y0: 1e-3, y1: 50, logy: 1, gx: DS, gy: [0.001, 0.01, 0.1, 1, 10], series: [{ pts: ct.map(c => [c[0], c[1]]), col: '#00E5FF', lab: 'train error' }, { pts: ct.map(c => [c[0], c[2]]), col: '#FF00C8', lab: 'test error' }], marks: [[d, Math.max(1e-3, Math.min(50, teE)), '#FF00C8']], xl: 'model complexity (degree)', yl: 'error', h: 210 })
+      + note('Training error always falls as the model gets more complex. Test error falls, then shoots up: the model starts fitting the random noise. More data or regularisation pushes that point further right. Green dashes = the true pattern (a sine wave). ' + tagS));
+  }
+
+  /* ================================================================ 5. k-nearest neighbours */
+  function knnData(spread) { const r = rng(spread > 0.15 ? 9 : 8), a = []; for (let i = 0; i < 50; i++) { const c = i % 2; a.push({ x: cl((c ? 0.66 : 0.34) + gauss(r) * spread), y: cl((c ? 0.62 : 0.38) + gauss(r) * spread), c }); } return a; }
+  const knnVote = (P, x, y, k) => P.map(p => ({ p, d: Math.hypot(p.x - x, p.y - y) })).sort((a, b) => a.d - b.d).slice(0, k);
+  function simKNN() {
+    const k = gv('kK', 3), spr = gv('kS', 0.12), P = knnData(spr), q = S.kq || [0.5, 0.5], map = gv('kMap', 1), m = box(620, 360, 0, 1, 0, 1);
+    let body = frame(m, 'feature 1 (e.g. weight)', 'feature 2 (e.g. colour)');
+    if (map) for (let i = 0; i < 40; i++) for (let j = 0; j < 24; j++) { const nb = knnVote(P, (i + 0.5) / 40, (j + 0.5) / 24, k), v = nb.filter(o => o.p.c).length / k; body += `<rect x="${m.X(i / 40)}" y="${m.Y((j + 1) / 24)}" width="${(m.W - 54) / 40 + 0.5}" height="${(m.H - 40) / 24 + 0.5}" fill="${v > 0.5 ? COLS[1] : COLS[0]}" opacity="${(0.05 + Math.abs(v - 0.5) * 0.3).toFixed(2)}"/>`; }
+    const nb = knnVote(P, q[0], q[1], k), votes = nb.filter(o => o.p.c).length, pred = votes * 2 > k ? 1 : 0;
+    nb.forEach(o => { body += `<line x1="${m.X(q[0])}" y1="${m.Y(q[1])}" x2="${m.X(o.p.x)}" y2="${m.Y(o.p.y)}" stroke="${COLS[o.p.c]}" stroke-width="1.5" opacity=".8"/>`; });
+    body += `<circle cx="${m.X(q[0])}" cy="${m.Y(q[1])}" r="${(nb[nb.length - 1].d * (m.W - 54)).toFixed(1)}" fill="none" stroke="#fff" stroke-dasharray="4 4" opacity=".5"/>`;
+    P.forEach(p => { body += dot(m.X(p.x), m.Y(p.y), COLS[p.c], 5); });
+    body += `<rect x="${m.X(q[0]) - 9}" y="${m.Y(q[1]) - 9}" width="18" height="18" fill="${COLS[pred]}" stroke="#fff" stroke-width="2" transform="rotate(45 ${m.X(q[0])} ${m.Y(q[1])})"/>`;
+    for (let i = 0; i < 20; i++) for (let j = 0; j < 12; j++) body += `<rect class="ml-hit" data-act="mlKq" data-x="${((i + 0.5) / 20).toFixed(3)}" data-y="${((j + 0.5) / 12).toFixed(3)}" x="${m.X(i / 20)}" y="${m.Y((j + 1) / 12)}" width="${(m.W - 54) / 20}" height="${(m.H - 40) / 12}" fill="transparent"/>`;
+    return simBox('Ask the neighbours', row('k (neighbours who vote)', sg('kK', k, [1, 3, 5, 9, 15, 25])) + row('Data', sg('kS', spr, [[0.08, 'well separated'], [0.12, 'some overlap'], [0.2, 'heavy overlap']])) + row('Background', sg('kMap', map, [[1, 'show what it would predict everywhere'], [0, 'hide']]))
+      + `<p class="muted" style="font-size:12px">👆 Tap anywhere on the chart to move the ◆ new point.</p>` + svg(620, 360, body)
+      + kv([['Votes from the ' + k + ' nearest', `<span style="color:${COLS[0]}">■ cyan ${k - votes}</span> · <span style="color:${COLS[1]}">■ pink ${votes}</span>`], ['Prediction', `<b style="color:${COLS[pred]}">${pred ? 'pink' : 'cyan'}</b>${votes * 2 === k ? ' (a tie - pick an odd k)' : ''}`], ['Distance used', 'straight-line (Euclidean): √(Δx² + Δy²)']])
+      + note('k-NN has no training step at all: it just remembers every example and, for a new point, lets the k closest ones vote. k = 1 follows every noisy dot (a jagged, overfitted border); a huge k smooths everything away. Features must be on similar scales, or one will dominate the distance.'));
+  }
+
+  /* ================================================================ 6. k-means clustering */
+  const KC = [[0.25, 0.3], [0.72, 0.25], [0.5, 0.75], [0.84, 0.72], [0.18, 0.78]];
+  function kmData(g) { const r = rng(40 + g), a = []; for (let c = 0; c < g; c++) for (let i = 0; i < 22; i++) a.push({ x: cl(KC[c][0] + gauss(r) * 0.065), y: cl(KC[c][1] + gauss(r) * 0.065) }); return a; }
+  function kmState() {
+    const g = gv('mG', 3), k = gv('mK', 3), seed = gv('mSeed', 1), sig = g + ':' + k + ':' + seed, P = kmData(g);
+    if (!S.km || S.km.sig !== sig) { const r = rng(seed * 13 + k); S.km = { sig, cents: Array.from({ length: k }, () => [0.1 + r() * 0.8, 0.1 + r() * 0.8]), asg: null, phase: 'assign', it: 0, done: false, trail: [] }; S.km.trail = S.km.cents.map(c => [c.slice()]); }
+    return { P, M: S.km };
+  }
+  function kmStep() {
+    const { P, M } = kmState(); if (M.done) return;
+    if (M.phase === 'assign') { M.asg = P.map(p => { let bi = 0, bd = 9; M.cents.forEach((c, j) => { const d = (p.x - c[0]) ** 2 + (p.y - c[1]) ** 2; if (d < bd) { bd = d; bi = j; } }); return bi; }); M.phase = 'move'; }
+    else { const nc = M.cents.map((c, j) => { const g = P.filter((_, i) => M.asg[i] === j); return g.length ? [mean(g.map(p => p.x)), mean(g.map(p => p.y))] : c; }); M.done = nc.every((c, j) => Math.abs(c[0] - M.cents[j][0]) + Math.abs(c[1] - M.cents[j][1]) < 1e-9); M.cents = nc; M.cents.forEach((c, j) => M.trail[j].push(c.slice())); M.phase = 'assign'; M.it++; }
+  }
+  function simKM() {
+    const { P, M } = kmState(), k = M.cents.length, m = box(620, 340, 0, 1, 0, 1);
+    let body = frame(m, 'feature 1 (e.g. visits per month)', 'feature 2 (e.g. spend per visit)');
+    if (M.asg) P.forEach((p, i) => { const c = M.cents[M.asg[i]]; body += `<line x1="${m.X(p.x)}" y1="${m.Y(p.y)}" x2="${m.X(c[0])}" y2="${m.Y(c[1])}" stroke="${COLS[M.asg[i]]}" opacity=".18"/>`; });
+    P.forEach((p, i) => { body += dot(m.X(p.x), m.Y(p.y), M.asg ? COLS[M.asg[i]] : '#7d8a99', 4.5); });
+    M.trail.forEach((t, j) => { if (t.length > 1) body += `<path d="${t.map((c, i) => (i ? 'L' : 'M') + m.X(c[0]).toFixed(1) + ' ' + m.Y(c[1]).toFixed(1)).join(' ')}" fill="none" stroke="${COLS[j]}" stroke-width="2" stroke-dasharray="4 3"/>`; });
+    M.cents.forEach((c, j) => { body += `<g transform="translate(${m.X(c[0]).toFixed(1)} ${m.Y(c[1]).toFixed(1)})"><circle r="11" fill="#000" stroke="${COLS[j]}" stroke-width="3"/><path d="M-6 -6 L6 6 M6 -6 L-6 6" stroke="${COLS[j]}" stroke-width="3"/></g>`; });
+    const inertia = M.asg ? P.reduce((s, p, i) => s + (p.x - M.cents[M.asg[i]][0]) ** 2 + (p.y - M.cents[M.asg[i]][1]) ** 2, 0) : NaN;
+    const g = gv('mG', 3), elbow = [1, 2, 3, 4, 5, 6].map(kk => [kk, kmBest(P, kk, 4).inertia]);
+    const nextTxt = M.done ? '✔ Converged: the centres stopped moving' : M.phase === 'assign' ? 'Next: ASSIGN each dot to its nearest centre' : 'Next: MOVE each centre to the middle of its dots';
+    return simBox('Watch k-means find the groups', row('Real groups in the data', sg('mG', g, [2, 3, 4, 5])) + row('k (groups you ask for)', sg('mK', k, [1, 2, 3, 4, 5, 6]))
+      + `<div class="toolbar">${btn('mlKm', '▶ One step', 'data-v="step"', M.done ? '' : 'acid')}${btn('mlKm', '⏩ Run to the end', 'data-v="run"')}${btn('mlKm', '🎲 New random start', 'data-v="new"')}<span class="stat">${nextTxt}</span></div>`
+      + svg(620, 340, body)
+      + kv([['Rounds done', M.it], ['Total squared distance to centres (inertia)', isFinite(inertia) ? f1(inertia, 3) : '— (assign first)', 'c']])
+      + chart({ x0: 1, x1: 6, y0: 0, y1: Math.max(...elbow.map(e => e[1])) * 1.05, gx: [1, 2, 3, 4, 5, 6], gy: [], series: [{ pts: elbow, col: '#FFC940' }], marks: [[g, elbow[g - 1][1], '#B6FF00']], xl: 'k (number of groups)', yl: 'inertia', h: 190 })
+      + note('The "elbow" chart: inertia always drops when you add groups, but past the real number (green dot) it only drops a little. That bend is a common way to pick k. A bad random start can leave two centres sharing one group - try 🎲 a few times; real libraries run k-means++ starts several times and keep the best.'));
+  }
+
+  /* ================================================================ 7. evaluating a classifier: the spam filter */
+  function emails(imb) { const r = rng(imb ? 61 : 60), n = 80, nSpam = imb ? 4 : 32; return Array.from({ length: n }, (_, i) => { const spam = i < nSpam ? 1 : 0; return { spam, s: cl((spam ? 0.68 : 0.32) + gauss(r) * 0.16, 0.01, 0.99), j: r() }; }); }
+  const conf = (E, t) => { let tp = 0, fp = 0, fn = 0, tn = 0; E.forEach(e => { const f = e.s >= t; if (f && e.spam) tp++; else if (f) fp++; else if (e.spam) fn++; else tn++; }); return { tp, fp, fn, tn }; };
+  function simEval() {
+    const t = gv('eT', 0.5), imb = gv('eI', 0), E = emails(imb), c = conf(E, t), n = E.length, acc = (c.tp + c.tn) / n, prec = c.tp / (c.tp + c.fp), rec = c.tp / (c.tp + c.fn), f = 2 * prec * rec / (prec + rec), base = E.filter(e => !e.spam).length / n;
+    const W = 620, x = (s) => 30 + s * 560;
+    let body = `<rect x="${x(t)}" y="10" width="${x(1) - x(t)}" height="150" fill="#FF00C8" opacity=".08"/>${txt(x(t) + 6, 26, '📥 sent to the spam folder →', '#ff7fe0', 11, 'start')}${txt(x(t) - 6, 26, '← inbox', '#7fe8ff', 11, 'end')}<line x1="${x(t)}" y1="10" x2="${x(t)}" y2="160" stroke="#FFC940" stroke-width="3"/>`
+      + txt(20, 62, 'real spam', '#ff7fe0', 11, 'start') + txt(20, 122, 'real mail', '#7fe8ff', 11, 'start') + `<line x1="${x(0)}" y1="165" x2="${x(1)}" y2="165" stroke="#3a4a5c"/>` + [0, 0.25, 0.5, 0.75, 1].map(v => txt(x(v), 180, v, '#8a98a8', 10)).join('') + txt(W / 2, 196, 'the model\'s spam score', '#8a98a8', 11);
+    E.forEach(e => { const y = (e.spam ? 75 : 135) + (e.j - 0.5) * 22, wrong = (e.s >= t) !== !!e.spam; body += `<rect x="${x(e.s) - 6}" y="${y - 4}" width="12" height="8" rx="1" fill="${e.spam ? '#FF00C8' : '#00E5FF'}" stroke="${wrong ? '#ff3030' : '#000'}" stroke-width="${wrong ? 2.5 : 0.5}"/>`; });
+    const roc = []; for (let i = 0; i <= 50; i++) { const cc = conf(E, i / 50); roc.push([cc.fp / (cc.fp + cc.tn), cc.tp / (cc.tp + cc.fn)]); }
+    roc.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cell = (v, lab, good) => `<td class="mono ${good ? 'g' : 'r'}" style="font-size:16px;text-align:center"><b>${v}</b><br><small class="muted">${lab}</small></td>`;
+    return simBox('Tune a spam filter', row('Threshold (flag as spam above)', sg('eT', t, [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9])) + row('Data', sg('eI', imb, [[0, 'balanced (40% spam)'], [1, 'realistic (5% spam)']]))
+      + svg(620, 200, body)
+      + `<table class="t" style="max-width:420px"><tr><th></th><th>flagged spam</th><th>left in inbox</th></tr><tr><th>really spam</th>${cell(c.tp, 'true positive', 1)}${cell(c.fn, 'false negative: spam got in', 0)}</tr><tr><th>really mail</th>${cell(c.fp, 'false positive: lost a real email!', 0)}${cell(c.tn, 'true negative', 1)}</tr></table>`
+      + kv([['Accuracy (all correct ÷ all)', `<b>${pct(acc)}</b>${imb ? ` - but a filter that flags NOTHING scores ${pct(base)}!` : ''}`, imb ? 'a' : 'c'], ['Precision (of what we flagged, how much was spam)', pct(prec), 'c'], ['Recall (of all spam, how much we caught)', pct(rec), 'c'], ['F1 (balance of the two)', isFinite(f) ? f1(f, 2) : '—']])
+      + chart({ x0: 0, x1: 1, y0: 0, y1: 1, gx: [0, 0.25, 0.5, 0.75, 1], gy: [0, 0.25, 0.5, 0.75, 1], series: [{ pts: [[0, 0], [1, 1]], col: '#5a6a7c', dash: 1, w: 1 }, { pts: roc, col: '#B6FF00', lab: 'ROC curve' }], marks: [[c.fp / (c.fp + c.tn), rec, '#FFC940']], xl: 'false-positive rate (real mail flagged)', yl: 'recall (spam caught)', h: 230 })
+      + note('Moving the threshold trades one mistake for the other. Red-outlined boxes are mistakes. For spam, a lost real email hurts more, so filters use a high threshold (high precision). For cancer screening it is the opposite: missing a case is worse, so you want high recall. Accuracy alone lies when one class is rare. On the ROC chart the grey dashed diagonal is random guessing; the closer the green curve hugs the top-left corner, the better the model. ' + tagS));
+  }
+
+  /* ================================================================ 8. deep neural network, trained live */
+  function nnData(kind) {
+    const r = rng(kind === 'line' ? 3 : kind === 'xor' ? 4 : 6), a = [];
+    for (let i = 0; i < 120; i++) {
+      let x, y, c;
+      if (kind === 'line') { c = i % 2; x = (c ? 0.4 : -0.4) + gauss(r) * 0.28; y = (c ? 0.35 : -0.35) + gauss(r) * 0.28; }
+      else if (kind === 'xor') { const qx = r() < 0.5 ? -1 : 1, qy = r() < 0.5 ? -1 : 1; x = qx * (0.15 + r() * 0.75); y = qy * (0.15 + r() * 0.75); c = qx * qy > 0 ? 0 : 1; }
+      else { c = i % 2; const ang = r() * 6.2832, rad = c ? 0.55 + r() * 0.38 : r() * 0.38; x = rad * Math.cos(ang); y = rad * Math.sin(ang); }
+      a.push({ x: cl(x, -0.98, 0.98), y: cl(y, -0.98, 0.98), c });
+    }
+    return a;
+  }
+  const ARCH = { '0': [], '3': [3], '8': [8], '6-6': [6, 6] };
+  function nnInit(sizes, seed) {
+    const r = rng(seed), z = (W) => W.map(x => Array.isArray(x) ? z(x) : 0), W = [], b = [];
+    for (let l = 0; l < sizes.length - 1; l++) { const a = Math.sqrt(6 / (sizes[l] + sizes[l + 1])); W.push(Array.from({ length: sizes[l + 1] }, () => Array.from({ length: sizes[l] }, () => (r() * 2 - 1) * a))); b.push(new Array(sizes[l + 1]).fill(0)); }
+    return { sizes, W, b, mW: z(W), vW: z(W), mb: z(b), vb: z(b), t: 0, ep: 0, h: [], acc: 0 };
+  }
+  function nnFwd(net, x, act) {
+    const as = [x], zs = []; let a = x;
+    net.W.forEach((Wl, l) => { const last = l === net.W.length - 1, z = Wl.map((rw, j) => rw.reduce((s, w, i) => s + w * a[i], net.b[l][j])); zs.push(z); a = z.map(v => last ? 1 / (1 + Math.exp(-v)) : act === 'relu' ? Math.max(0, v) : Math.tanh(v)); as.push(a); });
+    return { as, zs };
+  }
+  function nnStep(net, data, act, lr) {
+    const L = net.W.length, gW = net.W.map(Wl => Wl.map(rw => rw.map(() => 0))), gb = net.b.map(bl => bl.map(() => 0)); let loss = 0, ok = 0;
+    data.forEach(p => {
+      const { as, zs } = nnFwd(net, [p.x, p.y], act), yh = as[L][0];
+      loss -= p.c ? Math.log(yh + 1e-9) : Math.log(1 - yh + 1e-9); if ((yh > 0.5) === !!p.c) ok++;
+      let d = [yh - p.c];
+      for (let l = L - 1; l >= 0; l--) {
+        const ap = as[l]; d.forEach((dj, j) => { gb[l][j] += dj; ap.forEach((ai, i) => { gW[l][j][i] += dj * ai; }); });
+        if (l > 0) { const dn = ap.map((ai, i) => { let s = 0; d.forEach((dj, j) => { s += net.W[l][j][i] * dj; }); return s * (act === 'relu' ? (zs[l - 1][i] > 0 ? 1 : 0) : 1 - ai * ai); }); d = dn; }
+      }
+    });
+    const n = data.length, b1 = 0.9, b2 = 0.999; net.t++; const c1 = 1 - Math.pow(b1, net.t), c2 = 1 - Math.pow(b2, net.t);
+    const upd = (P, G, M, V) => { for (let j = 0; j < P.length; j++) { const g = G[j] / n; M[j] = b1 * M[j] + (1 - b1) * g; V[j] = b2 * V[j] + (1 - b2) * g * g; P[j] -= lr * (M[j] / c1) / (Math.sqrt(V[j] / c2) + 1e-8); } };
+    net.W.forEach((Wl, l) => Wl.forEach((rw, j) => upd(rw, gW[l][j], net.mW[l][j], net.vW[l][j]))); net.b.forEach((bl, l) => upd(bl, gb[l], net.mb[l], net.vb[l]));
+    return { loss: loss / n, acc: ok / n };
+  }
+  function nnState() {
+    const ds = gv('nD', 'xor'), ar = String(gv('nA', '8')), act = gv('nF', 'tanh'), seed = gv('nSeed', 1), sig = [ds, ar, act, seed].join(':');
+    if (!S.nn || S.nn.sig !== sig) { S.nn = nnInit([2, ...ARCH[ar], 1], seed * 7 + ar.length); S.nn.sig = sig; }
+    return { net: S.nn, data: nnData(ds), act };
+  }
+  function nnTrain(n) { const { net, data, act } = nnState(), lr = gv('nL', 0.03); for (let i = 0; i < n; i++) { const o = nnStep(net, data, act, lr); net.h.push(o.loss); net.acc = o.acc; net.ep++; } if (net.h.length > 3000) net.h = net.h.slice(-3000); }
+  function simNN() {
+    const { net, data, act } = nnState(), m = box(380, 340, -1, 1, -1, 1), sizes = net.sizes;
+    let map = frame(m, 'x₁', 'x₂');
+    const G = 34, cw = (m.W - 54) / G, ch = (m.H - 40) / G;
+    for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) { const p = nnFwd(net, [-1 + (i + 0.5) * 2 / G, -1 + (j + 0.5) * 2 / G], act).as[sizes.length - 1][0]; map += `<rect x="${(44 + i * cw).toFixed(1)}" y="${(m.H - 30 - (j + 1) * ch).toFixed(1)}" width="${(cw + 0.5).toFixed(1)}" height="${(ch + 0.5).toFixed(1)}" fill="${p > 0.5 ? COLS[1] : COLS[0]}" opacity="${(0.05 + Math.abs(p - 0.5) * 0.65).toFixed(2)}"/>`; }
+    data.forEach(p => { map += dot(m.X(p.x), m.Y(p.y), COLS[p.c], 4); });
+    // the network diagram
+    const NW = 240, NH = 340, lx = (l) => 30 + l * (NW - 60) / (sizes.length - 1), ny = (l, j) => 30 + (j + 0.5) * (NH - 60) / sizes[l];
+    let net2 = '';
+    net.W.forEach((Wl, l) => Wl.forEach((rw, j) => rw.forEach((w, i) => { net2 += `<line x1="${lx(l)}" y1="${ny(l, i)}" x2="${lx(l + 1)}" y2="${ny(l + 1, j)}" stroke="${w > 0 ? '#00E5FF' : '#FF00C8'}" stroke-width="${Math.min(5, 0.4 + Math.abs(w) * 1.2).toFixed(1)}" opacity="${Math.min(0.9, 0.2 + Math.abs(w) * 0.3).toFixed(2)}"/>`; })));
+    sizes.forEach((sz, l) => { for (let j = 0; j < sz; j++) net2 += `<circle cx="${lx(l)}" cy="${ny(l, j)}" r="${sz > 6 ? 9 : 12}" fill="#0b1220" stroke="${l === 0 ? '#FFC940' : l === sizes.length - 1 ? '#B6FF00' : '#dfe8f0'}" stroke-width="2"/>`; net2 += txt(lx(l), NH - 8, l === 0 ? 'input' : l === sizes.length - 1 ? 'output' : 'hidden ' + l, '#8a98a8', 10); });
+    const h = net.h, st = Math.max(1, Math.ceil(h.length / 300)), lp = h.map((v, i) => [i, Math.max(0.005, v)]).filter((_, i) => i % st === 0 || i === h.length - 1);
+    const params = net.W.reduce((s, Wl, l) => s + Wl.length * Wl[0].length + net.b[l].length, 0);
+    return simBox('Train a neural network and watch it learn', row('Data', sg('nD', gv('nD', 'xor'), [['line', '➖ split by a line'], ['xor', '✖ XOR (4 corners)'], ['circle', '◎ circle inside a ring']])) + row('Hidden layers', sg('nA', String(gv('nA', '8')), [['0', 'none (1 neuron)'], ['3', '1 layer × 3'], ['8', '1 layer × 8'], ['6-6', '2 layers × 6 (deep)']]))
+      + row('Activation', sg('nF', act, [['tanh', 'tanh'], ['relu', 'ReLU']])) + row('Learning rate', sg('nL', gv('nL', 0.03), [[0.003, '0.003'], [0.03, '0.03'], [0.3, '0.3']]))
+      + `<div class="toolbar">${btn('mlNN', '▶ Train 10 epochs', 'data-n="10"')}${btn('mlNN', '⏩ 100 epochs', 'data-n="100"', 'acid')}${btn('mlNN', '⏭ 500 epochs', 'data-n="500"')}${btn('mlSet', '🎲 New random weights', `data-k="nSeed" data-v="${gv('nSeed', 1) + 1}"`)}</div>`
+      + `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start"><div style="flex:1 1 300px;min-width:0">${svg(380, 340, map)}</div><div style="flex:0 1 240px;min-width:0">${svg(NW, NH, net2)}</div></div>`
+      + kv([['Epochs trained (passes over all 120 dots)', net.ep], ['Accuracy on the dots', net.ep ? `<b>${pct(net.acc)}</b>` : '— (press train)', net.acc > 0.95 ? 'g' : net.acc > 0.75 ? 'a' : 'r'], ['Loss (cross-entropy, lower = better)', h.length ? f1(h[h.length - 1], 3) : '—'], ['Learnable numbers (weights + biases)', params]])
+      + (lp.length > 1 ? chart({ x0: 0, x1: Math.max(10, h.length - 1), y0: 0.005, y1: 1, logy: 1, gx: [0, h.length - 1], gy: [0.01, 0.1, 1], series: [{ pts: lp, col: '#FFC940' }], xl: 'epoch', yl: 'loss', h: 170 }) : '')
+      + note('Each neuron computes a weighted sum of its inputs plus a bias, then bends it with an activation (tanh or ReLU). Lines in the diagram are weights: cyan = positive, pink = negative, thicker = stronger. Training = backpropagation (work out how each weight changed the loss) + an optimiser (here Adam) nudging every weight downhill. With no hidden layer the border can only be a straight line, so XOR and the circle are impossible - stack layers and it bends. GPUs exist in AI because this is all matrix multiplication, done billions of times.'));
+  }
+
+  /* ================================================================ 9. convolutional neural network */
+  const IMGS = { v: ['| line', (r, c) => c === 4 && r >= 1 && r <= 8], h: ['— line', (r, c) => r === 5 && c >= 1 && c <= 8], plus: ['+ cross', (r, c) => (c === 4 && r >= 1 && r <= 8) || (r === 5 && c >= 1 && c <= 8)], x: ['✕', (r, c) => r >= 1 && r <= 8 && (r === c || r === 9 - c)], box: ['□ box', (r, c) => r >= 2 && r <= 7 && c >= 2 && c <= 7 && (r === 2 || r === 7 || c === 2 || c === 7)], L: ['L shape', (r, c) => (c === 3 && r >= 1 && r <= 8) || (r === 8 && c >= 3 && c <= 8)] };
+  const KERN = { vl: ['vertical-line detector', [[-1, 2, -1], [-1, 2, -1], [-1, 2, -1]]], hl: ['horizontal-line detector', [[-1, -1, -1], [2, 2, 2], [-1, -1, -1]]], d1: ['diagonal ╲ detector', [[2, -1, -1], [-1, 2, -1], [-1, -1, 2]]], d2: ['diagonal ╱ detector', [[-1, -1, 2], [-1, 2, -1], [2, -1, -1]]], ed: ['outline (edge) finder', [[-1, -1, -1], [-1, 8, -1], [-1, -1, -1]]], bl: ['blur', [[1, 1, 1], [1, 1, 1], [1, 1, 1]].map(r => r.map(v => +(v / 9).toFixed(3)))] };
+  const img = () => S.img || (S.img = Array.from({ length: 100 }, (_, i) => IMGS.plus[1](Math.floor(i / 10), i % 10) ? 1 : 0));
+  const conv = (im, k) => { const o = []; for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { let s = 0; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) s += im[(r + a) * 10 + c + b] * k[a][b]; o.push(s); } return o; };
+  const pool = (fm) => { const o = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) o.push(Math.max(fm[(2 * r) * 8 + 2 * c], fm[(2 * r) * 8 + 2 * c + 1], fm[(2 * r + 1) * 8 + 2 * c], fm[(2 * r + 1) * 8 + 2 * c + 1])); return o; };
+  function simCNN() {
+    const im = img(), kk = gv('cK', 'vl'), k = KERN[kk][1], relu = gv('cR', 1), raw = conv(im, k), fm = relu ? raw.map(v => Math.max(0, v)) : raw, pl = pool(fm), pos = gv('cP', 0) % 64, pr = Math.floor(pos / 8), pc = pos % 8;
+    const mx = Math.max(1e-6, ...fm.map(Math.abs)), mp = Math.max(1e-6, ...pl.map(Math.abs)), heat = (v, m) => v >= 0 ? `fill="#00E5FF" fill-opacity="${(0.06 + 0.94 * v / m).toFixed(2)}"` : `fill="#FF00C8" fill-opacity="${(0.06 + 0.94 * -v / m).toFixed(2)}"`;
+    const cs = 21; let s = '';
+    for (let i = 0; i < 100; i++) s += `<rect data-act="mlPx" data-i="${i}" class="ml-hit" x="${10 + (i % 10) * cs}" y="${30 + Math.floor(i / 10) * cs}" width="${cs - 1}" height="${cs - 1}" fill="${im[i] ? '#f2f6fa' : '#121a24'}"/>`;
+    s += `<rect x="${10 + pc * cs - 1}" y="${30 + pr * cs - 1}" width="${3 * cs + 1}" height="${3 * cs + 1}" fill="none" stroke="#FFC940" stroke-width="3"/>` + txt(115, 20, 'input image 10×10 (tap pixels)', '#8a98a8', 11);
+    k.forEach((rw, a) => rw.forEach((v, b) => { s += `<rect x="${245 + b * 22}" y="${80 + a * 22}" width="21" height="21" fill="${v > 0 ? '#0b3550' : v < 0 ? '#3a1030' : '#121a24'}" stroke="#FFC940" stroke-width=".5"/>` + txt(255 + b * 22, 95 + a * 22, Math.abs(v) < 1 && v !== 0 ? v.toFixed(2).replace('0.', '.') : v, '#dfe8f0', 10); }));
+    s += txt(278, 70, 'filter 3×3', '#FFC940', 11) + txt(278, 165, '⊛ slide', '#8a98a8', 11);
+    for (let i = 0; i < 64; i++) s += `<rect x="${330 + (i % 8) * cs}" y="${30 + Math.floor(i / 8) * cs}" width="${cs - 1}" height="${cs - 1}" ${heat(fm[i], mx)} stroke="${i === pos ? '#FFC940' : 'none'}" stroke-width="2.5"/>`;
+    s += txt(414, 20, 'feature map 8×8' + (relu ? ' (after ReLU)' : ''), '#8a98a8', 11);
+    for (let i = 0; i < 16; i++) s += `<rect x="${525 + (i % 4) * 22}" y="${70 + Math.floor(i / 4) * 22}" width="21" height="21" ${heat(pl[i], mp)}/>`;
+    s += txt(568, 60, 'max-pool 4×4', '#8a98a8', 11);
+    const terms = []; let sum = 0; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { const p = im[(pr + a) * 10 + pc + b], w = k[a][b]; sum += p * w; terms.push(`${p}×${w}`); }
+    // the tiny classifier: 4 fixed detectors → ReLU → max-pool → total
+    const det = ['vl', 'hl', 'd1', 'd2'].map(id => [id, pool(conv(im, KERN[id][1]).map(v => Math.max(0, v))).reduce((a, b) => a + b, 0)]), tot = det.reduce((a, d) => a + d[1], 0) || 1, NM = { vl: '| vertical', hl: '— horizontal', d1: '╲ diagonal', d2: '╱ diagonal' };
+    return simBox('Slide a filter over a picture', row('Picture', `<div class="seg">${Object.keys(IMGS).map(id => `<button data-act="mlImg" data-v="${id}">${IMGS[id][0]}</button>`).join('')}<button data-act="mlImg" data-v="clear">🧽 clear</button></div>`)
+      + row('Filter (kernel)', sg('cK', kk, Object.keys(KERN).map(id => [id, KERN[id][0]]))) + row('ReLU (keep positives only)', sg('cR', relu, [[1, 'on'], [0, 'off']]))
+      + svg(640, 250, s)
+      + `<div class="toolbar">${btn('mlSet', '▶ Slide 1', `data-k="cP" data-v="${(pos + 1) % 64}"`, 'acid')}${btn('mlSet', '⏬ Next row', `data-k="cP" data-v="${(pos + 8) % 64}"`)}<span class="stat mono" style="font-size:11.5px">at row ${pr + 1}, col ${pc + 1}: ${terms.join(' + ')} = <b class="a">${+sum.toFixed(2)}</b></span></div>`
+      + `<h4>A tiny CNN classifier: which strokes are in the picture?</h4>` + kv(det.map(d => [NM[d[0]], `<span style="display:inline-block;height:10px;width:${Math.round(d[1] / tot * 200)}px;background:#00E5FF;vertical-align:middle"></span> ${pct(d[1] / tot)}`]))
+      + note('A filter is a 3×3 grid of weights. At each spot, multiply the 9 pixels by the 9 weights and add them up; slide one step and repeat. Bright cells in the feature map mean "found my pattern here". Max-pooling keeps the strongest answer in each 2×2 block, so the network cares WHAT is there more than exactly WHERE. Real CNNs learn their filters by training and stack dozens of layers: early layers find edges, later layers find eyes, wheels, letters.'));
+  }
+
+  /* ================================================================ 10. pretraining: next-word prediction */
+  const CORPUS = ['the gpu runs many small jobs at once', 'the cpu runs one big job very fast', 'a chip is made of tiny transistors', 'the chip uses power and makes heat', 'data goes into the model and answers come out', 'the model learns from data', 'the model predicts the next word', 'a gpu is good at matrix math', 'matrix math is the heart of deep learning', 'deep learning uses many layers', 'each layer makes the data a bit more useful', 'the cpu tells the gpu what to do', 'memory feeds data to the chip', 'more data makes the model better', 'a bigger model needs more memory', 'the fab makes chips on silicon wafers', 'silicon wafers are cut into many chips', 'the next chip will be faster', 'a fast chip needs a lot of power', 'the model reads text one word at a time', 'training the model takes many gpus', 'many gpus share the work', 'the work is split into small jobs', 'a small model runs on a phone', 'the phone has a small chip', 'the answer comes from the model', 'good data makes a good model', 'bad data makes a bad model', 'the model is only as good as its data', 'a word comes after another word', 'the next word depends on the last word', 'the gpu is hot when it works hard', 'the chip is cool when it sleeps', 'learning is finding patterns in data', 'patterns in data help the model guess', 'the model will guess the next word'];
+  const HELD = ['the model learns many patterns', 'a gpu makes the model fast', 'the chip runs the model', 'more gpus make training faster', 'the data is split into small parts', 'the next model will be bigger'];
+  const toks = (s) => ['<s>', ...s.split(' '), '.'];
+  const VOCAB = [...new Set([...CORPUS, ...HELD].flatMap(s => toks(s)))].filter(w => w !== '<s>');
+  function bigram(n) { const C = {}; CORPUS.slice(0, n).forEach(s => { const t = toks(s); for (let i = 1; i < t.length; i++) { const a = t[i - 1], b = t[i]; (C[a] = C[a] || { _n: 0 })[b] = (C[a][b] || 0) + 1; C[a]._n++; } }); return C; }
+  const ALPHA = 0.1, pB = (C, a, b) => ((C[a] && C[a][b]) || 0) / (((C[a] && C[a]._n) || 0) + ALPHA * VOCAB.length) + ALPHA / (((C[a] && C[a]._n) || 0) + ALPHA * VOCAB.length);
+  const heldLoss = (C) => { let s = 0, n = 0; HELD.forEach(h => { const t = toks(h); for (let i = 1; i < t.length; i++) { s -= Math.log(pB(C, t[i - 1], t[i])); n++; } }); return s / n; };
+  function simPre() {
+    const n = gv('pN', 36), w = gv('pW', 'the'), T = gv('pT', 1), C = bigram(n), dist = VOCAB.map(v => [v, pB(C, w, v)]).sort((a, b) => b[1] - a[1]).slice(0, 7), loss = heldLoss(C), seen = (C[w] && C[w]._n) || 0;
+    const bars = svg(620, 30 + dist.length * 28, dist.map((d, i) => `${txt(150, 32 + i * 28, '"' + w + '" → ' + (d[0] === '.' ? '(end)' : d[0]), '#dfe8f0', 13, 'end')}<rect x="160" y="${18 + i * 28}" width="${Math.max(2, d[1] * 400).toFixed(1)}" height="18" rx="3" fill="${i ? '#00E5FF' : '#B6FF00'}" opacity="${i ? 0.6 : 0.9}"/>${txt(168 + Math.max(2, d[1] * 400), 32 + i * 28, pct(d[1]), '#8a98a8', 11, 'start')}`).join('') + txt(160, 12, 'probability of the next word', '#8a98a8', 11, 'start'));
+    let gen = '';
+    if (S.gN) { const r = rng(S.gN * 7919 + n), out = [w]; let prev = w; for (let i = 0; i < 14; i++) { const row2 = C[prev]; let ws = row2 ? Object.keys(row2).filter(k => k !== '_n') : []; if (!ws.length) { out.push('…(never seen what follows "' + prev + '")'); break; } let ps = ws.map(k => Math.pow(row2[k], 1 / T)), z = ps.reduce((a, b) => a + b, 0), u = r() * z, pick = ws[0]; for (let j = 0; j < ws.length; j++) { u -= ps[j]; if (u <= 0) { pick = ws[j]; break; } } if (pick === '.') break; out.push(pick); prev = pick; } gen = `<p class="mono" style="font-size:15px;background:#0b1220;padding:8px 12px;border-left:3px solid #B6FF00">${esc(out.join(' '))}.</p>`; }
+    const curve = [1, 3, 6, 12, 20, 28, 36].map(k => [k, heldLoss(bigram(k))]);
+    return simBox('Pretrain a (tiny) language model', row('Text it has read', sg('pN', n, [[2, '2 sentences'], [6, '6'], [15, '15'], [36, 'all 36']])) + row('After the word', sg('pW', w, ['the', 'a', 'model', 'gpu', 'data', 'next', 'chip']))
+      + bars + kv([['Times it has seen "' + w + '"', seen + (seen ? '' : ' - so it can only guess evenly')], ['Loss on 6 sentences it never read', `<b>${f1(loss, 2)}</b> (lower = better; perplexity ${f1(Math.exp(loss), 0)} = "as unsure as picking from ${f1(Math.exp(loss), 0)} words")`, 'c'], ['Model size', `${Object.values(C).reduce((s, r2) => s + Object.keys(r2).length - 1, 0)} word-pair counts (a real LLM: billions of weights)`]])
+      + row('Creativity (temperature)', sg('pT', T, [[0.3, '0.3 safe'], [1, '1 normal'], [2, '2 wild']]) + btn('mlSet', '✍ Generate', `data-k="gN" data-v="${(S.gN || 0) + 1}"`, 'acid')) + gen
+      + chart({ x0: 1, x1: 36, y0: 0, y1: Math.ceil(Math.max(...curve.map(c => c[1]))), gx: [1, 6, 15, 36], gy: [0, 1, 2, 3, 4, 5], series: [{ pts: curve, col: '#FFC940' }], marks: [[n, loss, '#B6FF00']], xl: 'sentences read during pretraining', yl: 'loss on unseen text', h: 180 })
+      + note('Pretraining = read a huge pile of text and learn one job: predict the next word (token). Nobody labels anything - the next word IS the label, so every sentence on the internet is free training data. This toy counts word pairs (a "bigram" model). Real LLMs use a transformer that looks at thousands of previous tokens, read trillions of tokens, and take months on thousands of GPUs - which is why AI chips sell. ' + tagS));
+  }
+
+  /* ================================================================ 11. post-training: SFT + reward model + RLHF */
+  const RT = {
+    cont: ['📄 continues the text', 'How do I reset my router? How do I reset my modem? How do I reset my… (Forum › Networking › page 3)', 0],
+    help: ['✅ helpful steps', '1) Find the small RESET hole. 2) Hold it for 10 s with a pin. 3) Wait 2 min, then reconnect using the password on the sticker.', 1],
+    long: ['📜 long and wordy', 'What a fantastic question! Routers have a fascinating history… (400 more words) …so hold the reset button for 10 seconds.', 0.4],
+    wrong: ['❌ confident but wrong', 'Put the router in the freezer for an hour - that resets the memory chips.', -1],
+    rude: ['😠 rude', 'Just google it.', -0.6],
+    refuse: ['🚫 refuses', 'Sorry, I can\'t help with router questions.', -0.3]
+  };
+  const RK = Object.keys(RT), BASE = { cont: 0.5, help: 0.06, long: 0.1, wrong: 0.16, rude: 0.12, refuse: 0.06 }, DEMO = { cont: 0.02, help: 0.72, long: 0.1, wrong: 0.06, rude: 0.02, refuse: 0.08 };
+  const norm = (o) => { const z = RK.reduce((s, k) => s + o[k], 0); const r = {}; RK.forEach(k => { r[k] = o[k] / z; }); return r; };
+  const rm = () => S.rm || (S.rm = { r: Object.fromEntries(RK.map(k => [k, 0])), n: 0, mine: 0 });
+  const btUpd = (a, b, eta) => { const R = rm().r, p = 1 / (1 + Math.exp(-(R[a] - R[b]))); R[a] += eta * (1 - p); R[b] -= eta * (1 - p); };
+  function postPol() {
+    const nS = gv('qS', 1000), a = nS / (nS + 400), beta = +gv('qB', 1), R = rm().r, mu = mean(RK.map(k => R[k]));
+    const sft = norm(Object.fromEntries(RK.map(k => [k, Math.pow(BASE[k], 1 - a) * Math.pow(DEMO[k], a)])));
+    const rl = beta > 0 && rm().n ? norm(Object.fromEntries(RK.map(k => [k, sft[k] * Math.exp(Math.max(-30, Math.min(30, (R[k] - mu) / beta)))]))) : sft;
+    return { sft, rl };
+  }
+  function simPost() {
+    const { sft, rl } = postPol(), M = rm(), beta = +gv('qB', 1), bias = gv('qX', 1), Q = (p) => RK.reduce((s, k) => s + p[k] * RT[k][2], 0), kl = RK.reduce((s, k) => s + (rl[k] > 1e-12 ? rl[k] * Math.log(rl[k] / sft[k]) : 0), 0);
+    const pair = S.qPair || (S.qPair = ['help', 'long']), hacked = rl.long > rl.help;
+    const stages = [['base (pretrained)', BASE, '#7d8a99'], ['after SFT', sft, '#00E5FF'], ['after RLHF', rl, hacked ? '#ff5c7a' : '#B6FF00']];
+    const bars = svg(640, 40 + RK.length * 44, RK.map((k, i) => txt(160, 34 + i * 44, RT[k][0], '#dfe8f0', 12, 'end') + stages.map((st, j) => `<rect x="170" y="${20 + i * 44 + j * 11}" width="${Math.max(1, st[1][k] * 400).toFixed(1)}" height="10" fill="${st[2]}"/>${st[1][k] > 0.02 ? txt(176 + st[1][k] * 400, 29 + i * 44 + j * 11, pct(st[1][k]), '#8a98a8', 9, 'start') : ''}`).join('')).join('')
+      + stages.map((st, j) => `<rect x="${170 + j * 150}" y="4" width="10" height="10" fill="${st[2]}"/>${txt(185 + j * 150, 13, st[0], '#8a98a8', 11, 'start')}`).join(''));
+    const smp = S.qSmp ? (() => { const r = rng(S.qSmp * 131), u0 = r(); let u = u0, pick = RK[0]; for (const k of RK) { u -= rl[k]; if (u <= 0) { pick = k; break; } } return pick; })() : null;
+    return simBox('Turn a text predictor into an assistant', `<p><b>Prompt:</b> <span class="mono">"How do I reset my router?"</span> The base model only learned to continue internet text, so it often just carries on writing like a forum page.</p>`
+      + row('① SFT: example answers written by people', sg('qS', gv('qS', 1000), [[0, 'none'], [100, '100'], [1000, '1,000'], [10000, '10,000']]))
+      + `<div class="cs-q"><b>② Reward model: you are the rater - which answer is better?</b><div class="cs-opts" style="flex-direction:column;align-items:stretch">${pair.map((t, i) => `<button class="btn sm" data-act="mlRate" data-v="${i}" style="text-align:left;white-space:normal">${String.fromCharCode(65 + i)}: ${esc(RT[t][1])}</button>`).join('')}</div>
+         <div class="toolbar">${btn('mlCrowd', '👥 Add 200 crowd ratings')}${sg('qX', bias, [[1, 'crowd skims: likes LONG answers'], [0, 'careful crowd']])}${btn('mlPRs', '↺ Reset ratings')}</div>
+         <p class="muted" style="font-size:12px">Ratings so far: ${M.n} (yours: ${M.mine}). Learned reward score: ${RK.map(k => `${RT[k][0].split(' ')[0]} ${f1(M.r[k], 1)}`).join(' · ')}</p></div>`
+      + row('③ RLHF strength (how hard to chase the reward)', sg('qB', beta, [[0, 'off'], [3, 'gentle'], [1, 'medium'], [0.25, 'all-out']]))
+      + bars
+      + kv([['Real usefulness (−1 … 1): base → SFT → RLHF', `${f1(Q(BASE), 2)} → ${f1(Q(sft), 2)} → <b>${f1(Q(rl), 2)}</b>`, Q(rl) >= Q(sft) ? 'g' : 'r'], ['Drift from the SFT model (KL)', f1(kl, 2) + (kl > 1 ? ' - far from where it started' : ''), kl > 1 ? 'a' : ''], ['Status', !M.n ? 'Rate some pairs or add crowd ratings to train the reward model' : hacked ? '⚠ REWARD HACKING: it learned that long answers score well, not that good answers do' : beta === 0 ? 'RLHF off: you see the SFT model' : 'Aligned: helpful answers now dominate', hacked ? 'r' : 'g']])
+      + `<div class="toolbar">${btn('mlSet', '💬 Ask the final model', `data-k="qSmp" data-v="${(S.qSmp || 0) + 1}"`, 'cyan')}</div>${smp ? `<p class="mono" style="background:#0b1220;padding:8px 12px;border-left:3px solid ${RT[smp][2] > 0.5 ? '#B6FF00' : '#ff5c7a'}">${esc(RT[smp][1])}</p>` : ''}`
+      + note('Post-training happens after pretraining. ① Supervised fine-tuning (SFT): show the model thousands of good example conversations. ② Collect human preferences ("A is better than B") and train a reward model to predict them. ③ Reinforcement learning (RLHF, or similar methods like DPO) pushes the model toward high-reward answers, while a KL "leash" keeps it close to the SFT model. Pull too hard on a flawed reward and the model learns the raters\' blind spots - here, length. Six answer types stand in for a real model\'s billions of possible replies. ' + tagS));
+  }
+
+  /* ================================================================ lessons */
+  const ML = '🤖 Data & AI';
+  const NEW = [
+    { id: 'ml_data', icon: '🗂', t: 'Data science: features, labels, cleaning and splits', trk: 'ml', lvl: ML + ' · Beginner', body: lesson({ src: 'the data-science workflow', sim: simData,
+      int: { what: 'Data science turns tables of examples into answers and predictions. Each row is an example, each column a feature, and the column you want to predict is the label.', why: 'Every AI model is only as good as its data. Most of a data scientist\'s time goes on cleaning: typos, missing values and outliers.', like: 'Cooking: the recipe (the model) cannot save rotten ingredients (bad data).', limit: 'Bad ingredients smell; bad data often looks perfectly normal until you plot it.', real: 'Clean → explore (plots, mean, median, spread) → split into training and test sets → train on the training set only → measure on the test set. The test set must stay hidden or the score is a lie.' },
+      mech: ['A table of examples (rows) with features and a label.', 'Features (inputs), label (answer), training set, test set, summary statistics.', 'Fix or drop bad values → look at the data → split it → fit a model on train → check its error on test.', 'One typo (×10) drags the mean and bends the model; the median barely moves.', 'Limits: missing values break the maths (NaN); testing on training data hides overfitting.', 'House prices, sales forecasts, medical studies, sports statistics.'],
+      q: ['ml_data', 'Why keep a test set the model never trains on?', ['It makes training faster', 'It is the only honest check on new, unseen data', 'Models need two copies of the data', 'To store the outliers'], 1, 'A model can memorise its training data. Only data it has never seen tells you how it will do in the real world.'],
+      sum: ['Rows are examples, columns are features, one column is the label; clean first, then split.', 'feature, label, outlier, missing value, median, train/test split', 'error is measured on the TEST set', 'Zillow-style price estimates, A/B test analysis.', 'Cleaning or tuning using the test set - it leaks the answers.'] }) },
+    { id: 'ml_sup', icon: '🧭', t: 'Supervised vs unsupervised learning', trk: 'ml', lvl: ML + ' · Beginner', body: lesson({ src: 'the three kinds of machine learning', sim: simSup,
+      int: { what: 'Supervised learning learns from examples WITH answers (labels). Unsupervised learning gets only examples and finds structure by itself. Reinforcement learning learns from rewards after actions.', why: 'Choosing the right kind decides what data you need to collect - and labels are often the expensive part.', like: 'Supervised: a teacher marking your homework. Unsupervised: sorting a box of mixed Lego with no instructions. Reinforcement: learning a video game from the score.', limit: 'People mix all three; ChatGPT-style models use self-supervised pretraining, then supervised and reinforcement post-training.', real: 'Supervised: learn f(x) → y from (x, y) pairs (classification or regression). Unsupervised: model the shape of x alone (clustering, dimensionality reduction, anomaly detection).' },
+      mech: ['Examples, with or without labels, or a reward signal.', 'Data, labels (supervised), a similarity measure (unsupervised), a reward (reinforcement).', 'Supervised: compare predictions with labels and fix mistakes. Unsupervised: group similar examples together.', 'No labels → the groups have no names; a human must interpret them.', 'Limits: labels cost time and money and can be wrong; clusters may not mean anything useful.', 'Spam filters and image recognition (supervised), customer segments and fraud spotting (unsupervised), game AIs and robots (reinforcement).'],
+      q: ['ml_sup', 'A shop wants to group its customers, but nobody has labelled them. Which kind of learning?', ['Supervised', 'Unsupervised', 'Reinforcement'], 1, 'No labels and the goal is to find groups → unsupervised clustering (like k-means).'],
+      sum: ['Labels → supervised; no labels → unsupervised; rewards → reinforcement.', 'label, classification, regression, clustering, reward', 'supervised learns x → y; unsupervised learns the structure of x', 'Netflix groups viewers; Gmail flags spam.', 'Expecting a clustering algorithm to name its groups.'] }) },
+    { id: 'ml_linreg', icon: '📈', t: 'Linear regression and gradient descent', trk: 'ml', lvl: ML + ' · Beginner', body: lesson({ src: 'least squares and gradient descent', sim: simLR,
+      int: { what: 'Linear regression draws the straight line that best fits the data: y = w·x + b. "Best" means the smallest average squared error.', why: 'It is the simplest supervised model and the place to learn how ALL neural networks train: measure the error, then walk downhill.', like: 'Finding the bottom of a foggy valley by always stepping the way the ground slopes down.', limit: 'The valley for a line is a perfect bowl; for deep networks it is bumpy, but the same steps work surprisingly well.', real: 'Loss = mean((w·x + b − y)²). Gradient descent: w ← w − α·∂Loss/∂w, b ← b − α·∂Loss/∂b. α is the learning rate. For a line there is also an exact formula (least squares).' },
+      mech: ['Pairs of (x, y), a starting w and b, a learning rate.', 'The model line, the loss (MSE), the gradient (slope of the loss), the optimiser.', 'Predict → measure the error → compute which way each weight should move → take a small step → repeat.', 'Bigger learning rate → faster, until it overshoots and blows up.', 'Limits: only straight-line patterns; outliers pull the line; too-big steps diverge.', 'Price trends, sales forecasts, calibration curves - and the training loop inside every neural network.'],
+      q: ['ml_linreg', 'Training loss jumps higher every step and ends at infinity. The most likely cause?', ['Too much data', 'Learning rate too large', 'Learning rate too small', 'Too few features'], 1, 'Each step overshoots the bottom of the valley by more than it came, so it bounces out. Lower the learning rate.'],
+      sum: ['Fit a line by repeatedly stepping downhill on the error.', 'slope, intercept, residual, MSE, gradient, learning rate', 'w ← w − α·∂L/∂w', 'Predicting demand for next month\'s chips.', 'Using a learning rate so big that training diverges.'] }) },
+    { id: 'ml_over', icon: '🎢', t: 'Overfitting: why a perfect score can be a bad sign', trk: 'ml', lvl: ML + ' · Beginner', body: lesson({ src: 'the bias-variance trade-off', sim: simOver,
+      int: { what: 'An overfitted model memorises its training data, noise and all, and then does badly on new data. An underfitted model is too simple to catch the pattern at all.', why: 'It is the most common way machine learning goes wrong - and a model that scores 100% in training is often the culprit.', like: 'A student who memorises last year\'s exam answers instead of learning the subject.', limit: 'A student can be told; a model only finds out when you test it on fresh data.', real: 'As complexity grows, training error keeps falling, but test error falls and then rises. Fixes: more data, a simpler model, regularisation (penalise large weights), early stopping.' },
+      mech: ['Training points, a model whose complexity you can change, separate test points.', 'Model complexity (here polynomial degree), regularisation strength, train and test error.', 'Fit on train → measure on train and test → compare the two errors.', 'Too simple → both errors high. Too complex → train error tiny, test error large.', 'Limits: with few examples even moderate models overfit.', 'Choosing network size, picking when to stop training, regularising every large AI model.'],
+      q: ['ml_over', 'Training error 0.01, test error 2.5. What is happening?', ['Underfitting', 'Overfitting', 'A perfect model', 'Not enough training time'], 1, 'A huge gap between a tiny training error and a large test error is the signature of overfitting.'],
+      sum: ['Judge a model on data it has not seen; too complex memorises noise.', 'overfitting, underfitting, regularisation, generalisation', 'pick the complexity with the lowest TEST error', 'Stopping LLM training before it memorises its data.', 'Celebrating 100% training accuracy.'] }) },
+    { id: 'ml_knn', icon: '🏘', t: 'k-nearest neighbours (KNN)', trk: 'ml', lvl: ML + ' · Beginner', body: lesson({ src: 'nearest-neighbour classification', sim: simKNN,
+      int: { what: 'To label a new point, KNN looks at the k closest training examples and takes a vote.', why: 'It is the easiest classifier to understand, needs no training and works surprisingly well; recommendation and search systems use the same "find the nearest" idea.', like: 'Guessing someone\'s team from the shirts of the people standing closest to them.', limit: 'People choose where to stand; data points can sit in a mixed crowd, so the vote can be close.', real: 'Distance (usually Euclidean) → sort → take the k nearest → majority vote (or average, for numbers). Small k = flexible but noisy; large k = smooth but blurry.' },
+      mech: ['Labelled examples, a new point, the number k, a distance measure.', 'Stored training set, distance function, the vote.', 'Measure the distance to every example → pick the k nearest → count their labels → output the winner.', 'k = 1 → jagged borders that follow every noisy dot; big k → smooth borders.', 'Limits: slow with millions of points; features on different scales distort distance.', 'Recommenders ("people like you also bought"), image search, vector databases behind AI chat.'],
+      q: ['ml_knn', 'With k = 4, two neighbours are cyan and two are pink. What is the problem?', ['k is too large', 'A tie - use an odd k for two classes', 'The distance is wrong', 'Nothing'], 1, 'An even k can tie with two classes; an odd k always gives a winner.'],
+      sum: ['Classify a point by the majority of its k nearest neighbours.', 'distance, neighbour, k, decision boundary, feature scaling', 'distance = √(Δx² + Δy²)', 'Vector search in AI assistants (nearest embeddings).', 'Forgetting to scale features so one dominates the distance.'] }) },
+    { id: 'ml_kmeans', icon: '🎯', t: 'k-means clustering', trk: 'ml', lvl: ML + ' · Beginner', body: lesson({ src: 'Lloyd\'s k-means algorithm', sim: simKM,
+      int: { what: 'k-means splits unlabelled data into k groups. Each group has a centre; every point belongs to its nearest centre.', why: 'It is the classic unsupervised algorithm: customer segments, image colour compression, grouping documents.', like: 'Putting k ice-cream vans on a beach: people walk to the nearest van, then each van moves to the middle of its crowd.', limit: 'The vans could be put in silly spots at the start - k-means can get stuck the same way.', real: 'Repeat two steps until nothing changes: ASSIGN every point to its nearest centre, then MOVE every centre to the mean of its points. Each step can only lower the total squared distance (inertia).' },
+      mech: ['Unlabelled points and the number of groups k.', 'Centres (centroids), assignments, inertia.', 'Random start → assign → move → assign → … → centres stop moving.', 'Bad starting centres → a worse local answer; bigger k → lower inertia.', 'Limits: you must choose k; it assumes round, similar-sized blobs.', 'Customer segments, colour palettes, compressing image colours, grouping news stories.'],
+      q: ['ml_kmeans', 'What happens in the "move" step of k-means?', ['Points move to the nearest centre', 'Each centre moves to the average of its points', 'k increases by one', 'Labels are added'], 1, 'Assign picks a centre for every point; move puts each centre at the mean of its points.'],
+      sum: ['Alternate assign and move until the centres settle.', 'centroid, cluster, inertia, elbow method, local minimum', 'centre = mean of its points', 'Grouping shoppers into "bargain hunters" and "big spenders".', 'Trusting one run - try several random starts.'] }) },
+    { id: 'ml_eval', icon: '📊', t: 'Judging a classifier: accuracy, precision, recall', trk: 'ml', lvl: ML + ' · Beginner', body: lesson({ src: 'confusion matrices and ROC curves', sim: simEval,
+      int: { what: 'A classifier gives each item a score; a threshold turns scores into yes/no. The confusion matrix counts its four kinds of right and wrong.', why: 'Accuracy alone can fool you: if only 5% of emails are spam, a filter that does nothing is "95% accurate".', like: 'A smoke alarm: too sensitive and it beeps at toast, not sensitive enough and it misses a fire.', limit: 'An alarm has one dial; real models can also be retrained, not just re-tuned.', real: 'Precision = TP / (TP + FP): of what I flagged, how much was right. Recall = TP / (TP + FN): of all real cases, how many I caught. Moving the threshold trades one for the other; the ROC curve shows every trade-off at once.' },
+      mech: ['Model scores, true labels, a threshold.', 'True/false positives and negatives, precision, recall, F1, ROC curve.', 'Score every item → compare with the threshold → count the four boxes → compute the metrics.', 'Higher threshold → fewer false alarms (precision up) but more misses (recall down).', 'Limits: rare classes make accuracy meaningless; the right balance depends on the cost of each mistake.', 'Spam filters, fraud alerts, medical tests, chip defect inspection on the fab line.'],
+      q: ['ml_eval', 'A cancer screening test should above all avoid missing real cases. Which metric matters most?', ['Precision', 'Recall', 'Accuracy', 'Training speed'], 1, 'Missing a real case is a false negative; recall measures how many real cases you catch.'],
+      sum: ['Count the four outcomes; pick the threshold by the cost of each mistake.', 'confusion matrix, precision, recall, F1, threshold, ROC', 'P = TP/(TP+FP), R = TP/(TP+FN)', 'Chip test lines tune how strict the pass/fail cut is.', 'Reporting accuracy on very imbalanced data.'] }) },
+    { id: 'ml_dnn', icon: '🧠', t: 'Neural networks (DNN): train one live', trk: 'ml', lvl: ML + ' · Intermediate', body: lesson({ src: 'multilayer perceptrons and backpropagation', sim: simNN,
+      int: { what: 'A neural network is layers of simple units (neurons). Each adds up its weighted inputs and bends the result. Stack enough layers ("deep") and it can learn almost any pattern.', why: 'Deep neural networks power image recognition, speech, translation and chatbots - and they are why GPUs and AI chips became a trillion-dollar business.', like: 'A team passing a message along lines: each person mixes what they hear, the last one shouts the answer, and after every mistake everybody adjusts how much they trust each neighbour.', limit: 'Real brains are far messier; artificial neurons are just multiply-add-bend.', real: 'Neuron: a = f(Σ wᵢxᵢ + b). Training: forward pass → loss → backpropagation (the chain rule gives ∂loss/∂w for every weight) → the optimiser updates all weights. Without hidden layers only straight borders are possible.' },
+      mech: ['Labelled examples, a network shape, an activation function, a learning rate.', 'Weights, biases, activations (tanh/ReLU), loss, backpropagation, optimiser (Adam).', 'Forward: inputs flow through the layers to a prediction → loss → backward: blame flows back to each weight → small update → repeat for many epochs.', 'More neurons/layers → more complex borders, but slower and easier to overfit.', 'Limits: needs lots of data and compute; can get stuck; hard to explain why it decides.', 'Everything from face unlock and voice assistants to self-driving and LLMs.'],
+      q: ['ml_dnn', 'A network with NO hidden layer cannot learn XOR. Why?', ['XOR has too many points', 'It can only draw one straight border, and XOR needs two', 'Its learning rate is too low', 'It has no bias'], 1, 'A single neuron is a linear classifier. XOR\'s classes sit in opposite corners, so no single straight line separates them - hidden layers bend the border.'],
+      sum: ['Layers of weighted sums + bends, trained by backpropagation.', 'neuron, weight, bias, activation, epoch, backpropagation, Adam', 'a = f(Σwx + b); w ← w − α·∂L/∂w', 'Every modern AI model, run on GPUs and AI accelerators.', 'Thinking more layers always help - they also overfit and train slower.'] }) },
+    { id: 'ml_cnn', icon: '🖼', t: 'Convolutional neural networks (CNN)', trk: 'ml', lvl: ML + ' · Intermediate', body: lesson({ src: 'convolution, ReLU and pooling', sim: simCNN,
+      int: { what: 'A CNN looks at images through small filters that slide over the picture, each one searching for a pattern such as an edge or a line.', why: 'CNNs made computers good at seeing: phone cameras, medical scans, self-driving cars and - in this industry - spotting defects on wafers.', like: 'Searching a big photo with a small magnifying glass that only lights up when it sees the shape it is looking for.', limit: 'You choose what a magnifier looks for; a CNN learns its filters from examples.', real: 'Convolution: at every position, multiply the patch by the filter weights and sum. ReLU keeps positive answers. Pooling shrinks the map, keeping the strongest answers. Stacked layers combine edges → shapes → objects.' },
+      mech: ['An image (a grid of pixel values), a set of filters.', 'Filters (kernels), feature maps, ReLU, pooling, a final classifier.', 'Slide each filter over the image → feature map → ReLU → pool → repeat in deeper layers → classify.', 'A filter that matches a pattern lights up where the pattern is, wherever it is.', 'Limits: needs many labelled images; can be fooled by tiny, deliberate pixel changes.', 'Photo tagging, X-ray reading, number-plate reading, wafer-defect inspection in chip fabs.'],
+      q: ['ml_cnn', 'Why do CNNs use the SAME small filter at every position of the image?', ['To save colours', 'A pattern means the same wherever it appears, and it needs far fewer weights', 'Images are always square', 'It is required by GPUs'], 1, 'Weight sharing: one 3×3 filter (9 weights) finds a vertical line anywhere, instead of separate weights for every pixel.'],
+      sum: ['Small sliding filters find local patterns; layers build them into objects.', 'convolution, kernel/filter, feature map, ReLU, max-pooling, weight sharing', 'out = Σ pixel × weight over a 3×3 patch', 'Inspection cameras that reject scratched wafers.', 'Thinking each filter is hand-designed - in real CNNs they are learned.'] }) },
+    { id: 'ml_pre', icon: '📚', t: 'Pretraining a language model: predict the next word', trk: 'ml', lvl: ML + ' · Intermediate', body: lesson({ src: 'language modelling and self-supervised learning', sim: simPre,
+      int: { what: 'Pretraining teaches a model one job: given the text so far, predict the next word (token). Done on enough text, this teaches grammar, facts and some reasoning.', why: 'It is the most expensive stage of building an LLM: months on thousands of GPUs - the biggest customer of AI chips.', like: 'Reading so much that you can finish anybody\'s sentence.', limit: 'Finishing sentences is not the same as being helpful or truthful - that comes from post-training.', real: 'Self-supervised: the next token is its own label, so no humans are needed. Loss = average −log p(correct next token). More data and bigger models give lower loss on unseen text (scaling laws).' },
+      mech: ['A huge pile of text, split into tokens.', 'Tokeniser, model (here word-pair counts; really a transformer), the next-token loss.', 'Read text → predict each next token → compare with the real one → adjust → repeat over trillions of tokens.', 'More text read → lower loss on text it has never seen.', 'Limits: it learns whatever is in the data, including mistakes and bias; it predicts, it does not check facts.', 'The base models behind ChatGPT, Claude, Gemini, Llama; code autocompletion; phone keyboards.'],
+      q: ['ml_pre', 'Where do the "labels" come from in pretraining?', ['People write an answer for every sentence', 'The next word of the text itself', 'A reward model', 'There are no labels or loss'], 1, 'Self-supervised learning: hide the next token and ask the model to guess it, so any text is training data.'],
+      sum: ['Predict the next token over a vast amount of text.', 'token, next-token prediction, loss, perplexity, temperature, self-supervised', 'loss = −mean log p(next token)', 'Why AI labs buy tens of thousands of GPUs.', 'Expecting a base model to answer questions politely - it just continues text.'] }) },
+    { id: 'ml_post', icon: '🎓', t: 'Post-training: SFT, reward models and RLHF', trk: 'ml', lvl: ML + ' · Intermediate', body: lesson({ src: 'instruction tuning and reinforcement learning from human feedback', sim: simPost,
+      int: { what: 'Post-training turns a raw text predictor into a helpful assistant: first by copying good example answers (SFT), then by learning what people prefer (reward model + reinforcement learning).', why: 'It is what makes a model follow instructions, refuse harmful requests and stay polite - the difference between a base model and a product.', like: 'A well-read student (pretraining) gets a job: first they shadow a pro (SFT), then a manager scores their work and they improve (RLHF).', limit: 'A manager can explain WHY; a reward model only gives a number, and the model may learn to game it.', real: 'SFT: train on (prompt, ideal answer) pairs. Reward model: learn a score from human comparisons (A better than B). RL (e.g. PPO) or direct preference optimisation then maximises reward minus a KL penalty that stops it drifting too far from the SFT model.' },
+      mech: ['A pretrained model, example conversations, human preference ratings.', 'SFT data, reward model, RL optimiser, KL leash.', 'Fine-tune on examples → collect A-vs-B ratings → fit a reward model → push the model toward higher reward, but not too far.', 'Biased ratings (e.g. raters like long answers) → the model learns the bias: reward hacking.', 'Limits: it is only as good as the ratings; pushing too hard causes odd, gamed behaviour.', 'Every chat assistant; safety training; coding assistants tuned with test results as reward.'],
+      q: ['ml_post', 'Raters often prefer longer answers. Pushing RLHF hard on their reward makes the model…', ['More accurate', 'Wordier, even when that is not better (reward hacking)', 'Refuse everything', 'Forget its pretraining instantly'], 1, 'The model chases whatever the reward model rewards. If length is rewarded, it gets longer - a KL leash and better ratings keep it honest.'],
+      sum: ['SFT teaches the format; preferences + RL teach what people like.', 'SFT, reward model, RLHF, DPO, KL penalty, reward hacking', 'maximise reward − β·KL(model ‖ SFT model)', 'How chat assistants learn to be helpful and polite.', 'Trusting the reward score as if it were true quality.'] }) }
+  ];
+  const Ls = U.SCHOOL, at = Ls.findIndex(x => x.id === 'more');
+  if (!Ls.some(x => x.id === 'ml_data')) Ls.splice(at < 0 ? Ls.length : at, 0, ...NEW);
+  if (U.HELP) U.HELP.school = ['Short lessons in eight tracks: Core course, 📕 Bits on Chips, 🔬 Physics & devices, 🏭 Fab & packaging, ⚡ Electronics lab, 🚁 Drones & flight, 🤖 Data science & AI and a final challenge.', 'Every lesson has a hands-on simulation, a question (answer first, then see why) and a summary. The 🤖 lessons run real algorithms in the page: linear regression, k-NN, k-means, a neural network you train live, a CNN filter, a tiny language model and an RLHF reward model.', 'More book lessons live in the AI Factory, Ecosystem and Industry tabs (🎓 Lessons button at the top).', 'Your progress is kept on this device.'];
+
+  Object.assign(U.ACT, {
+    mlSet: (el) => { const v = el.dataset.v; S[el.dataset.k] = v !== '' && !isNaN(+v) ? +v : v; re(); },
+    mlLRp: (el) => { const L = lrState(); L[el.dataset.k] += +el.dataset.v; L.h.push(lrMSE(L.w, L.b)); re(); },
+    mlLR: (el) => { lrGD(+el.dataset.n); re(); },
+    mlLRfit: () => { const L = lrState(), f = lrFit(); L.w = f.w; L.b = f.b; L.h.push(lrMSE(f.w, f.b)); re(); },
+    mlLRrs: () => { S.lr = null; re(); },
+    mlKq: (el) => { S.kq = [+el.dataset.x, +el.dataset.y]; re(); },
+    mlKm: (el) => { const v = el.dataset.v; if (v === 'new') { S.mSeed = (S.mSeed || 1) + 1; S.km = null; } else if (v === 'run') { for (let i = 0; i < 100 && !kmState().M.done; i++) kmStep(); } else kmStep(); re(); },
+    mlNN: (el) => { nnTrain(+el.dataset.n); re(); },
+    mlPx: (el) => { const a = img(), i = +el.dataset.i; a[i] = a[i] ? 0 : 1; re(); },
+    mlImg: (el) => { const v = el.dataset.v; S.img = Array.from({ length: 100 }, (_, i) => v !== 'clear' && IMGS[v][1](Math.floor(i / 10), i % 10) ? 1 : 0); re(); },
+    mlRate: (el) => { const p = S.qPair || ['help', 'long'], w = p[+el.dataset.v], l = p[1 - +el.dataset.v]; btUpd(w, l, 0.6); rm().n++; rm().mine++; const r = rng(rm().n * 977 + 5), a = RK[Math.floor(r() * RK.length)]; let b = a; while (b === a) b = RK[Math.floor(r() * RK.length)]; S.qPair = [a, b]; re(); },
+    mlCrowd: () => { const M = rm(), r = rng(M.n * 31 + 17), bias = gv('qX', 1); for (let i = 0; i < 200; i++) { const a = RK[Math.floor(r() * RK.length)]; let b = a; while (b === a) b = RK[Math.floor(r() * RK.length)]; const u = (k) => RT[k][2] + (bias && k === 'long' ? 1.5 : 0), pa = 1 / (1 + Math.exp(-3 * (u(a) - u(b)))); if (r() < pa) btUpd(a, b, 0.05); else btUpd(b, a, 0.05); M.n++; } re(); },
+    mlPRs: () => { S.rm = null; S.qPair = null; re(); }
+  });
+  const css = document.createElement('style');
+  css.textContent = `.cs-svg .ml-hit{cursor:pointer}.cs-svg rect.ml-hit[fill="transparent"]:hover{fill:rgba(255,255,255,.07)}.cs-svg rect.ml-hit:not([fill="transparent"]):hover{stroke:#FFC940;stroke-width:1.5}`;
+  document.head.appendChild(css);
+})();
+
+} catch (e) { console.error("js/mlschool.js", e); }
 
 /* ==== js/logiclab.js ==== */
 try {
